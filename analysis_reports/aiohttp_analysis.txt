@@ -1,0 +1,322 @@
+==========================================
+📊 aiohttp (3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]) kutubxonasini tahlil qilish
+==========================================
+  - 📜 Atribut: AddrInfoType (_GenericAlias)
+  - 📦 Klass: AsyncIterablePayload
+    - ⚙️ Metod: as_bytes(self, encoding: str = 'utf-8', errors: str = 'strict') -> bytes
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: decode(self, encoding: str = 'utf-8', errors: str = 'strict') -> str
+    - ⚙️ Metod: set_content_disposition(self, disptype: str, quote_fields: bool = True, _charset: str = 'utf-8', **params: Any) -> None
+    - ⚙️ Metod: write(self, writer: aiohttp.abc.AbstractStreamWriter) -> None
+    - ⚙️ Metod: write_with_length(self, writer: aiohttp.abc.AbstractStreamWriter, content_length: Optional[int]) -> None
+  - 📦 Klass: AsyncResolver
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: resolve(self, host: str, port: int = 0, family: socket.AddressFamily = <AddressFamily.AF_INET: 2>) -> List[aiohttp.abc.ResolveResult]
+  - 📦 Klass: BadContentDispositionHeader
+  - 📦 Klass: BadContentDispositionParam
+  - 📦 Klass: BaseConnector
+    - ⚙️ Metod: close(self, *, abort_ssl: bool = False) -> Awaitable[NoneType]
+    - ⚙️ Metod: connect(self, req: aiohttp.client_reqrep.ClientRequest, traces: List[ForwardRef('Trace')], timeout: 'ClientTimeout') -> aiohttp.connector.Connection
+  - 📦 Klass: BasicAuth
+    - ⚙️ Metod: encode(self) -> str
+  - 📦 Klass: BodyPartReader
+    - ⚙️ Metod: at_eof(self) -> bool
+    - ⚙️ Metod: decode(self, data: bytes) -> bytes
+    - ⚙️ Metod: form(self, *, encoding: Optional[str] = None) -> List[Tuple[str, str]]
+    - ⚙️ Metod: get_charset(self, default: str) -> str
+    - ⚙️ Metod: json(self, *, encoding: Optional[str] = None) -> Optional[Dict[str, Any]]
+    - ⚙️ Metod: next(self) -> Optional[bytes]
+    - ⚙️ Metod: read(self, *, decode: bool = False) -> bytes
+    - ⚙️ Metod: read_chunk(self, size: int = 8192) -> bytes
+    - ⚙️ Metod: readline(self) -> bytes
+    - ⚙️ Metod: release(self) -> None
+    - ⚙️ Metod: text(self, *, encoding: Optional[str] = None) -> str
+  - 📦 Klass: BufferedReaderPayload
+    - ⚙️ Metod: as_bytes(self, encoding: str = 'utf-8', errors: str = 'strict') -> bytes
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: decode(self, encoding: str = 'utf-8', errors: str = 'strict') -> str
+    - ⚙️ Metod: set_content_disposition(self, disptype: str, quote_fields: bool = True, _charset: str = 'utf-8', **params: Any) -> None
+    - ⚙️ Metod: write(self, writer: aiohttp.abc.AbstractStreamWriter) -> None
+    - ⚙️ Metod: write_with_length(self, writer: aiohttp.abc.AbstractStreamWriter, content_length: Optional[int]) -> None
+  - 📦 Klass: BytesIOPayload
+    - ⚙️ Metod: as_bytes(self, encoding: str = 'utf-8', errors: str = 'strict') -> bytes
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: decode(self, encoding: str = 'utf-8', errors: str = 'strict') -> str
+    - ⚙️ Metod: set_content_disposition(self, disptype: str, quote_fields: bool = True, _charset: str = 'utf-8', **params: Any) -> None
+    - ⚙️ Metod: write(self, writer: aiohttp.abc.AbstractStreamWriter) -> None
+    - ⚙️ Metod: write_with_length(self, writer: aiohttp.abc.AbstractStreamWriter, content_length: Optional[int]) -> None
+  - 📦 Klass: BytesPayload
+    - ⚙️ Metod: as_bytes(self, encoding: str = 'utf-8', errors: str = 'strict') -> bytes
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: decode(self, encoding: str = 'utf-8', errors: str = 'strict') -> str
+    - ⚙️ Metod: set_content_disposition(self, disptype: str, quote_fields: bool = True, _charset: str = 'utf-8', **params: Any) -> None
+    - ⚙️ Metod: write(self, writer: aiohttp.abc.AbstractStreamWriter) -> None
+    - ⚙️ Metod: write_with_length(self, writer: aiohttp.abc.AbstractStreamWriter, content_length: Optional[int]) -> None
+  - 📦 Klass: ChainMapProxy
+    - ⚙️ Metod: get(self, key: Union[str, aiohttp.helpers.AppKey[~_T]], default: Any = None) -> Any
+    - ⚙️ Metod: items(self)
+    - ⚙️ Metod: keys(self)
+    - ⚙️ Metod: values(self)
+  - 📦 Klass: ClientConnectionError
+  - 📦 Klass: ClientConnectionResetError
+  - 📦 Klass: ClientConnectorCertificateError
+  - 📦 Klass: ClientConnectorDNSError
+  - 📦 Klass: ClientConnectorError
+  - 📦 Klass: ClientConnectorSSLError
+  - 📦 Klass: ClientError
+  - 📜 Atribut: ClientHandlerType (_CallableGenericAlias)
+  - 📦 Klass: ClientHttpProxyError
+  - 📜 Atribut: ClientMiddlewareType (_CallableGenericAlias)
+  - 📦 Klass: ClientOSError
+  - 📦 Klass: ClientPayloadError
+  - 📦 Klass: ClientProxyConnectionError
+  - 📦 Klass: ClientRequest
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: is_ssl(self) -> bool
+    - ⚙️ Metod: send(self, conn: 'Connection') -> 'ClientResponse'
+    - ⚙️ Metod: terminate(self) -> None
+    - ⚙️ Metod: update_auth(self, auth: Optional[aiohttp.helpers.BasicAuth], trust_env: bool = False) -> None
+    - ⚙️ Metod: update_auto_headers(self, skip_auto_headers: Optional[Iterable[str]]) -> None
+    - ⚙️ Metod: update_body(self, body: Any) -> None
+    - ⚙️ Metod: update_body_from_data(self, body: Any, _stacklevel: int = 3) -> None
+    - ⚙️ Metod: update_content_encoding(self, data: Any) -> None
+    - ⚙️ Metod: update_cookies(self, cookies: Union[Mapping[str, Union[str, ForwardRef('BaseCookie[str]'), ForwardRef('Morsel[Any]')]], Iterable[Tuple[str, Union[str, ForwardRef('BaseCookie[str]'), ForwardRef('Morsel[Any]')]]], ForwardRef('BaseCookie[str]'), NoneType]) -> None
+    - ⚙️ Metod: update_expect_continue(self, expect: bool = False) -> None
+    - ⚙️ Metod: update_headers(self, headers: Union[Mapping[str, str], Mapping[multidict._multidict.istr, str], multidict._multidict.CIMultiDict, multidict._multidict.CIMultiDictProxy, Iterable[Tuple[Union[str, multidict._multidict.istr], str]], NoneType]) -> None
+    - ⚙️ Metod: update_host(self, url: yarl.URL) -> None
+    - ⚙️ Metod: update_proxy(self, proxy: Optional[yarl.URL], proxy_auth: Optional[aiohttp.helpers.BasicAuth], proxy_headers: Union[Mapping[str, str], Mapping[multidict._multidict.istr, str], multidict._multidict.CIMultiDict, multidict._multidict.CIMultiDictProxy, Iterable[Tuple[Union[str, multidict._multidict.istr], str]], NoneType]) -> None
+    - ⚙️ Metod: update_transfer_encoding(self) -> None
+    - ⚙️ Metod: update_version(self, version: Union[aiohttp.http_writer.HttpVersion, str]) -> None
+    - ⚙️ Metod: write_bytes(self, writer: aiohttp.abc.AbstractStreamWriter, conn: 'Connection', content_length: Optional[int] = None) -> None
+  - 📦 Klass: ClientResponse
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: get_encoding(self) -> str
+    - ⚙️ Metod: json(self, *, encoding: Optional[str] = None, loads: Callable[[str], Any] = <function loads at 0x000001C29A6AF060>, content_type: Optional[str] = 'application/json') -> Any
+    - ⚙️ Metod: raise_for_status(self) -> None
+    - ⚙️ Metod: read(self) -> bytes
+    - ⚙️ Metod: release(self) -> Any
+    - ⚙️ Metod: start(self, connection: 'Connection') -> 'ClientResponse'
+    - ⚙️ Metod: text(self, encoding: Optional[str] = None, errors: str = 'strict') -> str
+    - ⚙️ Metod: wait_for_close(self) -> None
+  - 📦 Klass: ClientResponseError
+  - 📦 Klass: ClientSSLError
+  - 📦 Klass: ClientSession
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: delete(self, url: Union[str, yarl.URL], **kwargs: Any) -> '_RequestContextManager'
+    - ⚙️ Metod: detach(self) -> None
+    - ⚙️ Metod: get(self, url: Union[str, yarl.URL], *, allow_redirects: bool = True, **kwargs: Any) -> '_RequestContextManager'
+    - ⚙️ Metod: head(self, url: Union[str, yarl.URL], *, allow_redirects: bool = False, **kwargs: Any) -> '_RequestContextManager'
+    - ⚙️ Metod: options(self, url: Union[str, yarl.URL], *, allow_redirects: bool = True, **kwargs: Any) -> '_RequestContextManager'
+    - ⚙️ Metod: patch(self, url: Union[str, yarl.URL], *, data: Any = None, **kwargs: Any) -> '_RequestContextManager'
+    - ⚙️ Metod: post(self, url: Union[str, yarl.URL], *, data: Any = None, **kwargs: Any) -> '_RequestContextManager'
+    - ⚙️ Metod: put(self, url: Union[str, yarl.URL], *, data: Any = None, **kwargs: Any) -> '_RequestContextManager'
+    - ⚙️ Metod: request(self, method: str, url: Union[str, yarl.URL], **kwargs: Any) -> '_RequestContextManager'
+    - ⚙️ Metod: ws_connect(self, url: Union[str, yarl.URL], *, method: str = 'GET', protocols: Iterable[str] = (), timeout: Union[aiohttp.client_ws.ClientWSTimeout, aiohttp.helpers._SENTINEL] = <_SENTINEL.sentinel: 1>, receive_timeout: Optional[float] = None, autoclose: bool = True, autoping: bool = True, heartbeat: Optional[float] = None, auth: Optional[aiohttp.helpers.BasicAuth] = None, origin: Optional[str] = None, params: Union[NoneType, str, collections.abc.Mapping[str, Union[str, SupportsInt, float, collections.abc.Sequence[Union[str, SupportsInt, float]]]], collections.abc.Sequence[tuple[str, Union[str, SupportsInt, float, collections.abc.Sequence[Union[str, SupportsInt, float]]]]]] = None, headers: Union[Mapping[str, str], Mapping[multidict._multidict.istr, str], multidict._multidict.CIMultiDict, multidict._multidict.CIMultiDictProxy, Iterable[Tuple[Union[str, multidict._multidict.istr], str]], NoneType] = None, proxy: Union[str, yarl.URL, NoneType] = None, proxy_auth: Optional[aiohttp.helpers.BasicAuth] = None, ssl: Union[NoneType, bool, aiohttp.client_reqrep.Fingerprint] = True, verify_ssl: Optional[bool] = None, fingerprint: Optional[bytes] = None, ssl_context: NoneType = None, server_hostname: Optional[str] = None, proxy_headers: Union[Mapping[str, str], Mapping[multidict._multidict.istr, str], multidict._multidict.CIMultiDict, multidict._multidict.CIMultiDictProxy, Iterable[Tuple[Union[str, multidict._multidict.istr], str]], NoneType] = None, compress: int = 0, max_msg_size: int = 4194304) -> '_WSRequestContextManager'
+  - 📦 Klass: ClientTimeout
+  - 📦 Klass: ClientWSTimeout
+  - 📦 Klass: ClientWebSocketResponse
+    - ⚙️ Metod: close(self, *, code: int = <WSCloseCode.OK: 1000>, message: bytes = b'') -> bool
+    - ⚙️ Metod: exception(self) -> Optional[BaseException]
+    - ⚙️ Metod: get_extra_info(self, name: str, default: Any = None) -> Any
+    - ⚙️ Metod: ping(self, message: bytes = b'') -> None
+    - ⚙️ Metod: pong(self, message: bytes = b'') -> None
+    - ⚙️ Metod: receive(self, timeout: Optional[float] = None) -> aiohttp._websocket.models.WSMessage
+    - ⚙️ Metod: receive_bytes(self, *, timeout: Optional[float] = None) -> bytes
+    - ⚙️ Metod: receive_json(self, *, loads: Callable[[str], Any] = <function loads at 0x000001C29A6AF060>, timeout: Optional[float] = None) -> Any
+    - ⚙️ Metod: receive_str(self, *, timeout: Optional[float] = None) -> str
+    - ⚙️ Metod: send_bytes(self, data: bytes, compress: Optional[int] = None) -> None
+    - ⚙️ Metod: send_frame(self, message: bytes, opcode: aiohttp._websocket.models.WSMsgType, compress: Optional[int] = None) -> None
+    - ⚙️ Metod: send_json(self, data: Any, compress: Optional[int] = None, *, dumps: Callable[[Any], str] = <function dumps at 0x000001C29A6AE840>) -> None
+    - ⚙️ Metod: send_str(self, data: str, compress: Optional[int] = None) -> None
+  - 📦 Klass: ConnectionTimeoutError
+  - 📦 Klass: ContentTypeError
+  - 📦 Klass: CookieJar
+    - ⚙️ Metod: clear(self, predicate: Optional[Callable[[ForwardRef('Morsel[str]')], bool]] = None) -> None
+    - ⚙️ Metod: clear_domain(self, domain: str) -> None
+    - ⚙️ Metod: filter_cookies(self, request_url: yarl.URL = URL('')) -> 'BaseCookie[str]'
+    - ⚙️ Metod: load(self, file_path: Union[str, ForwardRef('os.PathLike[str]')]) -> None
+    - ⚙️ Metod: save(self, file_path: Union[str, ForwardRef('os.PathLike[str]')]) -> None
+    - ⚙️ Metod: update_cookies(self, cookies: Union[Mapping[str, Union[str, ForwardRef('BaseCookie[str]'), ForwardRef('Morsel[Any]')]], Iterable[Tuple[str, Union[str, ForwardRef('BaseCookie[str]'), ForwardRef('Morsel[Any]')]]], ForwardRef('BaseCookie[str]')], response_url: yarl.URL = URL('')) -> None
+    - ⚙️ Metod: update_cookies_from_headers(self, headers: Sequence[str], response_url: yarl.URL) -> None
+  - 📦 Klass: DataQueue
+    - ⚙️ Metod: at_eof(self) -> bool
+    - ⚙️ Metod: exception(self) -> Optional[BaseException]
+    - ⚙️ Metod: feed_data(self, data: ~_T, size: int = 0) -> None
+    - ⚙️ Metod: feed_eof(self) -> None
+    - ⚙️ Metod: is_eof(self) -> bool
+    - ⚙️ Metod: read(self) -> ~_T
+    - ⚙️ Metod: set_exception(self, exc: BaseException, exc_cause: BaseException = BaseException()) -> None
+  - 📦 Klass: DefaultResolver
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: resolve(self, host: str, port: int = 0, family: socket.AddressFamily = <AddressFamily.AF_INET: 2>) -> List[aiohttp.abc.ResolveResult]
+  - 📦 Klass: DigestAuthMiddleware
+  - 📦 Klass: DummyCookieJar
+    - ⚙️ Metod: clear(self, predicate: Optional[Callable[[ForwardRef('Morsel[str]')], bool]] = None) -> None
+    - ⚙️ Metod: clear_domain(self, domain: str) -> None
+    - ⚙️ Metod: filter_cookies(self, request_url: yarl.URL) -> 'BaseCookie[str]'
+    - ⚙️ Metod: update_cookies(self, cookies: Union[Mapping[str, Union[str, ForwardRef('BaseCookie[str]'), ForwardRef('Morsel[Any]')]], Iterable[Tuple[str, Union[str, ForwardRef('BaseCookie[str]'), ForwardRef('Morsel[Any]')]]], ForwardRef('BaseCookie[str]')], response_url: yarl.URL = URL('')) -> None
+    - ⚙️ Metod: update_cookies_from_headers(self, headers: Sequence[str], response_url: yarl.URL) -> None
+  - 📜 Atribut: EMPTY_PAYLOAD (EmptyStreamReader)
+  - 📦 Klass: ETag
+  - 📦 Klass: EofStream
+  - 📦 Klass: Fingerprint
+    - ⚙️ Metod: check(self, transport: asyncio.transports.Transport) -> None
+  - 📦 Klass: FlowControlDataQueue
+    - ⚙️ Metod: at_eof(self) -> bool
+    - ⚙️ Metod: exception(self) -> Optional[BaseException]
+    - ⚙️ Metod: feed_data(self, data: ~_T, size: int = 0) -> None
+    - ⚙️ Metod: feed_eof(self) -> None
+    - ⚙️ Metod: is_eof(self) -> bool
+    - ⚙️ Metod: read(self) -> ~_T
+    - ⚙️ Metod: set_exception(self, exc: BaseException, exc_cause: BaseException = BaseException()) -> None
+  - 📦 Klass: FormData
+    - ⚙️ Metod: add_field(self, name: str, value: Any, *, content_type: Optional[str] = None, filename: Optional[str] = None, content_transfer_encoding: Optional[str] = None) -> None
+    - ⚙️ Metod: add_fields(self, *fields: Any) -> None
+  - 📜 Atribut: GunicornUVLoopWebWorker (NoneType)
+  - 📜 Atribut: GunicornWebWorker (NoneType)
+  - 📦 Klass: HttpVersion
+  - 📜 Atribut: HttpVersion10 (HttpVersion)
+  - 📜 Atribut: HttpVersion11 (HttpVersion)
+  - 📦 Klass: IOBasePayload
+    - ⚙️ Metod: as_bytes(self, encoding: str = 'utf-8', errors: str = 'strict') -> bytes
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: decode(self, encoding: str = 'utf-8', errors: str = 'strict') -> str
+    - ⚙️ Metod: set_content_disposition(self, disptype: str, quote_fields: bool = True, _charset: str = 'utf-8', **params: Any) -> None
+    - ⚙️ Metod: write(self, writer: aiohttp.abc.AbstractStreamWriter) -> None
+    - ⚙️ Metod: write_with_length(self, writer: aiohttp.abc.AbstractStreamWriter, content_length: Optional[int]) -> None
+  - 📦 Klass: InvalidURL
+  - 📦 Klass: InvalidUrlClientError
+  - 📦 Klass: InvalidUrlRedirectClientError
+  - 📦 Klass: JsonPayload
+    - ⚙️ Metod: as_bytes(self, encoding: str = 'utf-8', errors: str = 'strict') -> bytes
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: decode(self, encoding: str = 'utf-8', errors: str = 'strict') -> str
+    - ⚙️ Metod: set_content_disposition(self, disptype: str, quote_fields: bool = True, _charset: str = 'utf-8', **params: Any) -> None
+    - ⚙️ Metod: write(self, writer: aiohttp.abc.AbstractStreamWriter) -> None
+    - ⚙️ Metod: write_with_length(self, writer: aiohttp.abc.AbstractStreamWriter, content_length: Optional[int]) -> None
+  - 📦 Klass: MultipartReader
+    - ⚙️ Metod: at_eof(self) -> bool
+    - ⚙️ Metod: fetch_next_part(self) -> Union[ForwardRef('MultipartReader'), aiohttp.multipart.BodyPartReader]
+    - ⚙️ Metod: next(self) -> Union[ForwardRef('MultipartReader'), aiohttp.multipart.BodyPartReader, NoneType]
+    - ⚙️ Metod: release(self) -> None
+  - 📦 Klass: MultipartWriter
+    - ⚙️ Metod: append(self, obj: Any, headers: Optional[collections.abc.Mapping[str, str]] = None) -> aiohttp.payload.Payload
+    - ⚙️ Metod: append_form(self, obj: Union[collections.abc.Sequence[Tuple[str, str]], collections.abc.Mapping[str, str]], headers: Optional[collections.abc.Mapping[str, str]] = None) -> aiohttp.payload.Payload
+    - ⚙️ Metod: append_json(self, obj: Any, headers: Optional[collections.abc.Mapping[str, str]] = None) -> aiohttp.payload.Payload
+    - ⚙️ Metod: append_payload(self, payload: aiohttp.payload.Payload) -> aiohttp.payload.Payload
+    - ⚙️ Metod: as_bytes(self, encoding: str = 'utf-8', errors: str = 'strict') -> bytes
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: decode(self, encoding: str = 'utf-8', errors: str = 'strict') -> str
+    - ⚙️ Metod: set_content_disposition(self, disptype: str, quote_fields: bool = True, _charset: str = 'utf-8', **params: Any) -> None
+    - ⚙️ Metod: write(self, writer: Any, close_boundary: bool = True) -> None
+    - ⚙️ Metod: write_with_length(self, writer: aiohttp.abc.AbstractStreamWriter, content_length: Optional[int]) -> None
+  - 📦 Klass: NamedPipeConnector
+    - ⚙️ Metod: close(self, *, abort_ssl: bool = False) -> Awaitable[NoneType]
+    - ⚙️ Metod: connect(self, req: aiohttp.client_reqrep.ClientRequest, traces: List[ForwardRef('Trace')], timeout: 'ClientTimeout') -> aiohttp.connector.Connection
+  - 📦 Klass: NonHttpUrlClientError
+  - 📦 Klass: NonHttpUrlRedirectClientError
+  - 📜 Atribut: PAYLOAD_REGISTRY (PayloadRegistry)
+  - 📦 Klass: Payload
+    - ⚙️ Metod: as_bytes(self, encoding: str = 'utf-8', errors: str = 'strict') -> bytes
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: decode(self, encoding: str = 'utf-8', errors: str = 'strict') -> str
+    - ⚙️ Metod: set_content_disposition(self, disptype: str, quote_fields: bool = True, _charset: str = 'utf-8', **params: Any) -> None
+    - ⚙️ Metod: write(self, writer: aiohttp.abc.AbstractStreamWriter) -> None
+    - ⚙️ Metod: write_with_length(self, writer: aiohttp.abc.AbstractStreamWriter, content_length: Optional[int]) -> None
+  - 📦 Klass: RedirectClientError
+  - 📦 Klass: RequestInfo
+  - 📦 Klass: ServerConnectionError
+  - 📦 Klass: ServerDisconnectedError
+  - 📦 Klass: ServerFingerprintMismatch
+  - 📦 Klass: ServerTimeoutError
+  - 📜 Atribut: SocketFactoryType (_CallableGenericAlias)
+  - 📦 Klass: SocketTimeoutError
+  - 📦 Klass: StreamReader
+    - ⚙️ Metod: at_eof(self) -> bool
+    - ⚙️ Metod: begin_http_chunk_receiving(self) -> None
+    - ⚙️ Metod: end_http_chunk_receiving(self) -> None
+    - ⚙️ Metod: exception(self) -> Optional[BaseException]
+    - ⚙️ Metod: feed_data(self, data: bytes, size: int = 0) -> None
+    - ⚙️ Metod: feed_eof(self) -> None
+    - ⚙️ Metod: get_read_buffer_limits(self) -> Tuple[int, int]
+    - ⚙️ Metod: is_eof(self) -> bool
+    - ⚙️ Metod: iter_any(self) -> aiohttp.streams.AsyncStreamIterator[bytes]
+    - ⚙️ Metod: iter_chunked(self, n: int) -> aiohttp.streams.AsyncStreamIterator[bytes]
+    - ⚙️ Metod: iter_chunks(self) -> aiohttp.streams.ChunkTupleAsyncStreamIterator
+    - ⚙️ Metod: on_eof(self, callback: Callable[[], NoneType]) -> None
+    - ⚙️ Metod: read(self, n: int = -1) -> bytes
+    - ⚙️ Metod: read_nowait(self, n: int = -1) -> bytes
+    - ⚙️ Metod: readany(self) -> bytes
+    - ⚙️ Metod: readchunk(self) -> Tuple[bytes, bool]
+    - ⚙️ Metod: readexactly(self, n: int) -> bytes
+    - ⚙️ Metod: readline(self) -> bytes
+    - ⚙️ Metod: readuntil(self, separator: bytes = b'\n') -> bytes
+    - ⚙️ Metod: set_exception(self, exc: BaseException, exc_cause: BaseException = BaseException()) -> None
+    - ⚙️ Metod: unread_data(self, data: bytes) -> None
+    - ⚙️ Metod: wait_eof(self) -> None
+  - 📦 Klass: StringIOPayload
+    - ⚙️ Metod: as_bytes(self, encoding: str = 'utf-8', errors: str = 'strict') -> bytes
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: decode(self, encoding: str = 'utf-8', errors: str = 'strict') -> str
+    - ⚙️ Metod: set_content_disposition(self, disptype: str, quote_fields: bool = True, _charset: str = 'utf-8', **params: Any) -> None
+    - ⚙️ Metod: write(self, writer: aiohttp.abc.AbstractStreamWriter) -> None
+    - ⚙️ Metod: write_with_length(self, writer: aiohttp.abc.AbstractStreamWriter, content_length: Optional[int]) -> None
+  - 📦 Klass: StringPayload
+    - ⚙️ Metod: as_bytes(self, encoding: str = 'utf-8', errors: str = 'strict') -> bytes
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: decode(self, encoding: str = 'utf-8', errors: str = 'strict') -> str
+    - ⚙️ Metod: set_content_disposition(self, disptype: str, quote_fields: bool = True, _charset: str = 'utf-8', **params: Any) -> None
+    - ⚙️ Metod: write(self, writer: aiohttp.abc.AbstractStreamWriter) -> None
+    - ⚙️ Metod: write_with_length(self, writer: aiohttp.abc.AbstractStreamWriter, content_length: Optional[int]) -> None
+  - 📦 Klass: TCPConnector
+    - ⚙️ Metod: clear_dns_cache(self, host: Optional[str] = None, port: Optional[int] = None) -> None
+    - ⚙️ Metod: close(self, *, abort_ssl: bool = False) -> None
+    - ⚙️ Metod: connect(self, req: aiohttp.client_reqrep.ClientRequest, traces: List[ForwardRef('Trace')], timeout: 'ClientTimeout') -> aiohttp.connector.Connection
+  - 📦 Klass: TextIOPayload
+    - ⚙️ Metod: as_bytes(self, encoding: str = 'utf-8', errors: str = 'strict') -> bytes
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: decode(self, encoding: str = 'utf-8', errors: str = 'strict') -> str
+    - ⚙️ Metod: set_content_disposition(self, disptype: str, quote_fields: bool = True, _charset: str = 'utf-8', **params: Any) -> None
+    - ⚙️ Metod: write(self, writer: aiohttp.abc.AbstractStreamWriter) -> None
+    - ⚙️ Metod: write_with_length(self, writer: aiohttp.abc.AbstractStreamWriter, content_length: Optional[int]) -> None
+  - 📦 Klass: ThreadedResolver
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: resolve(self, host: str, port: int = 0, family: socket.AddressFamily = <AddressFamily.AF_INET: 2>) -> List[aiohttp.abc.ResolveResult]
+  - 📦 Klass: TooManyRedirects
+  - 📦 Klass: TraceConfig
+    - ⚙️ Metod: freeze(self) -> None
+    - ⚙️ Metod: trace_config_ctx(self, trace_request_ctx: Optional[Mapping[str, str]] = None) -> types.SimpleNamespace
+  - 📦 Klass: TraceConnectionCreateEndParams
+  - 📦 Klass: TraceConnectionCreateStartParams
+  - 📦 Klass: TraceConnectionQueuedEndParams
+  - 📦 Klass: TraceConnectionQueuedStartParams
+  - 📦 Klass: TraceConnectionReuseconnParams
+  - 📦 Klass: TraceDnsCacheHitParams
+  - 📦 Klass: TraceDnsCacheMissParams
+  - 📦 Klass: TraceDnsResolveHostEndParams
+  - 📦 Klass: TraceDnsResolveHostStartParams
+  - 📦 Klass: TraceRequestChunkSentParams
+  - 📦 Klass: TraceRequestEndParams
+  - 📦 Klass: TraceRequestExceptionParams
+  - 📦 Klass: TraceRequestHeadersSentParams
+  - 📦 Klass: TraceRequestRedirectParams
+  - 📦 Klass: TraceRequestStartParams
+  - 📦 Klass: TraceResponseChunkReceivedParams
+  - 📦 Klass: UnixConnector
+    - ⚙️ Metod: close(self, *, abort_ssl: bool = False) -> Awaitable[NoneType]
+    - ⚙️ Metod: connect(self, req: aiohttp.client_reqrep.ClientRequest, traces: List[ForwardRef('Trace')], timeout: 'ClientTimeout') -> aiohttp.connector.Connection
+  - 📦 Klass: WSCloseCode
+  - 📦 Klass: WSMessage
+    - ⚙️ Metod: json(self, *, loads: Callable[[Any], Any] = <function loads at 0x000001C29A6AF060>) -> Any
+  - 📦 Klass: WSMessageTypeError
+  - 📦 Klass: WSMsgType
+  - 📦 Klass: WSServerHandshakeError
+  - 📦 Klass: WebSocketError
+  - 📝 Funksiya: content_disposition_filename(params: collections.abc.Mapping[str, str], name: str = 'filename') -> Optional[str]
+  - 📝 Funksiya: get_payload(data: Any, *args: Any, **kwargs: Any) -> 'Payload'
+  - 📁 Modul: hdrs
+  - 📝 Funksiya: parse_content_disposition(header: Optional[str]) -> Tuple[Optional[str], Dict[str, str]]
+  - 📦 Klass: payload_type
+  - 📝 Funksiya: request(method: str, url: Union[str, yarl.URL], *, version: aiohttp.http_writer.HttpVersion = HttpVersion(major=1, minor=1), connector: Optional[aiohttp.connector.BaseConnector] = None, loop: Optional[asyncio.events.AbstractEventLoop] = None, **kwargs: Any) -> aiohttp.client._SessionRequestContextManager
+  - 📝 Funksiya: set_zlib_backend(new_zlib_backend: aiohttp.compression_utils.ZLibBackendProtocol) -> None
+  - 📦 Klass: streamer

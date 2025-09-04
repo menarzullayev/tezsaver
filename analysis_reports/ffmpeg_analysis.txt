@@ -1,0 +1,34 @@
+==========================================
+📊 ffmpeg (3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]) kutubxonasini tahlil qilish
+==========================================
+  - 📦 Klass: Error
+  - 📦 Klass: Stream
+    - ⚙️ Metod: view(stream_spec, detail=False, filename=None, pipe=False, **kwargs)
+  - 📝 Funksiya: colorchannelmixer(stream, *args, **kwargs)
+  - 📝 Funksiya: compile(stream_spec, cmd='ffmpeg', overwrite_output=False)
+  - 📝 Funksiya: concat(*streams, **kwargs)
+  - 📝 Funksiya: crop(stream, x, y, width, height, **kwargs)
+  - 📁 Modul: dag
+  - 📝 Funksiya: drawbox(stream, x, y, width, height, color, thickness=None, **kwargs)
+  - 📝 Funksiya: drawtext(stream, text=None, x=0, y=0, escape_text=True, **kwargs)
+  - 📝 Funksiya: filter(stream_spec, filter_name, *args, **kwargs)
+  - 📝 Funksiya: filter_(stream_spec, filter_name, *args, **kwargs)
+  - 📝 Funksiya: filter_multi_output(stream_spec, filter_name, *args, **kwargs)
+  - 📝 Funksiya: get_args(stream_spec, overwrite_output=False)
+  - 📝 Funksiya: hflip(stream)
+  - 📝 Funksiya: hue(stream, **kwargs)
+  - 📝 Funksiya: input(filename, **kwargs)
+  - 📝 Funksiya: merge_outputs(*streams)
+  - 📁 Modul: nodes
+  - 📝 Funksiya: output(*streams_and_filename, **kwargs)
+  - 📝 Funksiya: overlay(main_parent_node, overlay_parent_node, eof_action='repeat', **kwargs)
+  - 📝 Funksiya: overwrite_output(stream)
+  - 📝 Funksiya: probe(filename, cmd='ffprobe', **kwargs)
+  - 📝 Funksiya: run(stream_spec, cmd='ffmpeg', capture_stdout=False, capture_stderr=False, input=None, quiet=False, overwrite_output=False)
+  - 📝 Funksiya: run_async(stream_spec, cmd='ffmpeg', pipe_stdin=False, pipe_stdout=False, pipe_stderr=False, quiet=False, overwrite_output=False)
+  - 📝 Funksiya: setpts(stream, expr)
+  - 📝 Funksiya: trim(stream, **kwargs)
+  - 📜 Atribut: unicode_literals (_Feature)
+  - 📝 Funksiya: vflip(stream)
+  - 📝 Funksiya: view(stream_spec, detail=False, filename=None, pipe=False, **kwargs)
+  - 📝 Funksiya: zoompan(stream, **kwargs)

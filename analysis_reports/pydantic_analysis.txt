@@ -1,0 +1,265 @@
+==========================================
+📊 pydantic (3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]) kutubxonasini tahlil qilish
+==========================================
+  - 📦 Klass: AfterValidator
+  - 📦 Klass: AliasChoices
+    - ⚙️ Metod: convert_to_aliases(self) -> 'list[list[str | int]]'
+  - 📦 Klass: AliasGenerator
+    - ⚙️ Metod: generate_aliases(self, field_name: 'str') -> 'tuple[str | None, str | AliasPath | AliasChoices | None, str | None]'
+  - 📦 Klass: AliasPath
+    - ⚙️ Metod: convert_to_aliases(self) -> 'list[str | int]'
+    - ⚙️ Metod: search_dict_for_path(self, d: 'dict') -> 'Any'
+  - 📦 Klass: AllowInfNan
+  - 📦 Klass: AmqpDsn
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: AnyHttpUrl
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: AnyUrl
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: AnyWebsocketUrl
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: AwareDatetime
+  - 📜 Atribut: Base64Bytes (_AnnotatedAlias)
+  - 📦 Klass: Base64Encoder
+  - 📜 Atribut: Base64Str (_AnnotatedAlias)
+  - 📜 Atribut: Base64UrlBytes (_AnnotatedAlias)
+  - 📜 Atribut: Base64UrlStr (_AnnotatedAlias)
+  - 📦 Klass: BaseConfig
+  - 📦 Klass: BaseModel
+    - ⚙️ Metod: copy(self, *, include: 'AbstractSetIntStr | MappingIntStrAny | None' = None, exclude: 'AbstractSetIntStr | MappingIntStrAny | None' = None, update: 'Dict[str, Any] | None' = None, deep: 'bool' = False) -> 'Self'
+    - ⚙️ Metod: dict(self, *, include: 'IncEx | None' = None, exclude: 'IncEx | None' = None, by_alias: 'bool' = False, exclude_unset: 'bool' = False, exclude_defaults: 'bool' = False, exclude_none: 'bool' = False) -> 'Dict[str, Any]'
+    - ⚙️ Metod: json(self, *, include: 'IncEx | None' = None, exclude: 'IncEx | None' = None, by_alias: 'bool' = False, exclude_unset: 'bool' = False, exclude_defaults: 'bool' = False, exclude_none: 'bool' = False, encoder: 'Callable[[Any], Any] | None' = PydanticUndefined, models_as_dict: 'bool' = PydanticUndefined, **dumps_kwargs: 'Any') -> 'str'
+    - ⚙️ Metod: model_copy(self, *, update: 'Mapping[str, Any] | None' = None, deep: 'bool' = False) -> 'Self'
+    - ⚙️ Metod: model_dump(self, *, mode: "Literal['json', 'python'] | str" = 'python', include: 'IncEx | None' = None, exclude: 'IncEx | None' = None, context: 'Any | None' = None, by_alias: 'bool | None' = None, exclude_unset: 'bool' = False, exclude_defaults: 'bool' = False, exclude_none: 'bool' = False, round_trip: 'bool' = False, warnings: "bool | Literal['none', 'warn', 'error']" = True, fallback: 'Callable[[Any], Any] | None' = None, serialize_as_any: 'bool' = False) -> 'dict[str, Any]'
+    - ⚙️ Metod: model_dump_json(self, *, indent: 'int | None' = None, include: 'IncEx | None' = None, exclude: 'IncEx | None' = None, context: 'Any | None' = None, by_alias: 'bool | None' = None, exclude_unset: 'bool' = False, exclude_defaults: 'bool' = False, exclude_none: 'bool' = False, round_trip: 'bool' = False, warnings: "bool | Literal['none', 'warn', 'error']" = True, fallback: 'Callable[[Any], Any] | None' = None, serialize_as_any: 'bool' = False) -> 'str'
+    - ⚙️ Metod: model_post_init(self, context: 'Any', /) -> 'None'
+  - 📦 Klass: BeforeValidator
+  - 📦 Klass: ByteSize
+    - ⚙️ Metod: human_readable(self, decimal: 'bool' = False, separator: 'str' = '') -> 'str'
+    - ⚙️ Metod: to(self, unit: 'str') -> 'float'
+  - 📦 Klass: ClickHouseDsn
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: CockroachDsn
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: ConfigDict
+  - 📜 Atribut: DirectoryPath (_AnnotatedAlias)
+  - 📦 Klass: Discriminator
+  - 📦 Klass: EmailStr
+  - 📦 Klass: EncodedBytes
+    - ⚙️ Metod: decode(self, data: 'bytes', _: 'core_schema.ValidationInfo') -> 'bytes'
+    - ⚙️ Metod: encode(self, value: 'bytes') -> 'bytes'
+  - 📦 Klass: EncodedStr
+    - ⚙️ Metod: decode_str(self, data: 'str', _: 'core_schema.ValidationInfo') -> 'str'
+    - ⚙️ Metod: encode_str(self, value: 'str') -> 'str'
+  - 📦 Klass: EncoderProtocol
+  - 📦 Klass: Extra
+  - 📦 Klass: FailFast
+  - 📝 Funksiya: Field(default: 'Any' = PydanticUndefined, *, default_factory: 'Callable[[], Any] | Callable[[dict[str, Any]], Any] | None' = PydanticUndefined, alias: 'str | None' = PydanticUndefined, alias_priority: 'int | None' = PydanticUndefined, validation_alias: 'str | AliasPath | AliasChoices | None' = PydanticUndefined, serialization_alias: 'str | None' = PydanticUndefined, title: 'str | None' = PydanticUndefined, field_title_generator: 'Callable[[str, FieldInfo], str] | None' = PydanticUndefined, description: 'str | None' = PydanticUndefined, examples: 'list[Any] | None' = PydanticUndefined, exclude: 'bool | None' = PydanticUndefined, discriminator: 'str | types.Discriminator | None' = PydanticUndefined, deprecated: 'Deprecated | str | bool | None' = PydanticUndefined, json_schema_extra: 'JsonDict | Callable[[JsonDict], None] | None' = PydanticUndefined, frozen: 'bool | None' = PydanticUndefined, validate_default: 'bool | None' = PydanticUndefined, repr: 'bool' = PydanticUndefined, init: 'bool | None' = PydanticUndefined, init_var: 'bool | None' = PydanticUndefined, kw_only: 'bool | None' = PydanticUndefined, pattern: 'str | typing.Pattern[str] | None' = PydanticUndefined, strict: 'bool | None' = PydanticUndefined, coerce_numbers_to_str: 'bool | None' = PydanticUndefined, gt: 'annotated_types.SupportsGt | None' = PydanticUndefined, ge: 'annotated_types.SupportsGe | None' = PydanticUndefined, lt: 'annotated_types.SupportsLt | None' = PydanticUndefined, le: 'annotated_types.SupportsLe | None' = PydanticUndefined, multiple_of: 'float | None' = PydanticUndefined, allow_inf_nan: 'bool | None' = PydanticUndefined, max_digits: 'int | None' = PydanticUndefined, decimal_places: 'int | None' = PydanticUndefined, min_length: 'int | None' = PydanticUndefined, max_length: 'int | None' = PydanticUndefined, union_mode: "Literal['smart', 'left_to_right']" = PydanticUndefined, fail_fast: 'bool | None' = PydanticUndefined, **extra: 'Unpack[_EmptyKwargs]') -> 'Any'
+  - 📦 Klass: FieldSerializationInfo
+    - ⚙️ Metod: mode_is_json(self) -> 'bool'
+  - 📜 Atribut: FilePath (_AnnotatedAlias)
+  - 📦 Klass: FileUrl
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📜 Atribut: FiniteFloat (_AnnotatedAlias)
+  - 📦 Klass: FtpUrl
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: FutureDate
+  - 📦 Klass: FutureDatetime
+  - 📦 Klass: GetCoreSchemaHandler
+    - ⚙️ Metod: generate_schema(self, source_type: 'Any', /) -> 'core_schema.CoreSchema'
+    - ⚙️ Metod: resolve_ref_schema(self, maybe_ref_schema: 'core_schema.CoreSchema', /) -> 'core_schema.CoreSchema'
+  - 📦 Klass: GetJsonSchemaHandler
+    - ⚙️ Metod: resolve_ref_schema(self, maybe_ref_json_schema: 'JsonSchemaValue', /) -> 'JsonSchemaValue'
+  - 📦 Klass: GetPydanticSchema
+  - 📦 Klass: HttpUrl
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: IPvAnyAddress
+  - 📦 Klass: IPvAnyInterface
+  - 📦 Klass: IPvAnyNetwork
+  - 📦 Klass: ImportString
+  - 📦 Klass: InstanceOf
+  - 📦 Klass: Json
+  - 📜 Atribut: JsonValue (TypeAliasType)
+  - 📦 Klass: KafkaDsn
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: MariaDBDsn
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: ModelWrapValidatorHandler
+  - 📦 Klass: MongoDsn
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: hosts(self) -> 'list[MultiHostHost]'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: MySQLDsn
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: NaiveDatetime
+  - 📦 Klass: NameEmail
+  - 📦 Klass: NatsDsn
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: hosts(self) -> 'list[MultiHostHost]'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📜 Atribut: NegativeFloat (_AnnotatedAlias)
+  - 📜 Atribut: NegativeInt (_AnnotatedAlias)
+  - 📜 Atribut: NewPath (_AnnotatedAlias)
+  - 📜 Atribut: NonNegativeFloat (_AnnotatedAlias)
+  - 📜 Atribut: NonNegativeInt (_AnnotatedAlias)
+  - 📜 Atribut: NonPositiveFloat (_AnnotatedAlias)
+  - 📜 Atribut: NonPositiveInt (_AnnotatedAlias)
+  - 📜 Atribut: OnErrorOmit (_AnnotatedAlias)
+  - 📦 Klass: PastDate
+  - 📦 Klass: PastDatetime
+  - 📦 Klass: PaymentCardNumber
+    - ⚙️ Metod: validate_brand(card_number: 'str') -> 'PaymentCardBrand'
+  - 📦 Klass: PlainSerializer
+  - 📦 Klass: PlainValidator
+  - 📜 Atribut: PositiveFloat (_AnnotatedAlias)
+  - 📜 Atribut: PositiveInt (_AnnotatedAlias)
+  - 📦 Klass: PostgresDsn
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: hosts(self) -> 'list[MultiHostHost]'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📝 Funksiya: PrivateAttr(default: 'Any' = PydanticUndefined, *, default_factory: 'Callable[[], Any] | None' = None, init: 'Literal[False]' = False) -> 'Any'
+  - 📦 Klass: PydanticDeprecatedSince20
+  - 📦 Klass: PydanticDeprecatedSince210
+  - 📦 Klass: PydanticDeprecatedSince211
+  - 📦 Klass: PydanticDeprecatedSince26
+  - 📦 Klass: PydanticDeprecatedSince29
+  - 📦 Klass: PydanticDeprecationWarning
+  - 📜 Atribut: PydanticErrorCodes (_LiteralGenericAlias)
+  - 📦 Klass: PydanticExperimentalWarning
+  - 📦 Klass: PydanticForbiddenQualifier
+  - 📦 Klass: PydanticImportError
+  - 📦 Klass: PydanticInvalidForJsonSchema
+  - 📦 Klass: PydanticSchemaGenerationError
+  - 📦 Klass: PydanticUndefinedAnnotation
+  - 📦 Klass: PydanticUserError
+  - 📦 Klass: RedisDsn
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: RootModel
+    - ⚙️ Metod: copy(self, *, include: 'AbstractSetIntStr | MappingIntStrAny | None' = None, exclude: 'AbstractSetIntStr | MappingIntStrAny | None' = None, update: 'Dict[str, Any] | None' = None, deep: 'bool' = False) -> 'Self'
+    - ⚙️ Metod: dict(self, *, include: 'IncEx | None' = None, exclude: 'IncEx | None' = None, by_alias: 'bool' = False, exclude_unset: 'bool' = False, exclude_defaults: 'bool' = False, exclude_none: 'bool' = False) -> 'Dict[str, Any]'
+    - ⚙️ Metod: json(self, *, include: 'IncEx | None' = None, exclude: 'IncEx | None' = None, by_alias: 'bool' = False, exclude_unset: 'bool' = False, exclude_defaults: 'bool' = False, exclude_none: 'bool' = False, encoder: 'Callable[[Any], Any] | None' = PydanticUndefined, models_as_dict: 'bool' = PydanticUndefined, **dumps_kwargs: 'Any') -> 'str'
+    - ⚙️ Metod: model_copy(self, *, update: 'Mapping[str, Any] | None' = None, deep: 'bool' = False) -> 'Self'
+    - ⚙️ Metod: model_dump(self, *, mode: "Literal['json', 'python'] | str" = 'python', include: 'IncEx | None' = None, exclude: 'IncEx | None' = None, context: 'Any | None' = None, by_alias: 'bool | None' = None, exclude_unset: 'bool' = False, exclude_defaults: 'bool' = False, exclude_none: 'bool' = False, round_trip: 'bool' = False, warnings: "bool | Literal['none', 'warn', 'error']" = True, fallback: 'Callable[[Any], Any] | None' = None, serialize_as_any: 'bool' = False) -> 'dict[str, Any]'
+    - ⚙️ Metod: model_dump_json(self, *, indent: 'int | None' = None, include: 'IncEx | None' = None, exclude: 'IncEx | None' = None, context: 'Any | None' = None, by_alias: 'bool | None' = None, exclude_unset: 'bool' = False, exclude_defaults: 'bool' = False, exclude_none: 'bool' = False, round_trip: 'bool' = False, warnings: "bool | Literal['none', 'warn', 'error']" = True, fallback: 'Callable[[Any], Any] | None' = None, serialize_as_any: 'bool' = False) -> 'str'
+    - ⚙️ Metod: model_post_init(self, context: 'Any', /) -> 'None'
+  - 📦 Klass: Secret
+    - ⚙️ Metod: get_secret_value(self) -> 'SecretType'
+  - 📦 Klass: SecretBytes
+    - ⚙️ Metod: get_secret_value(self) -> 'SecretType'
+  - 📦 Klass: SecretStr
+    - ⚙️ Metod: get_secret_value(self) -> 'SecretType'
+  - 📦 Klass: SerializationInfo
+    - ⚙️ Metod: mode_is_json(self) -> 'bool'
+  - 📦 Klass: SerializeAsAny
+  - 📦 Klass: SerializerFunctionWrapHandler
+  - 📦 Klass: SkipValidation
+  - 📦 Klass: SnowflakeDsn
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📜 Atribut: SocketPath (_AnnotatedAlias)
+  - 📦 Klass: Strict
+  - 📜 Atribut: StrictBool (_AnnotatedAlias)
+  - 📜 Atribut: StrictBytes (_AnnotatedAlias)
+  - 📜 Atribut: StrictFloat (_AnnotatedAlias)
+  - 📜 Atribut: StrictInt (_AnnotatedAlias)
+  - 📜 Atribut: StrictStr (_AnnotatedAlias)
+  - 📦 Klass: StringConstraints
+  - 📦 Klass: Tag
+  - 📦 Klass: TypeAdapter
+    - ⚙️ Metod: dump_json(self, instance: 'T', /, *, indent: 'int | None' = None, include: 'IncEx | None' = None, exclude: 'IncEx | None' = None, by_alias: 'bool | None' = None, exclude_unset: 'bool' = False, exclude_defaults: 'bool' = False, exclude_none: 'bool' = False, round_trip: 'bool' = False, warnings: "bool | Literal['none', 'warn', 'error']" = True, fallback: 'Callable[[Any], Any] | None' = None, serialize_as_any: 'bool' = False, context: 'dict[str, Any] | None' = None) -> 'bytes'
+    - ⚙️ Metod: dump_python(self, instance: 'T', /, *, mode: "Literal['json', 'python']" = 'python', include: 'IncEx | None' = None, exclude: 'IncEx | None' = None, by_alias: 'bool | None' = None, exclude_unset: 'bool' = False, exclude_defaults: 'bool' = False, exclude_none: 'bool' = False, round_trip: 'bool' = False, warnings: "bool | Literal['none', 'warn', 'error']" = True, fallback: 'Callable[[Any], Any] | None' = None, serialize_as_any: 'bool' = False, context: 'dict[str, Any] | None' = None) -> 'Any'
+    - ⚙️ Metod: get_default_value(self, *, strict: 'bool | None' = None, context: 'dict[str, Any] | None' = None) -> 'Some[T] | None'
+    - ⚙️ Metod: json_schema(self, *, by_alias: 'bool' = True, ref_template: 'str' = '#/$defs/{model}', schema_generator: 'type[GenerateJsonSchema]' = <class 'pydantic.json_schema.GenerateJsonSchema'>, mode: 'JsonSchemaMode' = 'validation') -> 'dict[str, Any]'
+    - ⚙️ Metod: json_schemas(inputs: 'Iterable[tuple[JsonSchemaKeyT, JsonSchemaMode, TypeAdapter[Any]]]', /, *, by_alias: 'bool' = True, title: 'str | None' = None, description: 'str | None' = None, ref_template: 'str' = '#/$defs/{model}', schema_generator: 'type[GenerateJsonSchema]' = <class 'pydantic.json_schema.GenerateJsonSchema'>) -> 'tuple[dict[tuple[JsonSchemaKeyT, JsonSchemaMode], JsonSchemaValue], JsonSchemaValue]'
+    - ⚙️ Metod: rebuild(self, *, force: 'bool' = False, raise_errors: 'bool' = True, _parent_namespace_depth: 'int' = 2, _types_namespace: '_namespace_utils.MappingNamespace | None' = None) -> 'bool | None'
+    - ⚙️ Metod: validate_json(self, data: 'str | bytes | bytearray', /, *, strict: 'bool | None' = None, context: 'dict[str, Any] | None' = None, experimental_allow_partial: "bool | Literal['off', 'on', 'trailing-strings']" = False, by_alias: 'bool | None' = None, by_name: 'bool | None' = None) -> 'T'
+    - ⚙️ Metod: validate_python(self, object: 'Any', /, *, strict: 'bool | None' = None, from_attributes: 'bool | None' = None, context: 'dict[str, Any] | None' = None, experimental_allow_partial: "bool | Literal['off', 'on', 'trailing-strings']" = False, by_alias: 'bool | None' = None, by_name: 'bool | None' = None) -> 'T'
+    - ⚙️ Metod: validate_strings(self, obj: 'Any', /, *, strict: 'bool | None' = None, context: 'dict[str, Any] | None' = None, experimental_allow_partial: "bool | Literal['off', 'on', 'trailing-strings']" = False, by_alias: 'bool | None' = None, by_name: 'bool | None' = None) -> 'T'
+  - 📜 Atribut: UUID1 (_AnnotatedAlias)
+  - 📜 Atribut: UUID3 (_AnnotatedAlias)
+  - 📜 Atribut: UUID4 (_AnnotatedAlias)
+  - 📜 Atribut: UUID5 (_AnnotatedAlias)
+  - 📜 Atribut: UUID6 (_AnnotatedAlias)
+  - 📜 Atribut: UUID7 (_AnnotatedAlias)
+  - 📜 Atribut: UUID8 (_AnnotatedAlias)
+  - 📦 Klass: UrlConstraints
+  - 📜 Atribut: VERSION (str)
+  - 📦 Klass: ValidationError
+  - 📦 Klass: ValidationInfo
+  - 📦 Klass: ValidatorFunctionWrapHandler
+  - 📦 Klass: WebsocketUrl
+    - ⚙️ Metod: encoded_string(self) -> 'str'
+    - ⚙️ Metod: query_params(self) -> 'list[tuple[str, str]]'
+    - ⚙️ Metod: unicode_host(self) -> 'str | None'
+    - ⚙️ Metod: unicode_string(self) -> 'str'
+  - 📦 Klass: WithJsonSchema
+  - 📦 Klass: WrapSerializer
+  - 📦 Klass: WrapValidator
+  - 📝 Funksiya: computed_field(func: 'PropertyT | None' = None, /, *, alias: 'str | None' = None, alias_priority: 'int | None' = None, title: 'str | None' = None, field_title_generator: 'typing.Callable[[str, ComputedFieldInfo], str] | None' = None, description: 'str | None' = None, deprecated: 'Deprecated | str | bool | None' = None, examples: 'list[Any] | None' = None, json_schema_extra: 'JsonDict | typing.Callable[[JsonDict], None] | None' = None, repr: 'bool | None' = None, return_type: 'Any' = PydanticUndefined) -> 'PropertyT | typing.Callable[[PropertyT], PropertyT]'
+  - 📝 Funksiya: conbytes(*, min_length: 'int | None' = None, max_length: 'int | None' = None, strict: 'bool | None' = None) -> 'type[bytes]'
+  - 📝 Funksiya: condate(*, strict: 'bool | None' = None, gt: 'date | None' = None, ge: 'date | None' = None, lt: 'date | None' = None, le: 'date | None' = None) -> 'type[date]'
+  - 📝 Funksiya: condecimal(*, strict: 'bool | None' = None, gt: 'int | Decimal | None' = None, ge: 'int | Decimal | None' = None, lt: 'int | Decimal | None' = None, le: 'int | Decimal | None' = None, multiple_of: 'int | Decimal | None' = None, max_digits: 'int | None' = None, decimal_places: 'int | None' = None, allow_inf_nan: 'bool | None' = None) -> 'type[Decimal]'
+  - 📝 Funksiya: confloat(*, strict: 'bool | None' = None, gt: 'float | None' = None, ge: 'float | None' = None, lt: 'float | None' = None, le: 'float | None' = None, multiple_of: 'float | None' = None, allow_inf_nan: 'bool | None' = None) -> 'type[float]'
+  - 📝 Funksiya: confrozenset(item_type: 'type[HashableItemType]', *, min_length: 'int | None' = None, max_length: 'int | None' = None) -> 'type[frozenset[HashableItemType]]'
+  - 📝 Funksiya: conint(*, strict: 'bool | None' = None, gt: 'int | None' = None, ge: 'int | None' = None, lt: 'int | None' = None, le: 'int | None' = None, multiple_of: 'int | None' = None) -> 'type[int]'
+  - 📝 Funksiya: conlist(item_type: 'type[AnyItemType]', *, min_length: 'int | None' = None, max_length: 'int | None' = None, unique_items: 'bool | None' = None) -> 'type[list[AnyItemType]]'
+  - 📝 Funksiya: conset(item_type: 'type[HashableItemType]', *, min_length: 'int | None' = None, max_length: 'int | None' = None) -> 'type[set[HashableItemType]]'
+  - 📝 Funksiya: constr(*, strip_whitespace: 'bool | None' = None, to_upper: 'bool | None' = None, to_lower: 'bool | None' = None, strict: 'bool | None' = None, min_length: 'int | None' = None, max_length: 'int | None' = None, pattern: 'str | Pattern[str] | None' = None) -> 'type[str]'
+  - 📝 Funksiya: create_model(model_name: 'str', /, *, __config__: 'ConfigDict | None' = None, __doc__: 'str | None' = None, __base__: 'type[ModelT] | tuple[type[ModelT], ...] | None' = None, __module__: 'str | None' = None, __validators__: 'dict[str, Callable[..., Any]] | None' = None, __cls_kwargs__: 'dict[str, Any] | None' = None, **field_definitions: 'Any | tuple[str, Any]') -> 'type[ModelT]'
+  - 📁 Modul: dataclasses
+  - 📝 Funksiya: field_serializer(*fields: 'str', mode: "Literal['plain', 'wrap']" = 'plain', return_type: 'Any' = PydanticUndefined, when_used: 'WhenUsed' = 'always', check_fields: 'bool | None' = None) -> 'Callable[[_FieldWrapSerializerT], _FieldWrapSerializerT] | Callable[[_FieldPlainSerializerT], _FieldPlainSerializerT]'
+  - 📝 Funksiya: field_validator(field: 'str', /, *fields: 'str', mode: 'FieldValidatorModes' = 'after', check_fields: 'bool | None' = None, json_schema_input_type: 'Any' = PydanticUndefined) -> 'Callable[[Any], Any]'
+  - 📝 Funksiya: model_serializer(f: '_ModelPlainSerializerT | _ModelWrapSerializerT | None' = None, /, *, mode: "Literal['plain', 'wrap']" = 'plain', when_used: 'WhenUsed' = 'always', return_type: 'Any' = PydanticUndefined) -> '_ModelPlainSerializerT | Callable[[_ModelWrapSerializerT], _ModelWrapSerializerT] | Callable[[_ModelPlainSerializerT], _ModelPlainSerializerT]'
+  - 📝 Funksiya: model_validator(*, mode: "Literal['wrap', 'before', 'after']") -> 'Any'
+  - 📝 Funksiya: parse_obj_as(type_: 'type[T]', obj: 'Any', type_name: 'NameFactory | None' = None) -> 'T'
+  - 📝 Funksiya: root_validator(*__args, pre: 'bool' = False, skip_on_failure: 'bool' = False, allow_reuse: 'bool' = False) -> 'Any'
+  - 📝 Funksiya: schema_json_of(type_: 'Any', *, title: 'NameFactory | None' = None, by_alias: 'bool' = True, ref_template: 'str' = '#/$defs/{model}', schema_generator: 'type[GenerateJsonSchema]' = <class 'pydantic.json_schema.GenerateJsonSchema'>, **dumps_kwargs: 'Any') -> 'str'
+  - 📝 Funksiya: schema_of(type_: 'Any', *, title: 'NameFactory | None' = None, by_alias: 'bool' = True, ref_template: 'str' = '#/$defs/{model}', schema_generator: 'type[GenerateJsonSchema]' = <class 'pydantic.json_schema.GenerateJsonSchema'>) -> 'dict[str, Any]'
+  - 📝 Funksiya: validate_call(func: 'AnyCallableT | None' = None, /, *, config: 'ConfigDict | None' = None, validate_return: 'bool' = False) -> 'AnyCallableT | Callable[[AnyCallableT], AnyCallableT]'
+  - 📝 Funksiya: validate_email(value: 'str') -> 'tuple[str, str]'
+  - 📝 Funksiya: validator(__field: 'str', *fields: 'str', pre: 'bool' = False, each_item: 'bool' = False, always: 'bool' = False, check_fields: 'bool | None' = None, allow_reuse: 'bool' = False) -> 'Callable[[_V1ValidatorType], _V1ValidatorType]'
+  - 📝 Funksiya: with_config(config: 'ConfigDict | None' = None, /, **kwargs: 'Any') -> 'Callable[[_TypeT], _TypeT]'

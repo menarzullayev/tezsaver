@@ -1,0 +1,31 @@
+==========================================
+📊 rich (3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]) kutubxonasini tahlil qilish
+==========================================
+  - 📦 Klass: Any
+  - 📜 Atribut: Callable (_CallableType)
+  - 📦 Klass: IO
+    - ⚙️ Metod: close(self) -> None
+    - ⚙️ Metod: fileno(self) -> int
+    - ⚙️ Metod: flush(self) -> None
+    - ⚙️ Metod: isatty(self) -> bool
+    - ⚙️ Metod: read(self, n: int = -1) -> ~AnyStr
+    - ⚙️ Metod: readable(self) -> bool
+    - ⚙️ Metod: readline(self, limit: int = -1) -> ~AnyStr
+    - ⚙️ Metod: readlines(self, hint: int = -1) -> List[~AnyStr]
+    - ⚙️ Metod: seek(self, offset: int, whence: int = 0) -> int
+    - ⚙️ Metod: seekable(self) -> bool
+    - ⚙️ Metod: tell(self) -> int
+    - ⚙️ Metod: truncate(self, size: int = None) -> int
+    - ⚙️ Metod: writable(self) -> bool
+    - ⚙️ Metod: write(self, s: ~AnyStr) -> int
+    - ⚙️ Metod: writelines(self, lines: List[~AnyStr]) -> None
+  - 📜 Atribut: Optional (_SpecialForm)
+  - 📜 Atribut: TYPE_CHECKING (bool)
+  - 📜 Atribut: Union (_SpecialForm)
+  - 📝 Funksiya: get_console() -> 'Console'
+  - 📝 Funksiya: inspect(obj: Any, *, console: Optional[ForwardRef('Console')] = None, title: Optional[str] = None, help: bool = False, methods: bool = False, docs: bool = True, private: bool = False, dunder: bool = False, sort: bool = True, all: bool = False, value: bool = True) -> None
+  - 📝 Funksiya: load_ipython_extension(ip: Any) -> None
+  - 📁 Modul: os
+  - 📝 Funksiya: print(*objects: Any, sep: str = ' ', end: str = '\n', file: Optional[IO[str]] = None, flush: bool = False) -> None
+  - 📝 Funksiya: print_json(json: Optional[str] = None, *, data: Any = None, indent: Union[NoneType, int, str] = 2, highlight: bool = True, skip_keys: bool = False, ensure_ascii: bool = False, check_circular: bool = True, allow_nan: bool = True, default: Optional[Callable[[Any], Any]] = None, sort_keys: bool = False) -> None
+  - 📝 Funksiya: reconfigure(*args: Any, **kwargs: Any) -> None

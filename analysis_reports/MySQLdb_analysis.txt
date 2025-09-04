@@ -1,0 +1,48 @@
+==========================================
+📊 MySQLdb (3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]) kutubxonasini tahlil qilish
+==========================================
+  - 📜 Atribut: BINARY (DBAPISet)
+  - 📝 Funksiya: Binary(x)
+  - 📝 Funksiya: Connect(*args, **kwargs)
+  - 📝 Funksiya: Connection(*args, **kwargs)
+  - 📜 Atribut: DATE (DBAPISet)
+  - 📜 Atribut: DATETIME (DBAPISet)
+  - 📦 Klass: DBAPISet
+  - 📦 Klass: DataError
+  - 📦 Klass: DatabaseError
+  - 📦 Klass: Date
+  - 📝 Funksiya: DateFromTicks(ticks)
+  - 📦 Klass: Error
+  - 📁 Modul: FIELD_TYPE
+  - 📦 Klass: IntegrityError
+  - 📦 Klass: InterfaceError
+  - 📦 Klass: InternalError
+  - 📦 Klass: MySQLError
+  - 📜 Atribut: NUMBER (DBAPISet)
+  - 📦 Klass: NotSupportedError
+  - 📦 Klass: OperationalError
+  - 📦 Klass: ProgrammingError
+  - 📜 Atribut: ROWID (DBAPISet)
+  - 📜 Atribut: STRING (DBAPISet)
+  - 📜 Atribut: TIME (DBAPISet)
+  - 📜 Atribut: TIMESTAMP (DBAPISet)
+  - 📦 Klass: Time
+  - 📝 Funksiya: TimeFromTicks(ticks)
+  - 📦 Klass: Timestamp
+  - 📝 Funksiya: TimestampFromTicks(ticks)
+  - 📦 Klass: Warning
+  - 📜 Atribut: apilevel (str)
+  - 📝 Funksiya: connect(*args, **kwargs)
+  - 📁 Modul: constants
+  - 📜 Atribut: debug (builtin_function_or_method)
+  - 📜 Atribut: get_client_info (builtin_function_or_method)
+  - 📜 Atribut: paramstyle (str)
+  - 📁 Modul: release
+  - 📜 Atribut: string_literal (builtin_function_or_method)
+  - 📝 Funksiya: test_DBAPISet_set_equality()
+  - 📝 Funksiya: test_DBAPISet_set_equality_membership()
+  - 📝 Funksiya: test_DBAPISet_set_inequality()
+  - 📝 Funksiya: test_DBAPISet_set_inequality_membership()
+  - 📜 Atribut: threadsafety (int)
+  - 📁 Modul: times
+  - 📜 Atribut: version_info (tuple)

@@ -1,0 +1,42 @@
+# Core Telegram Bot Library and Asynchronous Framework
+# aiogram: Telegram Bot API bilan asinxron ishlash uchun asosiy kutubxona.
+aiogram==3.22.0
+
+# Database and ORM
+# SQLAlchemy: Ma'lumotlar bazasi bilan ishlash uchun ORM (Object Relational Mapper).
+# MySQLClient: MySQL bilan ulanish uchun kutubxona.
+# aiomysql: MySQL bilan asinxron ishlash uchun.
+# Alembic: Ma'lumotlar bazasi migratsiyalarini boshqarish uchun.
+SQLAlchemy==2.0.43
+mysqlclient==2.2.7
+aiomysql==0.2.0
+alembic==1.16.4
+
+# Media Downloading and Processing
+# yt-dlp: YouTube, Instagram va boshqa platformalardan video/audio yuklash.
+# ffmpeg-python: Python orqali FFmpeg ni boshqarish.
+yt-dlp==2025.8.20
+ffmpeg-python==0.2.0
+
+# Configuration and Environment Variables
+# python-dotenv: .env faylidan o'zgaruvchilarni yuklash.
+# pydantic: Ma'lumotlarni tekshirish va sozlamalarni boshqarish.
+# pydantic-settings: .env fayllari uchun Pydantic bazasida sozlamalarni o'qish.
+python-dotenv==1.1.1
+pydantic==2.11.7
+pydantic-settings==2.10.1
+
+# Logging and Console Output
+# loguru: Oson va kuchli logging kutubxonasi.
+# rich: Konsol chiqishini yaxshilash (ranglar, jadvallar va hokazo).
+loguru==0.7.3
+rich==14.1.0
+
+# Asynchronous HTTP Requests
+# aiohttp: Asinxron HTTP so'rovlar yuborish uchun (agar zarur bo'lsa).
+aiohttp==3.12.15
+
+# Additional Utilities
+# pillow: Rasmlarni qayta ishlash uchun (masalan, videolarning kichik rasmini olish).
+Pillow==11.3.0
+

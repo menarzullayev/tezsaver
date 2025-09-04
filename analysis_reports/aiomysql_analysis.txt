@@ -1,0 +1,118 @@
+==========================================
+📊 aiomysql (3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]) kutubxonasini tahlil qilish
+==========================================
+  - 📦 Klass: Connection
+    - ⚙️ Metod: affected_rows(self)
+    - ⚙️ Metod: autocommit(self, value)
+    - ⚙️ Metod: begin(self)
+    - ⚙️ Metod: caching_sha2_password_auth(self, pkt)
+    - ⚙️ Metod: character_set_name(self)
+    - ⚙️ Metod: close(self)
+    - ⚙️ Metod: commit(self)
+    - ⚙️ Metod: cursor(self, *cursors)
+    - ⚙️ Metod: ensure_closed(self)
+    - ⚙️ Metod: escape(self, obj)
+    - ⚙️ Metod: escape_string(self, s)
+    - ⚙️ Metod: get_autocommit(self)
+    - ⚙️ Metod: get_host_info(self)
+    - ⚙️ Metod: get_proto_info(self)
+    - ⚙️ Metod: get_server_info(self)
+    - ⚙️ Metod: get_transaction_status(self)
+    - ⚙️ Metod: insert_id(self)
+    - ⚙️ Metod: kill(self, thread_id)
+    - ⚙️ Metod: literal(self, obj)
+    - ⚙️ Metod: next_result(self)
+    - ⚙️ Metod: ping(self, reconnect=True)
+    - ⚙️ Metod: query(self, sql, unbuffered=False)
+    - ⚙️ Metod: rollback(self)
+    - ⚙️ Metod: select_db(self, db)
+    - ⚙️ Metod: set_charset(self, charset)
+    - ⚙️ Metod: sha256_password_auth(self, pkt)
+    - ⚙️ Metod: show_warnings(self)
+    - ⚙️ Metod: thread_id(self)
+    - ⚙️ Metod: write_packet(self, payload)
+  - 📦 Klass: Cursor
+    - ⚙️ Metod: callproc(self, procname, args=())
+    - ⚙️ Metod: close(self)
+    - ⚙️ Metod: execute(self, query, args=None)
+    - ⚙️ Metod: executemany(self, query, args)
+    - ⚙️ Metod: fetchall(self)
+    - ⚙️ Metod: fetchmany(self, size=None)
+    - ⚙️ Metod: fetchone(self)
+    - ⚙️ Metod: mogrify(self, query, args=None)
+    - ⚙️ Metod: nextset(self)
+    - ⚙️ Metod: scroll(self, value, mode='relative')
+    - ⚙️ Metod: setinputsizes(self, *args)
+    - ⚙️ Metod: setoutputsizes(self, *args)
+  - 📦 Klass: DataError
+  - 📦 Klass: DatabaseError
+  - 📦 Klass: DictCursor
+    - ⚙️ Metod: callproc(self, procname, args=())
+    - ⚙️ Metod: close(self)
+    - ⚙️ Metod: execute(self, query, args=None)
+    - ⚙️ Metod: executemany(self, query, args)
+    - ⚙️ Metod: fetchall(self)
+    - ⚙️ Metod: fetchmany(self, size=None)
+    - ⚙️ Metod: fetchone(self)
+    - ⚙️ Metod: mogrify(self, query, args=None)
+    - ⚙️ Metod: nextset(self)
+    - ⚙️ Metod: scroll(self, value, mode='relative')
+    - ⚙️ Metod: setinputsizes(self, *args)
+    - ⚙️ Metod: setoutputsizes(self, *args)
+  - 📦 Klass: Error
+  - 📦 Klass: IntegrityError
+  - 📦 Klass: InterfaceError
+  - 📦 Klass: InternalError
+  - 📦 Klass: MySQLError
+  - 📦 Klass: NotSupportedError
+  - 📦 Klass: OperationalError
+  - 📦 Klass: Pool
+    - ⚙️ Metod: acquire(self)
+    - ⚙️ Metod: clear(self)
+    - ⚙️ Metod: close(self)
+    - ⚙️ Metod: get_loop(self)
+    - ⚙️ Metod: is_serving(self)
+    - ⚙️ Metod: release(self, conn)
+    - ⚙️ Metod: serve_forever(self)
+    - ⚙️ Metod: start_serving(self)
+    - ⚙️ Metod: terminate(self)
+    - ⚙️ Metod: wait_closed(self)
+  - 📦 Klass: ProgrammingError
+  - 📦 Klass: SSCursor
+    - ⚙️ Metod: callproc(self, procname, args=())
+    - ⚙️ Metod: close(self)
+    - ⚙️ Metod: execute(self, query, args=None)
+    - ⚙️ Metod: executemany(self, query, args)
+    - ⚙️ Metod: fetchall(self)
+    - ⚙️ Metod: fetchmany(self, size=None)
+    - ⚙️ Metod: fetchone(self)
+    - ⚙️ Metod: mogrify(self, query, args=None)
+    - ⚙️ Metod: nextset(self)
+    - ⚙️ Metod: scroll(self, value, mode='relative')
+    - ⚙️ Metod: setinputsizes(self, *args)
+    - ⚙️ Metod: setoutputsizes(self, *args)
+  - 📦 Klass: SSDictCursor
+    - ⚙️ Metod: callproc(self, procname, args=())
+    - ⚙️ Metod: close(self)
+    - ⚙️ Metod: execute(self, query, args=None)
+    - ⚙️ Metod: executemany(self, query, args)
+    - ⚙️ Metod: fetchall(self)
+    - ⚙️ Metod: fetchmany(self, size=None)
+    - ⚙️ Metod: fetchone(self)
+    - ⚙️ Metod: mogrify(self, query, args=None)
+    - ⚙️ Metod: nextset(self)
+    - ⚙️ Metod: scroll(self, value, mode='relative')
+    - ⚙️ Metod: setinputsizes(self, *args)
+    - ⚙️ Metod: setoutputsizes(self, *args)
+  - 📦 Klass: Warning
+  - 📝 Funksiya: connect(host='localhost', user=None, password='', db=None, port=3306, unix_socket=None, charset='', sql_mode=None, read_default_file=None, conv={16: <function through at 0x000001A396555DA0>, 1: <class 'int'>, 2: <class 'int'>, 3: <class 'int'>, 4: <class 'float'>, 5: <class 'float'>, 8: <class 'int'>, 9: <class 'int'>, 13: <class 'int'>, 7: <function convert_datetime at 0x000001A396555B20>, 12: <function convert_datetime at 0x000001A396555B20>, 11: <function convert_timedelta at 0x000001A396555BC0>, 10: <function convert_date at 0x000001A396555C60>, 252: <function through at 0x000001A396555DA0>, 249: <function through at 0x000001A396555DA0>, 250: <function through at 0x000001A396555DA0>, 251: <function through at 0x000001A396555DA0>, 254: <function through at 0x000001A396555DA0>, 253: <function through at 0x000001A396555DA0>, 15: <function through at 0x000001A396555DA0>, 0: <class 'decimal.Decimal'>, 246: <class 'decimal.Decimal'>}, use_unicode=None, client_flag=0, cursorclass=<class 'aiomysql.cursors.Cursor'>, init_command=None, connect_timeout=None, read_default_group=None, autocommit=False, echo=False, local_infile=False, loop=None, ssl=None, auth_plugin='', program_name='', server_public_key=None)
+  - 📁 Modul: connection
+  - 📝 Funksiya: create_pool(minsize=1, maxsize=10, echo=False, pool_recycle=-1, loop=None, **kwargs)
+  - 📁 Modul: cursors
+  - 📝 Funksiya: escape_dict(val, charset, mapping=None)
+  - 📝 Funksiya: escape_sequence(val, charset, mapping=None)
+  - 📝 Funksiya: escape_string(value, mapping=None)
+  - 📁 Modul: log
+  - 📁 Modul: pool
+  - 📁 Modul: utils
+  - 📜 Atribut: version (str)
