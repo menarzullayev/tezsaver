@@ -18,6 +18,19 @@ Loyiha **erta bosqichda**. Hozircha faqat konfiguratsiya qatlami yozilgan:
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.** Yangi qatlam yozishdan oldin
 haqiqatan ham fayl borligini tekshiring.
 
+## Rejalashtirish uchun asosiy manba
+
+Yangi qatlam (handler, servis, to'lov, yuklovchi) loyihalashdan **oldin**
+[`docs/professional-bot-arxitekturasi.md`](docs/professional-bot-arxitekturasi.md)
+ni o'qing. Unda dunyo amaliyoti bo'yicha tadqiqot va loyihamizning aniqlangan
+bo'shliqlari ro'yxati bor. Ayniqsa muhim:
+
+* Telegram raqamli tovarlar uchun **faqat Stars** ga ruxsat beradi — hozirgi
+  Click/Payme rejasi qayta ko'rib chiqilishi kerak;
+* Instagram/TikTok uchun `yt-dlp[curl-cffi]` shart (hozir o'rnatilmagan);
+* `file_id` keshi — eng katta samara beradigan optimizatsiya;
+* uzoq yuklashlar handler ichida emas, navbat (queue) orqali bajarilishi kerak.
+
 ## Muhitni sozlash
 
 Remote (Claude Code on the web) sessiyalarida `.claude/hooks/session-start.sh`

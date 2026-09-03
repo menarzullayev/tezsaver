@@ -74,10 +74,18 @@ To'rttasi ham CI'da tekshiriladi — commit'dan oldin lokalda ishga tushiring.
 app/
   config/settings.py     # pydantic-settings asosidagi konfiguratsiya
 tests/                   # pytest testlari
+docs/                    # tahliliy hujjatlar
 analysis_reports/        # test.py generatsiya qilgan kutubxona tahlillari (kod emas)
 test.py                  # yordamchi skript: kutubxona API'sini tahlil qiladi
 .claude/                 # Claude Code sozlamalari va SessionStart hook'i
 ```
+
+## Hujjatlar
+
+* [**Professional Telegram botlar qanday qurilyapti**](docs/professional-bot-arxitekturasi.md) —
+  dunyo amaliyoti bo'yicha tadqiqot: Telegram platformasi cheklovlari, arxitektura
+  naqshlari, yt-dlp bilan ishlashning nozik joylari, to'lov siyosati, huquqiy xavflar
+  va loyihamiz uchun bosqichma-bosqich yo'l xaritasi.
 
 ## Litsenziya
 
