@@ -4,12 +4,16 @@ aiogram==3.22.0
 
 # Database and ORM
 # SQLAlchemy: Ma'lumotlar bazasi bilan ishlash uchun ORM (Object Relational Mapper).
-# MySQLClient: MySQL bilan ulanish uchun kutubxona.
-# aiomysql: MySQL bilan asinxron ishlash uchun.
+# aiomysql: MySQL bilan asinxron ishlash uchun (bot runtime'i shuni ishlatadi).
+# PyMySQL: Alembic migratsiyalari uchun sinxron drayver. Sof Python'da yozilgan,
+#   shuning uchun `mysqlclient` dan farqli o'laroq C kompilyator yoki MySQL
+#   header fayllarini talab qilmaydi (CI va konteynerlarda muammosiz o'rnatiladi).
+# cryptography: MySQL 8 ning standart `caching_sha2_password` autentifikatsiyasi uchun.
 # Alembic: Ma'lumotlar bazasi migratsiyalarini boshqarish uchun.
 SQLAlchemy==2.0.43
-mysqlclient==2.2.7
 aiomysql==0.2.0
+PyMySQL==1.1.1
+cryptography==45.0.6
 alembic==1.16.4
 
 # Media Downloading and Processing
@@ -39,4 +43,3 @@ aiohttp==3.12.15
 # Additional Utilities
 # pillow: Rasmlarni qayta ishlash uchun (masalan, videolarning kichik rasmini olish).
 Pillow==11.3.0
-

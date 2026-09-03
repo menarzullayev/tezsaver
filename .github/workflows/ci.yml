@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, types va testlar (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python ${{ matrix.python-version }} o'rnatish
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Bog'liqliklarni o'rnatish
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Formatlashni tekshirish (ruff format)
+        run: ruff format --check .
+
+      - name: Linting (ruff check)
+        run: ruff check --output-format=github .
+
+      - name: Tip tekshiruvi (mypy)
+        run: mypy
+
+      - name: Testlar (pytest)
+        run: pytest -q --cov=app --cov-report=term-missing
+
+  secrets:
+    name: Maxfiy ma'lumot sizib chiqmaganini tekshirish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: '.env commit qilinmaganini tekshirish'
+        run: |
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
+            echo "::error::.env fayli repozitoriyga qo'shilgan — uni olib tashlang va tokenlarni almashtiring."
+            exit 1
+          fi
+          echo "OK: .env repozitoriyda yo'q."

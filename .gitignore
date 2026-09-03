@@ -1,15 +1,39 @@
-
 # Python
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
+*.so
+*.egg-info/
+build/
+dist/
+
+# Virtual environment
+.venv/
+venv/
+env/
 
 # IDE va OS
 .idea/
 .vscode/
-.env
+.DS_Store
+Thumbs.db
 
-# Loyiha
+# Maxfiy ma'lumotlar — HECH QACHON commit qilinmasin
+.env
+.env.*
+!.env.example
+
+# Loyiha ishlash paytida yaratiladigan fayllar
 cache/
-venv/
+data/
+logs/
+*.log
+*.db
+*.sqlite3
+
+# Test va tahlil natijalari
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
