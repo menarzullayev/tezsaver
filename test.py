@@ -1,6 +1,6 @@
 import inspect
-import sys
 import os
+import sys
 
 # INFO-101: Tahlil qilinadigan kutubxonalar ro'yxati
 # Quyidagi ro'yxatni tahlil qilish uchun xohlagan kutubxonangizni izohdan olib tashlashingiz mumkin.
@@ -41,15 +41,19 @@ def analyze_module(module, file, indent=""):
 
             # UPD-101: Klassning metodlarini ham terminalga chiqarish
             for method_name, method_obj in inspect.getmembers(obj, predicate=inspect.isfunction):
-                if not method_name.startswith('_'):
-                    method_line = f"{indent}    - ⚙️ Metod: {method_name}{inspect.signature(method_obj)}\n"
+                if not method_name.startswith("_"):
+                    method_line = (
+                        f"{indent}    - ⚙️ Metod: {method_name}{inspect.signature(method_obj)}\n"
+                    )
                     print(method_line, end="")
                     file.write(method_line)
         elif inspect.ismodule(obj):
             line = f"{indent}  - 📁 Modul: {name}\n"
             print(line, end="")
             file.write(line)
-            if hasattr(obj, '__path__') and os.path.dirname(obj.__path__[0]) == os.path.dirname(module.__path__[0]):
+            if hasattr(obj, "__path__") and os.path.dirname(obj.__path__[0]) == os.path.dirname(
+                module.__path__[0]
+            ):
                 analyze_module(obj, file, indent + "  ")
         else:
             # INFO-103: Qo'shimcha atributlarni ham ko'rsatish
@@ -71,21 +75,25 @@ def main():
         file_name = os.path.join(output_dir, f"{lib_name}_analysis.txt")
 
         # INFO-104: Har bir tahlil boshlanganda terminalga xabar chiqarish
-        print(f"\n==========================================")
+        print("\n==========================================")
         print(f"📊 {lib_name} ({sys.version}) kutubxonasini tahlil qilish")
-        print(f"==========================================")
+        print("==========================================")
 
         with open(file_name, "w", encoding="utf-8") as f:
-            f.write(f"==========================================\n")
+            f.write("==========================================\n")
             f.write(f"📊 {lib_name} ({sys.version}) kutubxonasini tahlil qilish\n")
-            f.write(f"==========================================\n")
+            f.write("==========================================\n")
 
             try:
                 lib = __import__(lib_name)
                 analyze_module(lib, f)
-                print(f"✅ {lib_name} kutubxonasi muvaffaqiyatli tahlil qilindi. Ma'lumotlar '{file_name}' fayliga yozildi.")
+                print(
+                    f"✅ {lib_name} kutubxonasi muvaffaqiyatli tahlil qilindi. Ma'lumotlar '{file_name}' fayliga yozildi."
+                )
             except ImportError:
-                f.write(f"🚫 Xatolik: '{lib_name}' kutubxonasi topilmadi. O'rnatilganligiga ishonch hosil qiling.\n")
+                f.write(
+                    f"🚫 Xatolik: '{lib_name}' kutubxonasi topilmadi. O'rnatilganligiga ishonch hosil qiling.\n"
+                )
                 print(f"🚫 Xatolik: '{lib_name}' kutubxonasi topilmadi.")
             except Exception as e:
                 f.write(f"🚫 Xatolik: {lib_name} tahlilida kutilmagan xato yuz berdi: {e}\n")

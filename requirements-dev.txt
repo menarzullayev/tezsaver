@@ -1,0 +1,12 @@
+# Ishlab chiqish (development) uchun qo'shimcha bog'liqliklar.
+# O'rnatish: pip install -r requirements.txt -r requirements-dev.txt
+-r requirements.txt
+
+# Testlash
+pytest==8.4.1
+pytest-asyncio==1.1.0
+pytest-cov==6.2.1
+
+# Kod sifati
+ruff==0.12.9
+mypy==1.17.1
