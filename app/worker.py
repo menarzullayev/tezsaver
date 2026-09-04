@@ -64,7 +64,7 @@ async def download_task(
     t = await translator.for_user(user_language=language)
 
     try:
-        result = await container.downloads.execute(
+        batch = await container.downloads.execute(
             user_db_id=user_db_id,
             tg_id=tg_id,
             parsed=parsed,
@@ -79,19 +79,19 @@ async def download_task(
         await _edit(bot, chat_id, notice_message_id, t("error.unknown"))
         return "failed:unknown"
 
-    from app.handlers.download import send_result
+    from app.handlers.download import send_batch
 
-    await send_result(
+    await send_batch(
         bot=bot,
         chat_id=chat_id,
         notice_message_id=notice_message_id,
         container=container,
         t=t,
-        result=result,
+        batch=batch,
         parsed=parsed,
         quality=quality,
     )
-    return "cached" if result.from_cache else "downloaded"
+    return "cached" if batch.from_cache else "downloaded"
 
 
 async def _edit(bot: Bot, chat_id: int, message_id: int, text: str) -> None:

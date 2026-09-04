@@ -197,6 +197,54 @@ class Extractor:
             height=_as_int(raw.get("height")),
         )
 
+    async def download_all(self, url: str, *, platform: str, quality: str) -> list[DownloadedFile]:
+        """Media(lar)ni yuklaydi. Karusel/albom bo'lsa barcha elementlarni qaytaradi.
+
+        Oddiy media uchun bitta elementli ro'yxat. Instagram karuseli uchun har
+        element alohida fayl bo'ladi (raqobatchilar faqat birinchisini oladi).
+
+        Raises:
+            MediaTooLargeError: birorta fayl ruxsat etilgan hajmdan katta.
+            MediaNotFoundError: media mavjud emas.
+            ExtractorError: boshqa xatolik.
+        """
+        options = await self.build_options(platform=platform, quality=quality)
+        raw = await asyncio.to_thread(self._extract_info, url, options, download=True)
+
+        paths = self._resolve_paths(raw)
+        if not paths:
+            raise ExtractorError("yuklangan fayl topilmadi", url=url)
+
+        max_bytes = await self._settings.get_int("limits.max_file_size_mb") * 1_048_576
+        metas = self._entry_meta(raw)
+
+        results: list[DownloadedFile] = []
+        for index, path in enumerate(paths):
+            if not path.exists():
+                continue
+            size = path.stat().st_size
+            if size > max_bytes:
+                # Bir element juda katta bo'lsa — o'shani tashlaymiz, qolganini
+                # yuboramiz. Butun karusel yiqilmasligi kerak.
+                path.unlink(missing_ok=True)
+                continue
+            meta = metas[index] if index < len(metas) else {}
+            results.append(
+                DownloadedFile(
+                    path=path,
+                    size=size,
+                    ext=path.suffix.lstrip("."),
+                    title=str(meta.get("title") or raw.get("title") or path.stem),
+                    duration_s=_as_int(meta.get("duration")),
+                    width=_as_int(meta.get("width")),
+                    height=_as_int(meta.get("height")),
+                )
+            )
+
+        if not results:
+            raise MediaTooLargeError("barcha fayllar juda katta", limit=max_bytes, url=url)
+        return results
+
     # ------------------------------------------------------------------ ichki
 
     @staticmethod
@@ -236,6 +284,28 @@ class Extractor:
         if name := raw.get("_filename"):
             return Path(str(name))
         return None
+
+    @classmethod
+    def _resolve_paths(cls, raw: dict[str, Any]) -> list[Path]:
+        """Barcha yuklangan fayllarni topadi (karusel uchun bir nechta)."""
+        entries = raw.get("entries")
+        if isinstance(entries, list) and entries:
+            paths: list[Path] = []
+            for entry in entries:
+                if isinstance(entry, dict) and (path := cls._resolve_path(entry)):
+                    paths.append(path)
+            if paths:
+                return paths
+        single = cls._resolve_path(raw)
+        return [single] if single is not None else []
+
+    @staticmethod
+    def _entry_meta(raw: dict[str, Any]) -> list[dict[str, Any]]:
+        """Har element uchun metama'lumot (karusel bo'lsa ro'yxat)."""
+        entries = raw.get("entries")
+        if isinstance(entries, list) and entries:
+            return [e if isinstance(e, dict) else {} for e in entries]
+        return [raw]
 
     @staticmethod
     def _to_media_info(raw: dict[str, Any]) -> MediaInfo:

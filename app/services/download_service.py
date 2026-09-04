@@ -63,7 +63,7 @@ class PreparedRequest:
 
 @dataclass(frozen=True, slots=True)
 class DownloadResult:
-    """Yuklash natijasi."""
+    """Bitta media element natijasi."""
 
     download_id: int
     from_cache: bool
@@ -73,6 +73,26 @@ class DownloadResult:
     size: int | None
     duration_s: int | None
     media_type: str
+    item_index: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadBatch:
+    """Yuklash natijasi. Karusel bo'lsa bir nechta element bo'ladi."""
+
+    download_id: int
+    from_cache: bool
+    items: list[DownloadResult]
+
+    @property
+    def is_group(self) -> bool:
+        """Bir nechta elementmi (karusel/albom)?"""
+        return len(self.items) > 1
+
+    @property
+    def title(self) -> str:
+        """Guruhning umumiy sarlavhasi (birinchi elementdan)."""
+        return self.items[0].title if self.items else ""
 
 
 class DownloadService:
@@ -148,8 +168,11 @@ class DownloadService:
         parsed: ParsedUrl,
         quality: str,
         is_pro: bool,
-    ) -> DownloadResult:
+    ) -> DownloadBatch:
         """Yuklashni bajaradi: avval keshdan, topilmasa yt-dlp orqali.
+
+        Karusel/albom bo'lsa barcha elementlar qaytariladi. Har element alohida
+        kesh yozuvi bo'ladi.
 
         Raises:
             ConcurrencyLimitError: parallel vazifalar chegarasi to'ldi.
@@ -158,32 +181,46 @@ class DownloadService:
         started = datetime.now(UTC)
         download = await self._record_start(user_db_id=user_db_id, parsed=parsed, quality=quality)
 
-        cached = await self._cache.lookup(parsed.platform, parsed.media_id, quality)
-        if cached is not None:
+        cached = await self._cache.lookup_group(parsed.platform, parsed.media_id, quality)
+        if cached:
             await self._limits.consume_daily(tg_id, is_pro=is_pro)
             await self._record_finish(
                 download_id=download,
                 status=DownloadStatus.DONE,
-                file_id=cached.file_id,
-                size=cached.file_size,
+                file_id=cached[0].file_id,
+                size=cached[0].file_size,
                 from_cache=True,
                 started=started,
             )
-            logger.info("Kesh hit: {}/{} ({})", parsed.platform, parsed.media_id, quality)
-            return DownloadResult(
+            logger.info(
+                "Kesh hit: {}/{} ({}, {} element)",
+                parsed.platform,
+                parsed.media_id,
+                quality,
+                len(cached),
+            )
+            return DownloadBatch(
                 download_id=download,
                 from_cache=True,
-                file_id=cached.file_id,
-                file_path=None,
-                title=cached.title or parsed.media_id,
-                size=cached.file_size,
-                duration_s=cached.duration_s,
-                media_type=cached.media_type,
+                items=[
+                    DownloadResult(
+                        download_id=download,
+                        from_cache=True,
+                        file_id=item.file_id,
+                        file_path=None,
+                        title=item.title or parsed.media_id,
+                        size=item.file_size,
+                        duration_s=item.duration_s,
+                        media_type=item.media_type,
+                        item_index=item.item_index,
+                    )
+                    for item in cached
+                ],
             )
 
         async with self._limits.job_slot(tg_id, is_pro=is_pro):
             try:
-                downloaded = await self._extractor.download(
+                downloaded = await self._extractor.download_all(
                     parsed.canonical_url, platform=parsed.platform, quality=quality
                 )
             except Exception as exc:
@@ -196,23 +233,32 @@ class DownloadService:
                 raise
 
         await self._limits.consume_daily(tg_id, is_pro=is_pro)
+        total_size = sum(f.size for f in downloaded)
         await self._record_finish(
             download_id=download,
             status=DownloadStatus.DONE,
-            size=downloaded.size,
+            size=total_size,
             from_cache=False,
             started=started,
         )
 
-        return DownloadResult(
+        return DownloadBatch(
             download_id=download,
             from_cache=False,
-            file_id=None,
-            file_path=downloaded.path,
-            title=downloaded.title,
-            size=downloaded.size,
-            duration_s=downloaded.duration_s,
-            media_type="audio" if downloaded.is_audio else "video",
+            items=[
+                DownloadResult(
+                    download_id=download,
+                    from_cache=False,
+                    file_id=None,
+                    file_path=item.path,
+                    title=item.title,
+                    size=item.size,
+                    duration_s=item.duration_s,
+                    media_type="audio" if item.is_audio else "video",
+                    item_index=index,
+                )
+                for index, item in enumerate(downloaded)
+            ],
         )
 
     async def remember_file_id(
@@ -227,6 +273,7 @@ class DownloadService:
         media_type: str,
         title: str | None,
         duration_s: int | None,
+        item_index: int = 0,
     ) -> None:
         """Telegram bergan `file_id` ni keshga yozadi.
 
@@ -237,6 +284,7 @@ class DownloadService:
             platform=parsed.platform,
             media_id=parsed.media_id,
             quality=quality,
+            item_index=item_index,
             file_id=file_id,
             file_unique_id=file_unique_id,
             file_size=file_size,
@@ -244,10 +292,11 @@ class DownloadService:
             title=title,
             duration_s=duration_s,
         )
-        async with session_scope(self._session_factory) as session:
-            row = await session.get(Download, download_id)
-            if row is not None:
-                row.file_id = file_id
+        if item_index == 0:
+            async with session_scope(self._session_factory) as session:
+                row = await session.get(Download, download_id)
+                if row is not None:
+                    row.file_id = file_id
 
     async def history(self, user_db_id: int, *, limit: int | None = None) -> list[Download]:
         """Foydalanuvchining muvaffaqiyatli yuklashlari (eng yangisi birinchi)."""
@@ -323,6 +372,7 @@ class DownloadService:
 
 
 __all__ = [
+    "DownloadBatch",
     "DownloadResult",
     "DownloadService",
     "Outcome",

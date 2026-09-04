@@ -38,6 +38,7 @@ class CachedMedia:
     title: str | None
     duration_s: int | None
     hits: int
+    item_index: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,7 +69,9 @@ class CacheService:
         self._settings = settings
         self._redis = redis
 
-    async def lookup(self, platform: str, media_id: str, quality: str) -> CachedMedia | None:
+    async def lookup(
+        self, platform: str, media_id: str, quality: str, *, item_index: int = 0
+    ) -> CachedMedia | None:
         """Keshdan qidiradi. Topilmasa yoki kesh o'chirilgan bo'lsa `None`.
 
         Topilganda `hits` oshiriladi va `last_used_at` yangilanadi — bu
@@ -78,7 +81,7 @@ class CacheService:
             return None
 
         async with self._session_factory() as session:
-            row = await self._select(session, platform, media_id, quality)
+            row = await self._select(session, platform, media_id, quality, item_index)
             if row is None:
                 await self._count_miss()
                 return None
@@ -103,7 +106,57 @@ class CacheService:
             title=row.title,
             duration_s=row.duration_s,
             hits=row.hits + 1,
+            item_index=row.item_index,
         )
+
+    async def lookup_group(self, platform: str, media_id: str, quality: str) -> list[CachedMedia]:
+        """Guruh (karusel) elementlarini tartib bo'yicha qaytaradi.
+
+        Bo'sh ro'yxat = kesh miss (guruh hali yuklanmagan). Bir yoki undan
+        ko'p element bo'lsa — hammasi keshda, qayta yuklash shart emas.
+        """
+        if not await self._settings.get_bool("cache.enabled"):
+            return []
+
+        async with self._session_factory() as session:
+            rows = (
+                (
+                    await session.execute(
+                        select(MediaCache)
+                        .where(
+                            MediaCache.platform == platform,
+                            MediaCache.media_id == media_id,
+                            MediaCache.quality == quality,
+                        )
+                        .order_by(MediaCache.item_index)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            if not rows:
+                await self._count_miss()
+                return []
+
+            for row in rows:
+                row.hits += 1
+                row.last_used_at = datetime.now(UTC)
+            await session.commit()
+
+        await self._count_hit()
+        return [
+            CachedMedia(
+                file_id=row.file_id,
+                file_unique_id=row.file_unique_id,
+                file_size=row.file_size,
+                media_type=row.media_type,
+                title=row.title,
+                duration_s=row.duration_s,
+                hits=row.hits,
+                item_index=row.item_index,
+            )
+            for row in rows
+        ]
 
     async def store(
         self,
@@ -111,6 +164,7 @@ class CacheService:
         platform: str,
         media_id: str,
         quality: str,
+        item_index: int = 0,
         file_id: str,
         file_unique_id: str | None = None,
         file_size: int | None = None,
@@ -123,13 +177,14 @@ class CacheService:
             return
 
         async with session_scope(self._session_factory) as session:
-            existing = await self._select(session, platform, media_id, quality)
+            existing = await self._select(session, platform, media_id, quality, item_index)
             if existing is None:
                 session.add(
                     MediaCache(
                         platform=platform,
                         media_id=media_id,
                         quality=quality,
+                        item_index=item_index,
                         file_id=file_id,
                         file_unique_id=file_unique_id,
                         file_size=file_size,
@@ -200,7 +255,11 @@ class CacheService:
 
     @staticmethod
     async def _select(
-        session: AsyncSession, platform: str, media_id: str, quality: str
+        session: AsyncSession,
+        platform: str,
+        media_id: str,
+        quality: str,
+        item_index: int = 0,
     ) -> MediaCache | None:
         return (
             await session.execute(
@@ -208,6 +267,7 @@ class CacheService:
                     MediaCache.platform == platform,
                     MediaCache.media_id == media_id,
                     MediaCache.quality == quality,
+                    MediaCache.item_index == item_index,
                 )
             )
         ).scalar_one_or_none()

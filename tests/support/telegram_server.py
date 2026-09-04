@@ -180,14 +180,13 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
             status = state.memberships.get((chat_id, user_id), "left")
             return _chat_member(status, user_id)
 
+        case "sendMediaGroup":
+            chat_id = int(payload["chat_id"])
+            state.sent.append(SentMessage(method, chat_id, payload, 0))
+            return _media_group_result(state, chat_id, payload)
+
         case (
-            "sendMessage"
-            | "sendVideo"
-            | "sendAudio"
-            | "sendPhoto"
-            | "sendDocument"
-            | "sendMediaGroup"
-            | "sendInvoice"
+            "sendMessage" | "sendVideo" | "sendAudio" | "sendPhoto" | "sendDocument" | "sendInvoice"
         ):
             chat_id = int(payload["chat_id"])
             message_id = state.next_message_id()
@@ -267,6 +266,60 @@ def _placeholder(annotation: Any) -> Any:
         if option is datetime:
             return 0  # Bot API sanalarni Unix vaqt sifatida yuboradi
     return None
+
+
+def _media_group_result(
+    state: TelegramState, chat_id: int, payload: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """`sendMediaGroup` — har element uchun bitta xabar (Telegram massiv qaytaradi)."""
+    import json as _json
+
+    raw_media = payload.get("media", "[]")
+    try:
+        media_items = _json.loads(raw_media) if isinstance(raw_media, str) else raw_media
+    except (ValueError, TypeError):
+        media_items = []
+    if not isinstance(media_items, list) or not media_items:
+        media_items = [{"type": "video"}]
+
+    messages: list[dict[str, Any]] = []
+    for index, item in enumerate(media_items):
+        message_id = state.next_message_id()
+        message: dict[str, Any] = {
+            "message_id": message_id,
+            "date": 1_700_000_000,
+            "chat": {"id": chat_id, "type": "private"},
+            "from": {
+                "id": state.bot_id,
+                "is_bot": True,
+                "first_name": "TezSaver",
+                "username": state.bot_username,
+            },
+            "media_group_id": "mg-1",
+        }
+        media_type = item.get("type", "video") if isinstance(item, dict) else "video"
+        if index == 0 and isinstance(item, dict) and item.get("caption"):
+            message["caption"] = item["caption"]
+        if media_type == "photo":
+            message["photo"] = [
+                {
+                    "file_id": f"photo-{secrets.token_hex(6)}",
+                    "file_unique_id": secrets.token_hex(6),
+                    "width": 800,
+                    "height": 600,
+                    "file_size": 50_000,
+                }
+            ]
+        else:
+            message["video"] = {
+                "file_id": f"video-{secrets.token_hex(6)}",
+                "file_unique_id": secrets.token_hex(6),
+                "width": 480,
+                "height": 480,
+                "duration": 30,
+            }
+        messages.append(message)
+    return messages
 
 
 def _message_result(

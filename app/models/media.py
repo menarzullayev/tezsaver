@@ -70,7 +70,9 @@ class MediaCache(Base, TimestampMixin):
 
     __tablename__ = "media_cache"
     __table_args__ = (
-        UniqueConstraint("platform", "media_id", "quality", name="media_cache_identity"),
+        UniqueConstraint(
+            "platform", "media_id", "quality", "item_index", name="media_cache_identity"
+        ),
         Index("ix_media_cache_last_used", "last_used_at"),
     )
 
@@ -78,6 +80,10 @@ class MediaCache(Base, TimestampMixin):
     platform: Mapped[str] = mapped_column(String(32), nullable=False)
     media_id: Mapped[str] = mapped_column(String(255), nullable=False)
     quality: Mapped[str] = mapped_column(String(16), nullable=False)
+    # Karusel/albom elementining tartib raqami. Oddiy media uchun 0.
+    # Har element alohida kesh yozuvi bo'lishi uchun identifikatorga kiradi.
+    # server_default: migratsiyada mavjud qatorlarni to'ldirish uchun.
+    item_index: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
     file_id: Mapped[str] = mapped_column(String(255), nullable=False)
     file_unique_id: Mapped[str | None] = mapped_column(String(128), nullable=True)

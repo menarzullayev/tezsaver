@@ -243,3 +243,65 @@ async def _age_entry(
         ).scalar_one()
         row.created_at = datetime.now(UTC) - timedelta(days=days)
         await session.commit()
+
+
+class TestCarouselGroup:
+    """Karusel: har element alohida kesh yozuvi, guruh bo'lib qaytadi."""
+
+    async def test_group_stored_and_retrieved_in_order(self, cache_service: CacheService) -> None:
+        for index in range(3):
+            await cache_service.store(
+                platform="instagram",
+                media_id="album1",
+                quality="720p",
+                item_index=index,
+                file_id=f"FILE-{index}",
+                media_type="photo" if index else "video",
+            )
+
+        group = await cache_service.lookup_group("instagram", "album1", "720p")
+        assert [item.item_index for item in group] == [0, 1, 2]
+        assert [item.file_id for item in group] == ["FILE-0", "FILE-1", "FILE-2"]
+
+    async def test_empty_group_is_a_miss(self, cache_service: CacheService) -> None:
+        assert await cache_service.lookup_group("instagram", "yoq", "720p") == []
+
+    async def test_single_item_group_has_one(self, cache_service: CacheService) -> None:
+        await cache_service.store(platform="tiktok", media_id="single", quality="720p", file_id="X")
+        group = await cache_service.lookup_group("tiktok", "single", "720p")
+        assert len(group) == 1
+        assert group[0].item_index == 0
+
+    async def test_items_are_isolated_by_index(
+        self,
+        cache_service: CacheService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """Bir xil media_id, har xil index — alohida qatorlar."""
+        await cache_service.store(
+            platform="instagram", media_id="a", quality="720p", item_index=0, file_id="V0"
+        )
+        await cache_service.store(
+            platform="instagram", media_id="a", quality="720p", item_index=1, file_id="V1"
+        )
+        async with session_factory() as session:
+            rows = (await session.execute(select(MediaCache))).scalars().all()
+        assert len(rows) == 2
+
+    async def test_group_lookup_counts_as_hit(self, cache_service: CacheService) -> None:
+        await cache_service.store(platform="instagram", media_id="g", quality="720p", file_id="X")
+        await cache_service.lookup_group("instagram", "g", "720p")
+        stats = await cache_service.stats()
+        assert stats.hits == 1
+
+    async def test_invalidate_removes_whole_group(self, cache_service: CacheService) -> None:
+        for index in range(3):
+            await cache_service.store(
+                platform="instagram",
+                media_id="g",
+                quality="720p",
+                item_index=index,
+                file_id=f"F{index}",
+            )
+        assert await cache_service.invalidate("instagram", "g") == 3
+        assert await cache_service.lookup_group("instagram", "g", "720p") == []

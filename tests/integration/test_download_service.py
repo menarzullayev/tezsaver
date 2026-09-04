@@ -151,13 +151,15 @@ class TestCacheHitPath:
         )
         user = await create_user(session_factory, tg_id=TG_ID)
 
-        result = await download_service.execute(
+        batch = await download_service.execute(
             user_db_id=user.id, tg_id=TG_ID, parsed=parsed, quality="720p", is_pro=False
         )
-        assert result.from_cache is True
-        assert result.file_id == "CACHED-FILE-ID"
-        assert result.file_path is None
-        assert result.title == "Keshlangan"
+        assert batch.from_cache is True
+        assert not batch.is_group
+        item = batch.items[0]
+        assert item.file_id == "CACHED-FILE-ID"
+        assert item.file_path is None
+        assert item.title == "Keshlangan"
 
     async def test_cache_hit_still_consumes_daily_quota(
         self,

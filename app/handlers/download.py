@@ -7,6 +7,7 @@ from pathlib import Path
 
 from aiogram import Bot, F, Router
 from aiogram.types import Audio, CallbackQuery, FSInputFile, Message, Video
+from aiogram.utils.media_group import MediaGroupBuilder
 from loguru import logger
 
 from app.core.container import Container
@@ -16,10 +17,13 @@ from app.i18n.translator import BoundTranslator
 from app.keyboards.common import gate_keyboard, quality_keyboard
 from app.models.user import User
 from app.services import url_parser
-from app.services.download_service import DownloadResult, Outcome
+from app.services.download_service import DownloadBatch, DownloadResult, Outcome
 from app.services.extractor import estimate_quality_sizes
 from app.services.pending_store import PendingRequest, PendingStore
 from app.services.url_parser import ParsedUrl
+
+#: Telegram bitta media_group'da 10 tagacha element qabul qiladi.
+MAX_MEDIA_GROUP = 10
 
 
 async def handle_link(
@@ -343,33 +347,34 @@ async def _run_download(
     await notice.edit_text(t("download.uploading"))
     if notice.bot is None:  # pragma: no cover — aiogram har doim biriktiradi
         return
-    await send_result(
+    await send_batch(
         bot=notice.bot,
         chat_id=notice.chat.id,
         notice_message_id=notice.message_id,
         container=container,
         t=t,
-        result=result,
+        batch=result,
         parsed=parsed,
         quality=quality,
     )
 
 
-async def send_result(
+async def send_batch(
     *,
     bot: Bot,
     chat_id: int,
     notice_message_id: int | None,
     container: Container,
     t: BoundTranslator,
-    result: DownloadResult,
+    batch: DownloadBatch,
     parsed: ParsedUrl,
     quality: str,
 ) -> None:
-    """Media faylni yuboradi va `file_id` ni keshga yozadi.
+    """Yuklash natijasini yuboradi va `file_id`(lar)ni keshga yozadi.
 
-    `Message` obyektiga bog'liq emas, shuning uchun worker jarayonidan ham
-    chaqiriladi.
+    Bitta element bo'lsa — oddiy video/audio. Karusel bo'lsa — media_group
+    (Telegram bitta guruhda 10 tagacha ruxsat beradi). `Message` obyektiga
+    bog'liq emas, shuning uchun worker jarayonidan ham chaqiriladi.
     """
     caption = t("download.caption", bot_username=container.bootstrap.BOT_USERNAME)
 
@@ -381,26 +386,63 @@ async def send_result(
         except Exception as exc:  # pragma: no cover — xabar allaqachon o'chirilgan
             logger.debug("Kutish xabari o'chirilmadi ({}): {}", chat_id, exc)
 
-    if result.file_id is not None:
-        # Kesh hit: fayl Telegram serverida, qayta yuklanmaydi.
-        if result.media_type == "audio":
-            await bot.send_audio(chat_id=chat_id, audio=result.file_id, caption=caption)
-        else:
-            await bot.send_video(chat_id=chat_id, video=result.file_id, caption=caption)
+    if batch.is_group:
+        await _send_group(
+            bot=bot,
+            chat_id=chat_id,
+            container=container,
+            batch=batch,
+            parsed=parsed,
+            quality=quality,
+            caption=caption,
+        )
         await drop_notice()
         return
 
-    if result.file_path is None:  # pragma: no cover — mantiqan yetib bo'lmaydi
+    await _send_single(
+        bot=bot,
+        chat_id=chat_id,
+        container=container,
+        t=t,
+        item=batch.items[0],
+        parsed=parsed,
+        quality=quality,
+        caption=caption,
+    )
+    await drop_notice()
+
+
+async def _send_single(
+    *,
+    bot: Bot,
+    chat_id: int,
+    container: Container,
+    t: BoundTranslator,
+    item: DownloadResult,
+    parsed: ParsedUrl,
+    quality: str,
+    caption: str,
+) -> None:
+    """Bitta media elementni yuboradi."""
+    if item.file_id is not None:
+        # Kesh hit: fayl Telegram serverida, qayta yuklanmaydi.
+        if item.media_type == "audio":
+            await bot.send_audio(chat_id=chat_id, audio=item.file_id, caption=caption)
+        else:
+            await bot.send_video(chat_id=chat_id, video=item.file_id, caption=caption)
+        return
+
+    if item.file_path is None:  # pragma: no cover — mantiqan yetib bo'lmaydi
         await bot.send_message(chat_id=chat_id, text=t("error.unknown"))
         return
 
-    path = Path(result.file_path)
+    path = Path(item.file_path)
     upload = FSInputFile(path, filename=path.name)
 
     media: Audio | Video | None
-    if result.media_type == "audio":
+    if item.media_type == "audio":
         sent = await bot.send_audio(
-            chat_id=chat_id, audio=upload, caption=caption, title=result.title
+            chat_id=chat_id, audio=upload, caption=caption, title=item.title
         )
         media = sent.audio
     else:
@@ -408,28 +450,84 @@ async def send_result(
             chat_id=chat_id,
             video=upload,
             caption=caption,
-            duration=result.duration_s,
+            duration=item.duration_s,
             supports_streaming=True,
         )
         media = sent.video
 
     if media is not None:
         await container.downloads.remember_file_id(
-            download_id=result.download_id,
+            download_id=item.download_id,
             parsed=parsed,
             quality=quality,
             file_id=media.file_id,
             file_unique_id=media.file_unique_id,
             file_size=getattr(media, "file_size", None),
-            media_type=result.media_type,
-            title=result.title,
-            duration_s=result.duration_s,
+            media_type=item.media_type,
+            title=item.title,
+            duration_s=item.duration_s,
+            item_index=item.item_index,
         )
 
-    # Diskdan o'chirish bloklovchi amal — hodisalar siklini to'xtatmaslik uchun
-    # alohida oqimda bajariladi.
     await asyncio.to_thread(path.unlink, True)
-    await drop_notice()
+
+
+async def _send_group(
+    *,
+    bot: Bot,
+    chat_id: int,
+    container: Container,
+    batch: DownloadBatch,
+    parsed: ParsedUrl,
+    quality: str,
+    caption: str,
+) -> None:
+    """Karusel elementlarini media_group sifatida yuboradi (10 tagacha)."""
+    items = batch.items[:MAX_MEDIA_GROUP]
+
+    builder = MediaGroupBuilder(caption=caption)
+    temp_paths: list[Path] = []
+    for item in items:
+        if item.file_id is not None:
+            _attach(builder, item.media_type, item.file_id)
+        elif item.file_path is not None:
+            path = Path(item.file_path)
+            temp_paths.append(path)
+            _attach(builder, item.media_type, FSInputFile(path, filename=path.name))
+
+    sent = await bot.send_media_group(
+        chat_id=chat_id,
+        media=builder.build(),  # type: ignore[arg-type]  # builder faqat photo/video qo'shadi
+    )
+
+    if not batch.from_cache:
+        for item, message in zip(items, sent, strict=False):
+            media = message.video or (message.photo[-1] if message.photo else None)
+            if media is None:
+                continue
+            await container.downloads.remember_file_id(
+                download_id=item.download_id,
+                parsed=parsed,
+                quality=quality,
+                file_id=media.file_id,
+                file_unique_id=media.file_unique_id,
+                file_size=getattr(media, "file_size", None),
+                media_type=item.media_type,
+                title=item.title,
+                duration_s=item.duration_s,
+                item_index=item.item_index,
+            )
+
+    for path in temp_paths:
+        await asyncio.to_thread(path.unlink, True)
+
+
+def _attach(builder: MediaGroupBuilder, media_type: str, media: object) -> None:
+    """Media_group'ga element qo'shadi (rasm yoki video)."""
+    if media_type == "photo":
+        builder.add_photo(media=media)  # type: ignore[arg-type]
+    else:
+        builder.add_video(media=media)  # type: ignore[arg-type]
 
 
 def _error_text(exc: TezSaverError, t: BoundTranslator) -> str:
