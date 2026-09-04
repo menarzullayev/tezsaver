@@ -56,8 +56,9 @@ exclude = "^(\\.venv|analysis_reports)/"
 
 # Tashqi kutubxonalarda tip annotatsiyalari to'liq emas.
 [[tool.mypy.overrides]]
-module = ["ffmpeg.*", "yt_dlp.*", "aiomysql.*"]
+module = ["ffmpeg.*", "yt_dlp.*", "aiomysql.*", "arq.*"]
 ignore_missing_imports = true
+disable_error_code = ["unused-ignore"]
 
 # ---------------------------------------------------------------------------
 # Pytest
@@ -67,7 +68,25 @@ minversion = "8.0"
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
-addopts = "-ra --strict-markers --strict-config"
+addopts = "-ra --strict-markers --strict-config -m 'not slow'"
+markers = [
+    "unit: bitta funksiya yoki sinfning izolyatsiyalangan sinovi",
+    "integration: bir nechta komponentning birgalikda ishlashi",
+    "e2e: foydalanuvchi oqimi boshidan oxirigacha",
+    "smoke: deploymentdan keyin asosiy narsalar tirikmi",
+    "regression: tuzatilgan xatolik qaytmaganini tekshirish",
+    "load: normal yuklama ostidagi xatti-harakat",
+    "stress: chegaraviy yuklama",
+    "spike: keskin yuklama sakrashi",
+    "soak: uzoq muddatli ishlash",
+    "security: hujumlarga chidamlilik",
+    "abuse: spam va suiiste'molga qarshi himoya",
+    "recovery: bog'liqlik qaytganda tiklanish",
+    "chaos: kutilmagan uzilishlarga javob",
+    "compatibility: turli muhit va mijozlarda ishlash",
+    "slow: sekin test (standart ishga tushirishda o'tkazib yuboriladi)",
+    "requires_redis: haqiqiy Redis serveri talab qilinadi",
+]
 filterwarnings = ["error::DeprecationWarning:app.*"]
 
 [tool.coverage.run]

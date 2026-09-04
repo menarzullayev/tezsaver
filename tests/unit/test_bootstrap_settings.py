@@ -1,0 +1,190 @@
+"""Bootstrap sozlamalari: `.env` dan o'qish, validatsiya va yon ta'sirsizlik.
+
+Bu qatlamda faqat bazaga va Redis'ga yetib borish uchun kerak bo'lgan
+qiymatlar qoladi — qolganlari `app.config.registry` da (dinamik).
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from app.config.settings import BASE_DIR, BootstrapSettings
+from tests.conftest import SettingsFactory
+
+pytestmark = pytest.mark.unit
+
+
+class TestImportSafety:
+    """Modulni import qilish jarayonni o'ldirmasligi kerak."""
+
+    def test_import_without_env_file_does_not_exit(self, tmp_path: Path) -> None:
+        """`.env` bo'lmagan papkadan import qilish muvaffaqiyatli tugashi kerak."""
+        result = subprocess.run(
+            [sys.executable, "-c", "import app.config.settings as m; print(m.BASE_DIR)"],
+            cwd=tmp_path,
+            env={"PYTHONPATH": str(BASE_DIR), "PATH": "/usr/bin:/bin"},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert result.returncode == 0, result.stderr
+
+    def test_missing_bot_token_raises_validation_error(self) -> None:
+        """Token bo'lmasa `SystemExit` emas, tekshiriladigan xatolik ko'tarilsin."""
+        with pytest.raises(ValidationError) as exc_info:
+            BootstrapSettings(_env_file=None)
+        assert "BOT_TOKEN" in str(exc_info.value)
+
+    def test_get_settings_wraps_validation_error(self, tmp_path: Path) -> None:
+        """`get_settings()` xom pydantic xatosini `ConfigurationError` ga o'raydi.
+
+        Alohida jarayonda ishga tushiriladi, chunki `.env` yo'qligi va
+        `lru_cache` holati izolyatsiya talab qiladi.
+        """
+        script = "\n".join(
+            [
+                "from app.config.settings import ConfigurationError, get_settings",
+                "try:",
+                "    get_settings()",
+                "except ConfigurationError as exc:",
+                "    assert 'BOT_TOKEN' in str(exc)",
+                "    print('OK')",
+            ]
+        )
+        result = subprocess.run(  # noqa: S603 — sobit argumentlar, foydalanuvchi kiritmasi yo'q
+            [sys.executable, "-c", script],
+            cwd=tmp_path,
+            env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "PYTHONPATH": str(BASE_DIR)},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert result.returncode == 0, result.stderr
+        assert "OK" in result.stdout
+
+
+class TestAdminIds:
+    """Birinchi admin usiz admin panelga umuman kirib bo'lmaydi."""
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("[1, 2]", [1, 2]),
+            ("1,2", [1, 2]),
+            (" 3 , 4 ", [3, 4]),
+            ("[]", []),
+            ("", []),
+            ("7", [7]),
+        ],
+    )
+    def test_parses_supported_formats(
+        self, make_settings: SettingsFactory, raw: str, expected: list[int]
+    ) -> None:
+        assert make_settings(BOOTSTRAP_ADMIN_IDS=raw).BOOTSTRAP_ADMIN_IDS == expected
+
+    def test_defaults_to_empty_list(self, make_settings: SettingsFactory) -> None:
+        assert make_settings().BOOTSTRAP_ADMIN_IDS == []
+
+    def test_rejects_malformed_json(self, make_settings: SettingsFactory) -> None:
+        with pytest.raises(ValueError, match="JSON"):
+            make_settings(BOOTSTRAP_ADMIN_IDS="[1, 2")
+
+    def test_rejects_json_object(self, make_settings: SettingsFactory) -> None:
+        """JSON obyekt berilsa tushunarli xabar chiqsin, `int()` xatosi emas."""
+        with pytest.raises(ValueError, match="ro'yxat bo'lishi kerak"):
+            make_settings(BOOTSTRAP_ADMIN_IDS='{"a": 1}')
+
+    def test_rejects_non_numeric_entry(self, make_settings: SettingsFactory) -> None:
+        with pytest.raises(ValueError, match="butun sonlardan"):
+            make_settings(BOOTSTRAP_ADMIN_IDS="1,abc")
+
+
+class TestSecrets:
+    """Maxfiy qiymatlar loglarda ochilib qolmasligi kerak."""
+
+    def test_bot_token_is_masked_in_repr(self, make_settings: SettingsFactory) -> None:
+        settings = make_settings(BOT_TOKEN="7777:SUPER-MAXFIY")
+        assert "SUPER-MAXFIY" not in repr(settings)
+        assert settings.BOT_TOKEN.get_secret_value() == "7777:SUPER-MAXFIY"
+
+    def test_token_absent_from_model_dump(self, make_settings: SettingsFactory) -> None:
+        settings = make_settings(BOT_TOKEN="7777:SUPER-MAXFIY")
+        assert "SUPER-MAXFIY" not in str(settings.model_dump())
+
+
+class TestDirectories:
+    def test_creates_runtime_directories(
+        self, make_settings: SettingsFactory, tmp_path: Path
+    ) -> None:
+        settings = make_settings()
+        assert settings.download_dir.is_dir()
+        assert settings.cache_dir.is_dir()
+        assert settings.LOG_FILE_PATH.parent.is_dir()
+
+    def test_directories_derive_from_data_dir(
+        self, make_settings: SettingsFactory, tmp_path: Path
+    ) -> None:
+        """Bitta `DATA_DIR` o'zgartirilsa, ikkalasi ham ko'chishi kerak."""
+        custom = tmp_path / "boshqa"
+        settings = make_settings(DATA_DIR=custom)
+        assert settings.download_dir == custom / "downloads"
+        assert settings.cache_dir == custom / "cache"
+
+
+class TestHelpers:
+    @pytest.mark.parametrize(
+        ("env", "expected"),
+        [("production", True), ("development", False), ("staging", False)],
+    )
+    def test_is_production(self, make_settings: SettingsFactory, env: str, expected: bool) -> None:
+        assert make_settings(APP_ENV=env).is_production is expected
+
+    def test_rejects_invalid_app_env(self, make_settings: SettingsFactory) -> None:
+        with pytest.raises(ValueError):
+            make_settings(APP_ENV="qandaydir")
+
+    def test_rejects_non_positive_pool_size(self, make_settings: SettingsFactory) -> None:
+        with pytest.raises(ValueError):
+            make_settings(DB_POOL_SIZE=0)
+
+
+class TestScope:
+    """Bootstrap qatlami faqat zarurini o'z ichiga olishi kerak."""
+
+    def test_does_not_contain_tunable_business_values(self) -> None:
+        """Biznes qiymatlari bazaga ko'chirilgan — bu yerda qolmasligi kerak."""
+        forbidden = {
+            "MAX_FILE_SIZE_MB",
+            "PRO_ACCOUNT_PRICE",
+            "PRO_ACCOUNT_MONTHS",
+            "YTDLP_OPTIONS",
+            "CLICK_SECRET_KEY",
+            "PAYME_SECRET_KEY",
+            "ADMIN_IDS",
+        }
+        assert not (forbidden & set(BootstrapSettings.model_fields))
+
+    def test_keeps_only_connection_and_process_fields(self) -> None:
+        """Har bir bootstrap maydoni yo ulanish, yo jarayon darajasidagi bo'lsin."""
+        allowed = {
+            "BOT_TOKEN",
+            "BOT_USERNAME",
+            "BOT_API_URL",
+            "APP_ENV",
+            "BOOTSTRAP_ADMIN_IDS",
+            "DB_URL",
+            "DB_SYNC_URL",
+            "DB_POOL_SIZE",
+            "DB_MAX_OVERFLOW",
+            "DB_ECHO",
+            "REDIS_URL",
+            "DATA_DIR",
+            "LOG_FILE_PATH",
+            "LOG_LEVEL",
+        }
+        assert set(BootstrapSettings.model_fields) == allowed

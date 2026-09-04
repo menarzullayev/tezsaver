@@ -1,0 +1,227 @@
+"""Foydalanuvchi limitlari: kunlik miqdor, parallel vazifalar va so'rov chastotasi.
+
+Barcha chegaralar `SettingsService` dan **ish vaqtida** o'qiladi — admin
+ularni botni qayta ishga tushirmasdan o'zgartira oladi (ADR-018).
+
+Hisoblash Redis'da olib boriladi: qiymatlar tez eskiradi va bazaga yozish
+ortiqcha yuk beradi.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from types import TracebackType
+
+from redis.asyncio import Redis
+
+from app.core.errors import ConcurrencyLimitError, DailyLimitReachedError, RateLimitedError
+from app.services.settings_service import SettingsService
+
+_DAILY_KEY = "limit:daily:{user_id}:{day}"
+_CONCURRENT_KEY = "limit:jobs:{user_id}"
+_RATE_KEY = "limit:rate:{user_id}"
+
+#: Parallel vazifa hisoblagichining xavfsizlik muddati. Jarayon halok bo'lsa
+#: hisoblagich abadiy qolib ketmasligi uchun kerak (chaos-chidamlilik).
+_CONCURRENCY_TTL_SECONDS = 3600
+
+
+@dataclass(frozen=True, slots=True)
+class LimitStatus:
+    """Foydalanuvchining joriy limit holati."""
+
+    is_pro: bool
+    daily_used: int
+    daily_limit: int
+    concurrent_used: int
+    concurrent_limit: int
+
+    @property
+    def daily_remaining(self) -> int | None:
+        """Bugun qolgan yuklashlar soni; limitsiz bo'lsa `None`."""
+        if self.daily_limit == 0:
+            return None
+        return max(0, self.daily_limit - self.daily_used)
+
+
+class LimitService:
+    """Limitlarni tekshiradi va hisoblagichlarni yuritadi."""
+
+    def __init__(self, redis: Redis, settings: SettingsService) -> None:
+        self._redis = redis
+        self._settings = settings
+
+    # ------------------------------------------------------------------ o'qish
+
+    async def status(self, user_id: int, *, is_pro: bool) -> LimitStatus:
+        """Foydalanuvchining joriy holatini qaytaradi."""
+        daily_limit = await self._daily_limit(is_pro=is_pro)
+        concurrent_limit = await self._concurrent_limit(is_pro=is_pro)
+        used = await self._redis.get(self._daily_key(user_id))
+        running = await self._redis.get(_CONCURRENT_KEY.format(user_id=user_id))
+        return LimitStatus(
+            is_pro=is_pro,
+            daily_used=int(used or 0),
+            daily_limit=daily_limit,
+            concurrent_used=int(running or 0),
+            concurrent_limit=concurrent_limit,
+        )
+
+    # ---------------------------------------------------------------- tekshirish
+
+    async def check_rate(self, user_id: int) -> None:
+        """So'rovlar orasidagi minimal intervalni tekshiradi.
+
+        Raises:
+            RateLimitedError: oldingi so'rovdan juda kam vaqt o'tgan.
+        """
+        window = await self._settings.get_float("limits.rate_limit_seconds")
+        if window <= 0:
+            return
+        key = _RATE_KEY.format(user_id=user_id)
+        # `SET key 1 NX PX <ms>` — atomik: faqat kalit yo'q bo'lsa o'rnatiladi.
+        acquired = await self._redis.set(key, "1", px=int(window * 1000), nx=True)
+        if not acquired:
+            retry_ms = await self._redis.pttl(key)
+            raise RateLimitedError(
+                "so'rovlar juda tez-tez",
+                user_id=user_id,
+                retry_after=max(0.0, retry_ms / 1000) if retry_ms and retry_ms > 0 else window,
+            )
+
+    async def check_daily(self, user_id: int, *, is_pro: bool) -> None:
+        """Kunlik limitni tekshiradi (hisoblagichni oshirmaydi).
+
+        Raises:
+            DailyLimitReachedError: bugungi limit tugagan.
+        """
+        limit = await self._daily_limit(is_pro=is_pro)
+        if limit == 0:
+            return
+        used = int(await self._redis.get(self._daily_key(user_id)) or 0)
+        if used >= limit:
+            raise DailyLimitReachedError(
+                "kunlik limit tugadi", user_id=user_id, used=used, limit=limit
+            )
+
+    # --------------------------------------------------------------- hisoblash
+
+    async def consume_daily(self, user_id: int, *, is_pro: bool) -> int:
+        """Kunlik hisoblagichni bittaga oshiradi va yangi qiymatni qaytaradi.
+
+        Raises:
+            DailyLimitReachedError: oshirilgandan keyin limitdan oshib ketsa.
+        """
+        limit = await self._daily_limit(is_pro=is_pro)
+        key = self._daily_key(user_id)
+        # Oshirish va muddat o'rnatish bitta yuborishda — poyga holati bo'lmasin.
+        pipe = self._redis.pipeline()
+        pipe.incr(key)
+        pipe.expire(key, self._seconds_until_midnight(), nx=True)
+        used, _ = await pipe.execute()
+        if limit and int(used) > limit:
+            await self._redis.decr(key)
+            raise DailyLimitReachedError(
+                "kunlik limit tugadi", user_id=user_id, used=limit, limit=limit
+            )
+        return int(used)
+
+    async def refund_daily(self, user_id: int) -> None:
+        """Hisoblagichni qaytaradi (yuklash muvaffaqiyatsiz tugaganda)."""
+        key = self._daily_key(user_id)
+        current = await self._redis.get(key)
+        if current is not None and int(current) > 0:
+            await self._redis.decr(key)
+
+    # --------------------------------------------------- parallel vazifa qulfi
+
+    def job_slot(self, user_id: int, *, is_pro: bool) -> JobSlot:
+        """Parallel vazifa uchun kontekst menejeri qaytaradi."""
+        return JobSlot(self, user_id, is_pro=is_pro)
+
+    async def acquire_job(self, user_id: int, *, is_pro: bool) -> None:
+        """Parallel vazifa o'rnini band qiladi.
+
+        Raises:
+            ConcurrencyLimitError: bir vaqtdagi vazifalar chegarasi to'ldi.
+        """
+        limit = await self._concurrent_limit(is_pro=is_pro)
+        key = _CONCURRENT_KEY.format(user_id=user_id)
+        pipe = self._redis.pipeline()
+        pipe.incr(key)
+        pipe.expire(key, _CONCURRENCY_TTL_SECONDS)
+        running, _ = await pipe.execute()
+        if int(running) > limit:
+            await self._redis.decr(key)
+            raise ConcurrencyLimitError(
+                "bir vaqtda ruxsat etilgan vazifalar soni oshdi",
+                user_id=user_id,
+                running=limit,
+                limit=limit,
+            )
+
+    async def release_job(self, user_id: int) -> None:
+        """Band qilingan o'rinni bo'shatadi. Har doim chaqirilishi shart."""
+        key = _CONCURRENT_KEY.format(user_id=user_id)
+        current = await self._redis.get(key)
+        if current is None:
+            return
+        if int(current) <= 1:
+            await self._redis.delete(key)
+        else:
+            await self._redis.decr(key)
+
+    async def reset(self, user_id: int) -> None:
+        """Foydalanuvchining barcha hisoblagichlarini tozalaydi (admin uchun)."""
+        await self._redis.delete(
+            self._daily_key(user_id),
+            _CONCURRENT_KEY.format(user_id=user_id),
+            _RATE_KEY.format(user_id=user_id),
+        )
+
+    # ----------------------------------------------------------------- ichki
+
+    async def _daily_limit(self, *, is_pro: bool) -> int:
+        key = "limits.pro_daily_downloads" if is_pro else "limits.free_daily_downloads"
+        return await self._settings.get_int(key)
+
+    async def _concurrent_limit(self, *, is_pro: bool) -> int:
+        key = "limits.pro_concurrent_jobs" if is_pro else "limits.free_concurrent_jobs"
+        return await self._settings.get_int(key)
+
+    @staticmethod
+    def _daily_key(user_id: int) -> str:
+        return _DAILY_KEY.format(user_id=user_id, day=datetime.now(UTC).strftime("%Y%m%d"))
+
+    @staticmethod
+    def _seconds_until_midnight() -> int:
+        """Kunlik hisoblagich yarim tunda o'z-o'zidan tozalanishi uchun."""
+        now = datetime.now(UTC)
+        midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        return max(1, int((midnight - now).total_seconds()))
+
+
+class JobSlot:
+    """Parallel vazifa o'rni uchun kontekst menejeri.
+
+    Blokdan qanday chiqilishidan qat'i nazar o'rin bo'shatiladi — jarayon
+    xato bilan tugasa ham hisoblagich osilib qolmaydi.
+    """
+
+    def __init__(self, service: LimitService, user_id: int, *, is_pro: bool) -> None:
+        self._service = service
+        self._user_id = user_id
+        self._is_pro = is_pro
+
+    async def __aenter__(self) -> JobSlot:
+        await self._service.acquire_job(self._user_id, is_pro=self._is_pro)
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        await self._service.release_job(self._user_id)

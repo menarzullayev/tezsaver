@@ -37,6 +37,7 @@ Fallback yo'qligi sababli ekstraktor buzilishi botni to'xtatadi. Shuning uchun:
 
 ```python
 from yt_dlp import YoutubeDL
+
 with YoutubeDL({"quiet": True}) as ydl:
     n = len(ydl._get_available_impersonate_targets())
 assert n > 0, "curl-cffi yo'q — Instagram/TikTok ishlamaydi"

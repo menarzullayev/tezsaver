@@ -1,0 +1,90 @@
+"""Yuklashlar va `file_id` keshi.
+
+`MediaCache` — loyihaning eng muhim jadvali: raqobatchilar tahlili ko'rsatdiki,
+ular ikki kun oldin yuklangan faylni `file_id` orqali ~1 soniyada qaytaradi
+(`docs/research/bot-testlari.md`).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from enum import StrEnum
+
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, TimestampMixin
+
+
+class DownloadStatus(StrEnum):
+    PENDING = "pending"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class Download(Base, TimestampMixin):
+    """Bitta yuklash so'rovi. Yuklashlar tarixining manbai."""
+
+    __tablename__ = "downloads"
+    __table_args__ = (
+        Index("ix_downloads_user_created", "user_id", "created_at"),
+        Index("ix_downloads_status", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    platform: Mapped[str] = mapped_column(String(32), nullable=False)
+    media_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_url: Mapped[str] = mapped_column(Text, nullable=False)
+    quality: Mapped[str] = mapped_column(String(16), nullable=False)
+
+    status: Mapped[str] = mapped_column(String(16), default=DownloadStatus.PENDING, nullable=False)
+    error_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    file_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    file_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    from_cache: Mapped[bool] = mapped_column(default=False, nullable=False)
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MediaCache(Base, TimestampMixin):
+    """`(platforma, media_id, sifat) -> file_id` keshi.
+
+    Kesh hit'da yt-dlp umuman ishga tushmaydi: disk band bo'lmaydi, protsessor
+    yuklanmaydi va Telegram fayl chegarasi ham chetlab o'tiladi.
+    """
+
+    __tablename__ = "media_cache"
+    __table_args__ = (
+        UniqueConstraint("platform", "media_id", "quality", name="media_cache_identity"),
+        Index("ix_media_cache_last_used", "last_used_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    platform: Mapped[str] = mapped_column(String(32), nullable=False)
+    media_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    quality: Mapped[str] = mapped_column(String(16), nullable=False)
+
+    file_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    file_unique_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    file_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    media_type: Mapped[str] = mapped_column(String(16), default="video", nullable=False)
+    title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    duration_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    hits: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

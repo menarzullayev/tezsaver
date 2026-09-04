@@ -1,0 +1,229 @@
+"""Havoladan platforma va media identifikatorini aniqlash.
+
+Qo'llab-quvvatlanadigan platformalar ro'yxati **dinamik** (`platforms.enabled`),
+shuning uchun bu modul faqat tanib olishni biladi; qaysi biri yoqilganini
+`DownloadService` sozlamalardan so'raydi.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from urllib.parse import parse_qs, urlparse
+
+from app.core.errors import UnsupportedUrlError
+
+
+@dataclass(frozen=True, slots=True)
+class ParsedUrl:
+    """Tanib olingan havola."""
+
+    platform: str
+    media_id: str
+    canonical_url: str
+    original_url: str
+
+
+#: Har bir platforma uchun: (host qismlari, media_id ni ajratuvchi naqshlar).
+#: Naqsh `media` nomli guruhni qaytarishi shart.
+_RULES: tuple[tuple[str, tuple[str, ...], tuple[re.Pattern[str], ...]], ...] = (
+    (
+        "youtube",
+        ("youtube.com", "youtu.be", "m.youtube.com", "music.youtube.com"),
+        (
+            re.compile(r"^/shorts/(?P<media>[\w-]{5,})"),
+            re.compile(r"^/embed/(?P<media>[\w-]{5,})"),
+            re.compile(r"^/live/(?P<media>[\w-]{5,})"),
+            re.compile(r"^/(?P<media>[\w-]{11})$"),  # youtu.be/<id>
+        ),
+    ),
+    (
+        "instagram",
+        ("instagram.com", "www.instagram.com", "ddinstagram.com"),
+        (
+            re.compile(r"^/(?:reel|reels|p|tv)/(?P<media>[\w-]+)"),
+            re.compile(r"^/stories/[^/]+/(?P<media>\d+)"),
+        ),
+    ),
+    (
+        "tiktok",
+        ("tiktok.com", "www.tiktok.com", "vm.tiktok.com", "vt.tiktok.com", "m.tiktok.com"),
+        (
+            re.compile(r"^/@[^/]+/video/(?P<media>\d+)"),
+            re.compile(r"^/(?P<media>[A-Za-z0-9]{5,})/?$"),  # qisqa havola
+        ),
+    ),
+    (
+        "vk",
+        ("vk.com", "m.vk.com", "vkvideo.ru"),
+        (
+            re.compile(r"^/video(?P<media>-?\d+_\d+)"),
+            re.compile(r"^/clip(?P<media>-?\d+_\d+)"),
+        ),
+    ),
+    (
+        "twitter",
+        ("twitter.com", "x.com", "mobile.twitter.com", "fxtwitter.com"),
+        (re.compile(r"^/[^/]+/status/(?P<media>\d+)"),),
+    ),
+    (
+        "facebook",
+        ("facebook.com", "www.facebook.com", "fb.watch", "m.facebook.com"),
+        (
+            re.compile(r"^/reel/(?P<media>\d+)"),
+            re.compile(r"^/watch/?$"),  # ?v=<id>
+            re.compile(r"^/[^/]+/videos/(?P<media>\d+)"),
+            re.compile(r"^/(?P<media>[A-Za-z0-9_-]{5,})/?$"),  # fb.watch qisqa havola
+        ),
+    ),
+    (
+        "pinterest",
+        ("pinterest.com", "www.pinterest.com", "pin.it", "ru.pinterest.com"),
+        (
+            re.compile(r"^/pin/(?P<media>\d+)"),
+            re.compile(r"^/(?P<media>[A-Za-z0-9]{5,})/?$"),  # pin.it qisqa havola
+        ),
+    ),
+)
+
+#: Havoladan olib tashlanadigan kuzatuv (tracking) parametrlari.
+_TRACKING_PARAMS = frozenset(
+    {
+        "utm_source",
+        "utm_medium",
+        "utm_campaign",
+        "utm_term",
+        "utm_content",
+        "igsh",
+        "igsi",
+        "igshid",
+        "feature",
+        "si",
+        "_t",
+        "_r",
+        "fbclid",
+        "gclid",
+    }
+)
+
+_URL_IN_TEXT = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+
+#: `media_id` faqat shu belgilardan iborat bo'lishi mumkin.
+#:
+#: Bu qiymat keyinchalik kesh kalitiga, fayl nomiga va yt-dlp/ffmpeg
+#: argumentlariga tushadi. Qobiq metabelgilari (`;`, `|`, `$`, backtick),
+#: bo'shliq, slash va boshqaruv belgilari o'tib ketsa — buyruq in'ektsiyasi
+#: va yo'ldan chiqish (path traversal) xavfi paydo bo'ladi. Shu sababli
+#: ruxsat etilgan belgilar ro'yxati qat'iy: harflar, raqamlar, `_` va `-`.
+_SAFE_MEDIA_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+
+#: Havolada umuman bo'lmasligi kerak bo'lgan boshqaruv belgilari.
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def find_urls(text: str) -> list[str]:
+    """Matndan barcha havolalarni ajratib oladi."""
+    return _URL_IN_TEXT.findall(text or "")
+
+
+def _normalize_host(host: str) -> str:
+    """`www.` prefiksini olib tashlaydi va kichik harfga keltiradi."""
+    return host.lower().removeprefix("www.")
+
+
+def parse(url: str) -> ParsedUrl:
+    """Havolani tanib, platforma va media identifikatorini qaytaradi.
+
+    Raises:
+        UnsupportedUrlError: havola formati noto'g'ri yoki platforma tanilmadi.
+    """
+    candidate = (url or "").strip()
+    if not candidate:
+        raise UnsupportedUrlError("bo'sh havola")
+
+    # Boshqaruv belgilari (null bayt, satr ko'chirish) — log in'ektsiyasi va
+    # HTTP header ajratish uchun ishlatiladi. Ular hech qachon qonuniy emas.
+    if _CONTROL_CHARS.search(candidate):
+        raise UnsupportedUrlError("havolada boshqaruv belgilari bor", url=url)
+
+    if "://" not in candidate:
+        candidate = f"https://{candidate}"
+
+    parsed = urlparse(candidate)
+    if parsed.scheme not in ("http", "https"):
+        raise UnsupportedUrlError(f"qo'llab-quvvatlanmaydigan sxema: {parsed.scheme}", url=url)
+
+    host = _normalize_host(parsed.hostname or "")
+    if not host:
+        raise UnsupportedUrlError("havolada host yo'q", url=url)
+
+    path = parsed.path.rstrip("/") or "/"
+    query = parse_qs(parsed.query)
+
+    for platform, hosts, patterns in _RULES:
+        if host not in {_normalize_host(h) for h in hosts}:
+            continue
+
+        # YouTube va Facebook uchun `?v=<id>` alohida holat.
+        if platform in ("youtube", "facebook") and (video_ids := query.get("v")):
+            return _build(platform, video_ids[0], url)
+
+        for pattern in patterns:
+            match = pattern.match(path)
+            if match is None:
+                continue
+            media_id = match.groupdict().get("media") or ""
+            if not media_id:
+                continue
+            return _build(platform, media_id, url)
+
+        raise UnsupportedUrlError(f"{platform} havolasidan media aniqlanmadi", url=url)
+
+    raise UnsupportedUrlError(f"tanilmagan platforma: {host}", url=url)
+
+
+def _build(platform: str, media_id: str, original_url: str) -> ParsedUrl:
+    """`media_id` ni qat'iy tekshirib, natijani quradi.
+
+    Raises:
+        UnsupportedUrlError: identifikator ruxsat etilgan belgilardan iborat emas.
+    """
+    if not _SAFE_MEDIA_ID.match(media_id):
+        raise UnsupportedUrlError(
+            f"{platform} identifikatori ruxsat etilmagan belgilardan iborat",
+            url=original_url,
+            platform=platform,
+        )
+    return ParsedUrl(platform, media_id, _canonical(platform, media_id), original_url)
+
+
+def _canonical(platform: str, media_id: str) -> str:
+    """Kesh kaliti sifatida ishlatiladigan barqaror havola."""
+    match platform:
+        case "youtube":
+            return f"https://www.youtube.com/watch?v={media_id}"
+        case "instagram":
+            return f"https://www.instagram.com/reel/{media_id}/"
+        case "tiktok":
+            return f"https://www.tiktok.com/video/{media_id}"
+        case "vk":
+            return f"https://vk.com/video{media_id}"
+        case "twitter":
+            return f"https://x.com/i/status/{media_id}"
+        case "facebook":
+            return f"https://www.facebook.com/watch/?v={media_id}"
+        case "pinterest":
+            return f"https://www.pinterest.com/pin/{media_id}/"
+        case _:  # pragma: no cover — `_RULES` bilan chegaralangan
+            return f"https://{platform}/{media_id}"
+
+
+def strip_tracking(url: str) -> str:
+    """Kuzatuv parametrlarini olib tashlaydi (kesh kaliti barqaror bo'lishi uchun)."""
+    parsed = urlparse(url)
+    if not parsed.query:
+        return url
+    kept = {k: v for k, v in parse_qs(parsed.query).items() if k.lower() not in _TRACKING_PARAMS}
+    query = "&".join(f"{k}={v[0]}" for k, v in kept.items())
+    rebuilt = parsed._replace(query=query)
+    return rebuilt.geturl()

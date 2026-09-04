@@ -1,0 +1,558 @@
+"""Ish vaqtida o'zgartiriladigan sozlamalar reyestri.
+
+Loyihadagi **barcha** tunable qiymatlar shu yerda e'lon qilinadi. Biznes
+mantiqida raqam yoki matn qiymati to'g'ridan-to'g'ri yozilmaydi — u har doim
+`SettingsService` orqali kalit bo'yicha o'qiladi.
+
+Bu yerdagi `default` — bu "hardcode" emas, balki **boshlang'ich qiymat**:
+u bazaga urug' sifatida yoziladi va admin uni ish vaqtida, botni qayta ishga
+tushirmasdan o'zgartirishi mumkin.
+
+`.env` da faqat bazaga va Redis'ga yetib borish uchun kerak bo'lgan qiymatlar
+qoladi (ularni bazada saqlab bo'lmaydi — tovuq va tuxum muammosi).
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
+
+from app.core.errors import SettingValidationError
+
+
+class SettingType(StrEnum):
+    """Sozlama qiymatining turi — validatsiya va admin UI shu asosda quriladi."""
+
+    INT = "int"
+    FLOAT = "float"
+    BOOL = "bool"
+    STR = "str"
+    JSON = "json"
+    LIST_INT = "list_int"
+    LIST_STR = "list_str"
+
+
+@dataclass(frozen=True, slots=True)
+class SettingSpec:
+    """Bitta sozlamaning to'liq ta'rifi."""
+
+    key: str
+    type: SettingType
+    default: Any
+    category: str
+    description: str
+    minimum: float | None = None
+    maximum: float | None = None
+    choices: tuple[Any, ...] | None = None
+    secret: bool = False
+    requires_restart: bool = False
+
+    def copy_default(self) -> Any:
+        """Standart qiymatning **nusxasini** qaytaradi.
+
+        Ro'yxat va lug'at turlarida bu shart: chaqiruvchi qaytgan obyektni
+        o'zgartirsa, reyestrdagi qiymat butun jarayon uchun buzilgan bo'lardi.
+        """
+        if isinstance(self.default, list):
+            return list(self.default)
+        if isinstance(self.default, dict):
+            return dict(self.default)
+        return self.default
+
+    def parse(self, raw: str) -> Any:
+        """Bazadagi matn ko'rinishini haqiqiy Python qiymatiga aylantiradi."""
+        try:
+            match self.type:
+                case SettingType.INT:
+                    value: Any = int(raw)
+                case SettingType.FLOAT:
+                    value = float(raw)
+                case SettingType.BOOL:
+                    lowered = raw.strip().lower()
+                    if lowered in ("1", "true", "yes", "on"):
+                        value = True
+                    elif lowered in ("0", "false", "no", "off"):
+                        value = False
+                    else:
+                        raise ValueError(f"mantiqiy qiymat kutildi, keldi: {raw!r}")
+                case SettingType.STR:
+                    value = raw
+                case SettingType.JSON:
+                    value = json.loads(raw)
+                case SettingType.LIST_INT:
+                    value = [int(p) for p in _split_list(raw)]
+                case SettingType.LIST_STR:
+                    value = _split_list(raw)
+                case _:  # pragma: no cover — StrEnum to'liq qamrab olingan
+                    raise ValueError(f"noma'lum tur: {self.type}")
+        except (ValueError, json.JSONDecodeError) as exc:
+            raise SettingValidationError(
+                f"{self.key}: qiymatni {self.type} turiga aylantirib bo'lmadi ({exc})",
+                key=self.key,
+                raw=raw,
+            ) from exc
+
+        self.validate(value)
+        return value
+
+    def serialize(self, value: Any) -> str:
+        """Python qiymatini bazada saqlash uchun matnga aylantiradi."""
+        self.validate(value)
+        match self.type:
+            case SettingType.JSON:
+                return json.dumps(value, ensure_ascii=False, sort_keys=True)
+            case SettingType.LIST_INT | SettingType.LIST_STR:
+                return ",".join(str(item) for item in value)
+            case SettingType.BOOL:
+                return "true" if value else "false"
+            case _:
+                return str(value)
+
+    def validate(self, value: Any) -> None:
+        """Qiymat chegaralar va ruxsat etilgan tanlovlarga mos kelishini tekshiradi."""
+        expected = _PYTHON_TYPES[self.type]
+        # `bool` — `int` ning avlodi, shuning uchun raqamli turlarda aniq rad etiladi.
+        if self.type in (SettingType.INT, SettingType.FLOAT) and _is_bool(value):
+            raise SettingValidationError(
+                f"{self.key}: raqam kutildi, mantiqiy qiymat keldi", key=self.key
+            )
+        if not _matches(value, expected):
+            raise SettingValidationError(
+                f"{self.key}: {expected} kutildi, keldi {type(value).__name__}",
+                key=self.key,
+            )
+
+        if self.type in (SettingType.INT, SettingType.FLOAT):
+            number: float = value
+            if self.minimum is not None and number < self.minimum:
+                raise SettingValidationError(
+                    f"{self.key}: qiymat {self.minimum} dan kichik bo'lmasligi kerak",
+                    key=self.key,
+                )
+            if self.maximum is not None and number > self.maximum:
+                raise SettingValidationError(
+                    f"{self.key}: qiymat {self.maximum} dan katta bo'lmasligi kerak",
+                    key=self.key,
+                )
+
+        if self.choices is not None:
+            candidates: list[Any] = list(value) if self.type is SettingType.LIST_STR else [value]
+            for item in candidates:
+                if item not in self.choices:
+                    raise SettingValidationError(
+                        f"{self.key}: {item!r} ruxsat etilgan qiymatlar orasida yo'q "
+                        f"({', '.join(map(str, self.choices))})",
+                        key=self.key,
+                    )
+
+
+def _is_bool(value: Any) -> bool:
+    """`isinstance` natijasini qaytaradi, chaqiruvchi turini toraytirmasdan."""
+    return isinstance(value, bool)
+
+
+def _matches(value: Any, expected: type | tuple[type, ...]) -> bool:
+    """Qiymat kutilgan turga mos kelishini tekshiradi (tur toraytirilmaydi)."""
+    return isinstance(value, expected)
+
+
+_PYTHON_TYPES: Mapping[SettingType, type | tuple[type, ...]] = {
+    SettingType.INT: int,
+    SettingType.FLOAT: (int, float),
+    SettingType.BOOL: bool,
+    SettingType.STR: str,
+    SettingType.JSON: (dict, list),
+    SettingType.LIST_INT: list,
+    SettingType.LIST_STR: list,
+}
+
+
+def _split_list(raw: str) -> list[str]:
+    """`a, b , c` -> `['a', 'b', 'c']`; bo'sh satr -> `[]`."""
+    stripped = raw.strip()
+    if not stripped:
+        return []
+    if stripped.startswith("["):
+        parsed = json.loads(stripped)
+        if not isinstance(parsed, list):
+            raise ValueError("JSON ro'yxat kutildi")
+        return [str(item) for item in parsed]
+    return [part.strip() for part in stripped.split(",") if part.strip()]
+
+
+# --------------------------------------------------------------------------
+# Reyestr
+# --------------------------------------------------------------------------
+
+PLATFORM_CHOICES: tuple[str, ...] = (
+    "youtube",
+    "instagram",
+    "tiktok",
+    "vk",
+    "twitter",
+    "facebook",
+    "pinterest",
+)
+
+LANGUAGE_CHOICES: tuple[str, ...] = ("uz", "ru", "en")
+
+QUALITY_CHOICES: tuple[str, ...] = ("144p", "240p", "360p", "480p", "720p", "1080p", "audio")
+
+
+def _spec(*args: Any, **kwargs: Any) -> SettingSpec:
+    return SettingSpec(*args, **kwargs)
+
+
+_ALL_SPECS: tuple[SettingSpec, ...] = (
+    # --- Limitlar (ADR-018) ---
+    _spec(
+        key="limits.free_daily_downloads",
+        type=SettingType.INT,
+        default=10,
+        category="limits",
+        description="Bepul foydalanuvchi uchun kunlik yuklashlar soni (0 = limitsiz).",
+        minimum=0,
+        maximum=10_000,
+    ),
+    _spec(
+        key="limits.free_concurrent_jobs",
+        type=SettingType.INT,
+        default=1,
+        category="limits",
+        description="Bepul foydalanuvchi bir vaqtda bajara oladigan vazifalar soni.",
+        minimum=1,
+        maximum=100,
+    ),
+    _spec(
+        key="limits.pro_daily_downloads",
+        type=SettingType.INT,
+        default=0,
+        category="limits",
+        description="PRO foydalanuvchi uchun kunlik limit (0 = limitsiz).",
+        minimum=0,
+        maximum=100_000,
+    ),
+    _spec(
+        key="limits.pro_concurrent_jobs",
+        type=SettingType.INT,
+        default=3,
+        category="limits",
+        description="PRO foydalanuvchi bir vaqtda bajara oladigan vazifalar soni.",
+        minimum=1,
+        maximum=100,
+    ),
+    _spec(
+        key="limits.rate_limit_seconds",
+        type=SettingType.FLOAT,
+        default=2.0,
+        category="limits",
+        description="Ketma-ket so'rovlar orasidagi minimal interval (soniya).",
+        minimum=0.0,
+        maximum=3600.0,
+    ),
+    _spec(
+        key="limits.max_file_size_mb",
+        type=SettingType.INT,
+        default=2000,
+        category="limits",
+        description="Yuboriladigan faylning maksimal hajmi (MB). Lokal Bot API bilan 2000.",
+        minimum=1,
+        maximum=2000,
+    ),
+    _spec(
+        key="limits.job_timeout_seconds",
+        type=SettingType.INT,
+        default=600,
+        category="limits",
+        description="Bitta yuklash vazifasining maksimal bajarilish vaqti.",
+        minimum=10,
+        maximum=7200,
+    ),
+    # --- Kesh ---
+    _spec(
+        key="cache.enabled",
+        type=SettingType.BOOL,
+        default=True,
+        category="cache",
+        description="file_id keshini yoqish (o'chirilsa har so'rov qayta yuklanadi).",
+    ),
+    _spec(
+        key="cache.ttl_days",
+        type=SettingType.INT,
+        default=0,
+        category="cache",
+        description="Kesh yozuvining amal qilish muddati kunlarda (0 = abadiy).",
+        minimum=0,
+        maximum=3650,
+    ),
+    _spec(
+        key="cache.subscription_ttl_seconds",
+        type=SettingType.INT,
+        default=600,
+        category="cache",
+        description="Obuna tekshiruvi natijasining Redis'dagi muddati (ADR: 10 daqiqa).",
+        minimum=0,
+        maximum=86_400,
+    ),
+    # --- Gate (ADR-002, ADR-012) ---
+    _spec(
+        key="gate.enabled",
+        type=SettingType.BOOL,
+        default=True,
+        category="gate",
+        description="Homiy kanal gate'ini yoqish.",
+    ),
+    _spec(
+        key="gate.slots",
+        type=SettingType.INT,
+        default=3,
+        category="gate",
+        description="Gate ekranida bir vaqtda ko'rsatiladigan homiy kanallar soni.",
+        minimum=1,
+        maximum=10,
+    ),
+    _spec(
+        key="gate.recheck_every_download",
+        type=SettingType.BOOL,
+        default=True,
+        category="gate",
+        description="Har yuklashda obunani qayta tekshirish (kesh bilan yumshatiladi).",
+    ),
+    # --- PRO va to'lov (ADR-013) ---
+    _spec(
+        key="pro.price_stars",
+        type=SettingType.INT,
+        default=150,
+        category="pro",
+        description="PRO obunaning narxi Telegram Stars'da.",
+        minimum=1,
+        maximum=1_000_000,
+    ),
+    _spec(
+        key="pro.price_uzs",
+        type=SettingType.INT,
+        default=20_000,
+        category="pro",
+        description="PRO obunaning narxi so'mda (Click/Payme/P2P uchun).",
+        minimum=0,
+        maximum=1_000_000_000,
+    ),
+    _spec(
+        key="pro.duration_days",
+        type=SettingType.INT,
+        default=30,
+        category="pro",
+        description="PRO obuna muddati kunlarda.",
+        minimum=1,
+        maximum=3650,
+    ),
+    _spec(
+        key="payments.methods_enabled",
+        type=SettingType.LIST_STR,
+        default=["stars", "click", "payme", "p2p_card"],
+        category="payments",
+        description="Yoqilgan to'lov usullari.",
+        choices=("stars", "click", "payme", "p2p_card"),
+    ),
+    _spec(
+        key="payments.external_page_url",
+        type=SettingType.STR,
+        default="https://tezsaver-pay.bugvector.uz",
+        category="payments",
+        description="Click/Payme/P2P uchun tashqi to'lov sahifasi (Telegram siyosati).",
+    ),
+    _spec(
+        key="payments.p2p_receipt_retention_days",
+        type=SettingType.INT,
+        default=90,
+        category="payments",
+        description="P2P chek suratini saqlash muddati (kun).",
+        minimum=1,
+        maximum=3650,
+    ),
+    # --- Platformalar (ADR-020) ---
+    _spec(
+        key="platforms.enabled",
+        type=SettingType.LIST_STR,
+        default=list(PLATFORM_CHOICES),
+        category="platforms",
+        description="Qo'llab-quvvatlanadigan platformalar.",
+        choices=PLATFORM_CHOICES,
+    ),
+    # --- Yuklovchi ---
+    _spec(
+        key="downloader.default_quality",
+        type=SettingType.STR,
+        default="720p",
+        category="downloader",
+        description="Foydalanuvchi tanlamagan holatdagi standart sifat.",
+        choices=QUALITY_CHOICES,
+    ),
+    _spec(
+        key="downloader.offered_qualities",
+        type=SettingType.LIST_STR,
+        default=["360p", "480p", "720p", "1080p", "audio"],
+        category="downloader",
+        description="Foydalanuvchiga taklif qilinadigan sifatlar.",
+        choices=QUALITY_CHOICES,
+    ),
+    _spec(
+        key="downloader.socket_timeout",
+        type=SettingType.INT,
+        default=30,
+        category="downloader",
+        description="yt-dlp tarmoq kutish vaqti (soniya).",
+        minimum=1,
+        maximum=600,
+    ),
+    _spec(
+        key="downloader.retries",
+        type=SettingType.INT,
+        default=3,
+        category="downloader",
+        description="yt-dlp qayta urinishlar soni.",
+        minimum=0,
+        maximum=20,
+    ),
+    _spec(
+        key="downloader.impersonate_required",
+        type=SettingType.BOOL,
+        default=True,
+        category="downloader",
+        description="Instagram/TikTok uchun curl-cffi impersonation talab qilinsinmi.",
+    ),
+    # --- Reklama (ADR-014) ---
+    _spec(
+        key="ads.enabled",
+        type=SettingType.BOOL,
+        default=True,
+        category="ads",
+        description="Reklama broadcast tizimini yoqish.",
+    ),
+    _spec(
+        key="ads.max_per_user_per_day",
+        type=SettingType.INT,
+        default=3,
+        category="ads",
+        description="Bir foydalanuvchiga kuniga yuboriladigan maksimal reklama soni.",
+        minimum=0,
+        maximum=100,
+    ),
+    _spec(
+        key="ads.attach_to_media",
+        type=SettingType.BOOL,
+        default=False,
+        category="ads",
+        description="Reklamani media xabari bilan birga yuborish (A1 anti-naqsh).",
+    ),
+    # --- Maxfiy sozlamalar ---
+    # `secret=True`: admin panelda qiymat ko'rsatilmaydi, faqat yozish mumkin.
+    _spec(
+        key="payments.click_secret",
+        type=SettingType.STR,
+        default="",
+        category="payments",
+        description="Click to'lov tizimi maxfiy kaliti.",
+        secret=True,
+    ),
+    _spec(
+        key="payments.payme_secret",
+        type=SettingType.STR,
+        default="",
+        category="payments",
+        description="Payme to'lov tizimi maxfiy kaliti.",
+        secret=True,
+    ),
+    _spec(
+        key="payments.p2p_card_number",
+        type=SettingType.STR,
+        default="",
+        category="payments",
+        description="P2P o'tkazma uchun karta raqami.",
+        secret=True,
+    ),
+    _spec(
+        key="payments.p2p_card_holder",
+        type=SettingType.STR,
+        default="",
+        category="payments",
+        description="P2P karta egasining ismi.",
+    ),
+    # --- Interfeys ---
+    _spec(
+        key="ui.default_language",
+        type=SettingType.STR,
+        default="uz",
+        category="ui",
+        description="Standart til.",
+        choices=LANGUAGE_CHOICES,
+    ),
+    _spec(
+        key="ui.available_languages",
+        type=SettingType.LIST_STR,
+        default=list(LANGUAGE_CHOICES),
+        category="ui",
+        description="Foydalanuvchiga taklif qilinadigan tillar.",
+        choices=LANGUAGE_CHOICES,
+    ),
+    _spec(
+        key="ui.history_page_size",
+        type=SettingType.INT,
+        default=10,
+        category="ui",
+        description="Yuklashlar tarixida bir sahifadagi yozuvlar soni.",
+        minimum=1,
+        maximum=100,
+    ),
+    # --- Xizmat holati ---
+    _spec(
+        key="service.maintenance_mode",
+        type=SettingType.BOOL,
+        default=False,
+        category="service",
+        description="Texnik ishlar rejimi — adminlardan boshqa hamma bloklanadi.",
+    ),
+    _spec(
+        key="service.log_level",
+        type=SettingType.STR,
+        default="INFO",
+        category="service",
+        description="Log darajasi — o'zgartirilganda loglash qayta sozlanadi.",
+        choices=("TRACE", "DEBUG", "INFO", "SUCCESS", "WARNING", "ERROR", "CRITICAL"),
+    ),
+    _spec(
+        key="service.admin_ids",
+        type=SettingType.LIST_INT,
+        default=[],
+        category="service",
+        description="Qo'shimcha adminlar (bootstrap adminlarga qo'shiladi).",
+    ),
+)
+
+REGISTRY: Mapping[str, SettingSpec] = {spec.key: spec for spec in _ALL_SPECS}
+
+CATEGORIES: tuple[str, ...] = tuple(dict.fromkeys(spec.category for spec in _ALL_SPECS))
+
+
+def get_spec(key: str) -> SettingSpec:
+    """Kalit bo'yicha ta'rifni qaytaradi.
+
+    Raises:
+        SettingNotRegisteredError: kalit reyestrda yo'q.
+    """
+    from app.core.errors import SettingNotRegisteredError
+
+    try:
+        return REGISTRY[key]
+    except KeyError as exc:
+        raise SettingNotRegisteredError(
+            f"'{key}' sozlamasi reyestrda e'lon qilinmagan", key=key
+        ) from exc
+
+
+def specs_by_category(category: str) -> tuple[SettingSpec, ...]:
+    """Berilgan toifadagi barcha sozlamalarni qaytaradi."""
+    return tuple(spec for spec in _ALL_SPECS if spec.category == category)
