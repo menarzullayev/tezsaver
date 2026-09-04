@@ -270,6 +270,18 @@ class DownloadService:
             )
         return list(rows)
 
+    async def download_by_id(self, download_id: int, *, user_db_id: int) -> Download | None:
+        """Yozuvni identifikator bo'yicha qaytaradi, faqat egasiga.
+
+        Boshqa foydalanuvchining tarixiga kirib bo'lmasligi uchun `user_db_id`
+        shart: yozuv boshqa birovga tegishli bo'lsa `None` qaytadi.
+        """
+        async with self._session_factory() as session:
+            row = await session.get(Download, download_id)
+        if row is None or row.user_id != user_db_id:
+            return None
+        return row
+
     # ------------------------------------------------------------------ ichki
 
     async def _record_start(self, *, user_db_id: int, parsed: ParsedUrl, quality: str) -> int:

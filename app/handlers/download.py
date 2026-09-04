@@ -133,6 +133,49 @@ async def handle_gate_check(
     )
 
 
+async def handle_redownload(
+    callback: CallbackQuery,
+    container: Container,
+    user: User,
+    is_pro: bool,
+    t: BoundTranslator,
+) -> None:
+    """Tarixdan qayta yuklash. Keshdan darhol, kesh bo'sh bo'lsa qayta yuklaydi."""
+    try:
+        download_id = int((callback.data or "").split(":", 1)[1])
+    except (ValueError, IndexError):
+        await callback.answer()
+        return
+
+    record = await container.downloads.download_by_id(download_id, user_db_id=user.id)
+    if record is None:
+        # Yozuv yo'q yoki boshqa foydalanuvchiniki — ikkalasida ham rad etamiz.
+        await callback.answer(t("error.unknown"), show_alert=True)
+        return
+
+    if not isinstance(callback.message, Message):
+        await callback.answer()
+        return
+
+    parsed = ParsedUrl(
+        platform=record.platform,
+        media_id=record.media_id,
+        canonical_url=url_parser.parse(record.source_url).canonical_url,
+        original_url=record.source_url,
+    )
+    await callback.answer()
+    notice = await callback.message.answer(t("download.working"))
+    await _run_download(
+        notice=notice,
+        container=container,
+        user=user,
+        is_pro=is_pro,
+        t=t,
+        parsed=parsed,
+        quality=record.quality,
+    )
+
+
 async def _run_download(
     *,
     notice: Message,
@@ -298,4 +341,5 @@ def build_router() -> Router:
     router = Router(name="download")
     router.message.register(handle_link, F.text.regexp(r"https?://"))
     router.callback_query.register(handle_gate_check, F.data.startswith("gate:check:"))
+    router.callback_query.register(handle_redownload, F.data.startswith("re:"))
     return router
