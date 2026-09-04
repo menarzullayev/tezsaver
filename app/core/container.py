@@ -26,6 +26,7 @@ from app.services.limit_service import LimitService
 from app.services.payment_service import PaymentService
 from app.services.queue_service import QueueService
 from app.services.settings_service import SettingsService
+from app.services.sponsor_service import SponsorService
 from app.services.telegram_membership import BotMembershipChecker
 from app.services.user_service import UserService
 
@@ -50,6 +51,7 @@ class Container:
     downloads: DownloadService
     payments: PaymentService
     queue: QueueService
+    sponsors: SponsorService
     translator: Translator
 
     async def aclose(self) -> None:
@@ -110,5 +112,6 @@ def build_container(
         downloads=downloads,
         payments=PaymentService(session_factory, settings, users),
         queue=QueueService(bootstrap.REDIS_URL, settings, QUEUE_NAME),
+        sponsors=SponsorService(session_factory, settings),
         translator=Translator(settings),
     )

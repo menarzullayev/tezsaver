@@ -1,0 +1,207 @@
+"""Homiy boshqaruvi oqimi: qo'shishdan hisobotgacha.
+
+Bu — daromadning asosiy yo'li (ADR-002), shuning uchun to'liq kuzatiladi.
+"""
+
+from __future__ import annotations
+
+import pytest
+from aiogram import Bot, Dispatcher
+
+from app.core.container import Container
+from tests.conftest import BOOTSTRAP_ADMIN_ID
+from tests.support.telegram_server import TelegramState
+from tests.support.updates import make_callback, make_message
+
+pytestmark = [pytest.mark.e2e, pytest.mark.requires_redis]
+
+USER = 930_003
+CHANNEL_CHAT = -1006000000001
+REEL = "https://www.instagram.com/reel/DcyToM_IdCv/"
+
+
+def _texts(state: TelegramState, chat_id: int) -> list[str]:
+    return [
+        str(m.payload.get("text") or m.payload.get("caption") or "")
+        for m in state.messages_to(chat_id)
+    ]
+
+
+class TestSponsorOnboarding:
+    async def test_full_path_from_sponsor_to_active_gate(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Admin homiy qo'shadi → kanal → slot → gate faollashadi."""
+        await dispatcher.feed_update(
+            bot,
+            make_message("/homiy_qoshish Zo'r Kanal | @egasi", tg_id=BOOTSTRAP_ADMIN_ID),
+        )
+        sponsors = await container.sponsors.list_sponsors()
+        assert len(sponsors) == 1
+        sponsor_id = sponsors[0].id
+
+        await dispatcher.feed_update(
+            bot,
+            make_message(
+                f"/kanal_qoshish {sponsor_id} | {CHANNEL_CHAT} | Zo'r Kanal | https://t.me/zor",
+                tg_id=BOOTSTRAP_ADMIN_ID,
+            ),
+        )
+        sponsors = await container.sponsors.list_sponsors()
+        channel_id = sponsors[0].channels[0].id
+
+        await dispatcher.feed_update(
+            bot,
+            make_message(f"/slot_ijara {channel_id} | 1 | 30 | 500000", tg_id=BOOTSTRAP_ADMIN_ID),
+        )
+
+        active = await container.gate.active_channels()
+        assert len(active) == 1
+        assert active[0].chat_id == CHANNEL_CHAT
+
+    async def test_gate_blocks_user_after_slot_is_rented(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await _setup_slot(dispatcher, bot, container)
+        await container.cache.store(
+            platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="X"
+        )
+        await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
+
+        assert any("obuna" in text.lower() for text in _texts(telegram_state, USER))
+
+    async def test_subscriber_count_reaches_the_report(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Homiy nima olganini ko'rishi kerak — aks holda uzaytirmaydi."""
+        await _setup_slot(dispatcher, bot, container)
+        await container.cache.store(
+            platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="X"
+        )
+
+        await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
+        token = _gate_token(telegram_state, USER)
+        telegram_state.set_member(CHANNEL_CHAT, USER)
+        await dispatcher.feed_update(bot, make_callback(f"gate:check:{token}", tg_id=USER))
+
+        reports = await container.sponsors.list_placements()
+        assert reports and reports[0].subscribers == 1
+
+    async def test_admin_panel_shows_slots(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await _setup_slot(dispatcher, bot, container)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_callback("adm:sponsors", tg_id=BOOTSTRAP_ADMIN_ID))
+        texts = _texts(telegram_state, BOOTSTRAP_ADMIN_ID)
+        assert any("slot 1" in text for text in texts)
+        assert any("obunachi" in text for text in texts)
+
+
+class TestValidation:
+    async def test_missing_arguments_show_usage(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(bot, make_message("/homiy_qoshish", tg_id=BOOTSTRAP_ADMIN_ID))
+        assert any("/homiy_qoshish" in text for text in _texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+    async def test_bad_slot_number_is_reported(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("gate.slots", 2)
+        channel_id = await _create_channel(dispatcher, bot, container)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(
+            bot, make_message(f"/slot_ijara {channel_id} | 9 | 30 | 1", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert any(
+            "noto'g'ri" in text.lower() for text in _texts(telegram_state, BOOTSTRAP_ADMIN_ID)
+        )
+
+    async def test_double_rental_is_reported(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        channel_id = await _create_channel(dispatcher, bot, container)
+        await dispatcher.feed_update(
+            bot, make_message(f"/slot_ijara {channel_id} | 1 | 30 | 1", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        telegram_state.sent.clear()
+        await dispatcher.feed_update(
+            bot, make_message(f"/slot_ijara {channel_id} | 1 | 30 | 1", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert any("band" in text.lower() for text in _texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+    async def test_non_admin_is_denied(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(bot, make_message("/homiy_qoshish X | @y", tg_id=USER))
+        assert await container.sponsors.list_sponsors() == []
+        assert any("Ruxsat yo'q" in text for text in _texts(telegram_state, USER))
+
+
+async def _create_channel(dispatcher: Dispatcher, bot: Bot, container: Container) -> int:
+    """Homiy va kanal yaratadi, kanal identifikatorini qaytaradi."""
+    await dispatcher.feed_update(
+        bot, make_message("/homiy_qoshish Homiy | @x", tg_id=BOOTSTRAP_ADMIN_ID)
+    )
+    sponsor_id = (await container.sponsors.list_sponsors())[0].id
+    await dispatcher.feed_update(
+        bot,
+        make_message(
+            f"/kanal_qoshish {sponsor_id} | {CHANNEL_CHAT} | Kanal | https://t.me/x",
+            tg_id=BOOTSTRAP_ADMIN_ID,
+        ),
+    )
+    return (await container.sponsors.list_sponsors())[0].channels[0].id
+
+
+async def _setup_slot(dispatcher: Dispatcher, bot: Bot, container: Container) -> None:
+    """To'liq sozlangan faol slot yaratadi."""
+    channel_id = await _create_channel(dispatcher, bot, container)
+    await dispatcher.feed_update(
+        bot,
+        make_message(f"/slot_ijara {channel_id} | 1 | 30 | 500000", tg_id=BOOTSTRAP_ADMIN_ID),
+    )
+
+
+def _gate_token(state: TelegramState, chat_id: int) -> str:
+    """Gate klaviaturasidan tokenni ajratib oladi."""
+    import json
+
+    for message in reversed(state.messages_to(chat_id)):
+        markup = message.payload.get("reply_markup")
+        if not markup:
+            continue
+        data = json.loads(markup) if isinstance(markup, str) else markup
+        for row in data.get("inline_keyboard", []):
+            for button in row:
+                callback = button.get("callback_data", "")
+                if callback.startswith("gate:check:"):
+                    return callback.rsplit(":", 1)[-1]
+    raise AssertionError("gate tokeni topilmadi")

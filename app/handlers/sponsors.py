@@ -1,0 +1,195 @@
+"""Homiy boshqaruvi — admin uchun.
+
+v1 da boshqaruv qo'lda (ADR-007): admin buyruq bilan homiy, kanal va slot
+qo'shadi. Ma'lumotlar modeli self-service uchun tayyor, shuning uchun v2 da
+faqat mijoz kabineti UI si qo'shiladi.
+"""
+
+from __future__ import annotations
+
+from aiogram import F, Router
+from aiogram.filters import Command, CommandObject
+from aiogram.types import CallbackQuery, Message
+
+from app.core.container import Container
+from app.core.errors import TezSaverError
+from app.i18n.translator import BoundTranslator
+
+#: Buyruqlar uchun foydalanish namunalari.
+USAGE = {
+    "homiy_qoshish": "/homiy_qoshish Nomi | @kontakt",
+    "kanal_qoshish": "/kanal_qoshish <homiy_id> | <chat_id> | Nomi | havola",
+    "slot_ijara": "/slot_ijara <kanal_id> | <slot> | <kun> | <narx>",
+}
+
+
+async def list_sponsors(
+    message: Message, container: Container, is_admin: bool, t: BoundTranslator
+) -> None:
+    """Homiylar va ularning kanallari."""
+    if not is_admin:
+        await message.answer(t("admin.denied"))
+        return
+
+    sponsors = await container.sponsors.list_sponsors()
+    if not sponsors:
+        await message.answer(t("admin.sponsor_empty"))
+        return
+
+    lines = [t("admin.sponsor_list", count=len(sponsors)), ""]
+    for sponsor in sponsors:
+        lines.append(f"<b>#{sponsor.id} {sponsor.name}</b> · {sponsor.contact or '—'}")
+        for channel in sponsor.channels:
+            state = "✅" if channel.is_active else "⏸"
+            lines.append(f"   {state} #{channel.id} {channel.title} ({channel.chat_id})")
+    await message.answer("\n".join(lines), parse_mode="HTML")
+
+
+async def add_sponsor(
+    message: Message,
+    command: CommandObject,
+    container: Container,
+    is_admin: bool,
+    t: BoundTranslator,
+) -> None:
+    """Yangi homiy qo'shadi."""
+    if not is_admin:
+        await message.answer(t("admin.denied"))
+        return
+
+    parts = _split(command.args, expected=1)
+    if parts is None:
+        await message.answer(t("admin.usage", usage=USAGE["homiy_qoshish"]), parse_mode="HTML")
+        return
+
+    name = parts[0]
+    contact = parts[1] if len(parts) > 1 else None
+    sponsor = await container.sponsors.add_sponsor(name=name, contact=contact)
+    await message.answer(
+        t("admin.sponsor_added", name=sponsor.name, id=sponsor.id), parse_mode="HTML"
+    )
+
+
+async def add_channel(
+    message: Message,
+    command: CommandObject,
+    container: Container,
+    is_admin: bool,
+    t: BoundTranslator,
+) -> None:
+    """Homiyga kanal qo'shadi."""
+    if not is_admin:
+        await message.answer(t("admin.denied"))
+        return
+
+    parts = _split(command.args, expected=4)
+    if parts is None:
+        await message.answer(t("admin.usage", usage=USAGE["kanal_qoshish"]), parse_mode="HTML")
+        return
+
+    try:
+        sponsor_id, chat_id = int(parts[0]), int(parts[1])
+    except ValueError:
+        await message.answer(t("admin.usage", usage=USAGE["kanal_qoshish"]), parse_mode="HTML")
+        return
+
+    channel = await container.sponsors.add_channel(
+        sponsor_id=sponsor_id, chat_id=chat_id, title=parts[2], invite_link=parts[3]
+    )
+    await message.answer(
+        t("admin.channel_added", title=channel.title, id=channel.id), parse_mode="HTML"
+    )
+
+
+async def rent_slot(
+    message: Message,
+    command: CommandObject,
+    container: Container,
+    is_admin: bool,
+    t: BoundTranslator,
+) -> None:
+    """Slotni ijaraga beradi."""
+    if not is_admin:
+        await message.answer(t("admin.denied"))
+        return
+
+    parts = _split(command.args, expected=4)
+    if parts is None:
+        await message.answer(t("admin.usage", usage=USAGE["slot_ijara"]), parse_mode="HTML")
+        return
+
+    try:
+        channel_id, slot_no, days, fee = (int(part) for part in parts[:4])
+    except ValueError:
+        await message.answer(t("admin.usage", usage=USAGE["slot_ijara"]), parse_mode="HTML")
+        return
+
+    try:
+        placement = await container.sponsors.rent_slot(
+            channel_id=channel_id, slot_no=slot_no, days=days, fee=fee
+        )
+    except TezSaverError as exc:
+        await message.answer(t(exc.message_key, **exc.context))
+        return
+
+    await message.answer(t("admin.slot_rented", slot=placement.slot_no, days=days))
+
+
+async def show_slots(
+    callback: CallbackQuery, container: Container, is_admin: bool, t: BoundTranslator
+) -> None:
+    """Slotlar va ularning hisoboti.
+
+    Obunachi soni — homiyni slotni uzaytirishga ko'ndiradigan yagona raqam.
+    """
+    if not is_admin:
+        await callback.answer(t("admin.denied"), show_alert=True)
+        return
+
+    await container.sponsors.refresh_statuses()
+    reports = await container.sponsors.list_placements()
+
+    if not isinstance(callback.message, Message):
+        await callback.answer()
+        return
+
+    if not reports:
+        await callback.message.edit_text(t("admin.slot_empty"))
+        await callback.answer()
+        return
+
+    lines = [t("admin.slot_list"), ""]
+    for report in reports:
+        lines.append(
+            t(
+                "admin.slot_item",
+                id=report.placement_id,
+                slot=report.slot_no,
+                title=report.channel_title,
+                days=report.days_left,
+                subs=report.subscribers,
+            )
+        )
+    await callback.message.edit_text("\n".join(lines), parse_mode="HTML")
+    await callback.answer()
+
+
+def _split(args: str | None, *, expected: int) -> list[str] | None:
+    """`a | b | c` ko'rinishidagi argumentlarni ajratadi."""
+    if not args:
+        return None
+    parts = [part.strip() for part in args.split("|")]
+    if len(parts) < expected or not all(parts[:expected]):
+        return None
+    return parts
+
+
+def build_router() -> Router:
+    """Homiy handler'larini yangi routerga ulaydi."""
+    router = Router(name="sponsors")
+    router.message.register(list_sponsors, Command("homiylar"))
+    router.message.register(add_sponsor, Command("homiy_qoshish"))
+    router.message.register(add_channel, Command("kanal_qoshish"))
+    router.message.register(rent_slot, Command("slot_ijara"))
+    router.callback_query.register(show_slots, F.data == "adm:sponsors")
+    return router

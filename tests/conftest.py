@@ -215,6 +215,7 @@ from aiohttp.test_utils import TestServer  # noqa: E402
 from app.services.download_service import DownloadService  # noqa: E402
 from app.services.gate_service import GateService  # noqa: E402
 from app.services.payment_service import PaymentService  # noqa: E402
+from app.services.sponsor_service import SponsorService  # noqa: E402
 from app.services.telegram_membership import BotMembershipChecker  # noqa: E402
 from app.services.user_service import UserService  # noqa: E402
 from tests.support.telegram_server import TelegramState, build_app  # noqa: E402
@@ -404,3 +405,12 @@ async def payment_service(
 ) -> PaymentService:
     """To'lov xizmati."""
     return PaymentService(session_factory, settings_service, user_service)
+
+
+@pytest.fixture
+async def sponsor_service(
+    session_factory: async_sessionmaker[AsyncSession],
+    settings_service: SettingsService,
+) -> SponsorService:
+    """Homiy xizmati."""
+    return SponsorService(session_factory, settings_service)
