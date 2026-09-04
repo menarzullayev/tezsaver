@@ -26,13 +26,19 @@ from app.services.settings_service import SettingsService
 #: `bestvideo[height<=N]+bestaudio` juftligi video va audioni alohida oladi
 #: va ffmpeg bilan birlashtiradi — YouTube DASH formatlari aynan shunday
 #: tarqatiladi (raqobatchilar tahlilida ko'rilgan itag 134/135/136/137 + 140).
+#: Har bir zanjir `/best` bilan tugaydi — bu zaxira shart emasdek ko'rinadi,
+#: lekin ba'zi platformalar (masalan Facebook) formatni `height` ma'lumotisiz
+#: qaytaradi. Unda `height<=720` shartiga hech narsa mos kelmaydi va yt-dlp
+#: "Requested format is not available" bilan yiqiladi — foydalanuvchi esa
+#: mavjud videoni ololmaydi. Hajm chegarasi `max_filesize` orqali baribir
+#: qo'llaniladi, shuning uchun zaxira xavfsiz.
 QUALITY_FORMATS: dict[str, str] = {
     "144p": "bestvideo[height<=144]+bestaudio/best[height<=144]/worst",
-    "240p": "bestvideo[height<=240]+bestaudio/best[height<=240]",
-    "360p": "bestvideo[height<=360]+bestaudio/best[height<=360]",
-    "480p": "bestvideo[height<=480]+bestaudio/best[height<=480]",
-    "720p": "bestvideo[height<=720]+bestaudio/best[height<=720]",
-    "1080p": "bestvideo[height<=1080]+bestaudio/best[height<=1080]",
+    "240p": "bestvideo[height<=240]+bestaudio/best[height<=240]/best",
+    "360p": "bestvideo[height<=360]+bestaudio/best[height<=360]/best",
+    "480p": "bestvideo[height<=480]+bestaudio/best[height<=480]/best",
+    "720p": "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+    "1080p": "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
     "audio": "bestaudio/best",
 }
 

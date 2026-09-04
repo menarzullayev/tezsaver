@@ -7,6 +7,7 @@ o'zgaradimi? Hech bir qiymat kodga qattiq yozilmagan bo'lishi kerak.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -393,3 +394,54 @@ class TestImpersonationOptions:
         extractor = Extractor(settings_service, tmp_path)
         options = await extractor.build_options(platform="instagram", quality="720p")
         assert "impersonate" not in options
+
+
+class TestFormatFallback:
+    """Balandligi noma'lum formatlar ham yuklanishi kerak.
+
+    Topilgan sana: 2026-09-05, Facebook'ni sinaganda. Facebook bitta format
+    qaytaradi va uning `height` maydoni `None`. Zanjir `height<=720` bilan
+    tugagani uchun hech narsa mos kelmasdi va yt-dlp "Requested format is not
+    available" berardi — foydalanuvchi mavjud videoni ololmasdi.
+
+    Bu yerda haqiqiy yt-dlp format selektori ishlatiladi, tarmoqqa chiqmasdan.
+    """
+
+    @staticmethod
+    def _resolve(selector: str, formats: list[dict[str, Any]]) -> list[str]:
+        """yt-dlp selektorini sun'iy format ro'yxatiga qo'llaydi."""
+        from yt_dlp import YoutubeDL
+
+        with YoutubeDL({"quiet": True, "no_warnings": True}) as ydl:
+            chosen = ydl.build_format_selector(selector)(
+                {
+                    "formats": formats,
+                    "incomplete_formats": True,
+                }
+            )
+            return [f["format_id"] for f in chosen]
+
+    def test_height_less_format_still_resolves(self) -> None:
+        """Facebook naqshi: bitta format, `height` yo'q."""
+        formats: list[dict[str, Any]] = [{"format_id": "sd", "url": "http://x/1", "ext": "mp4"}]
+        for quality in ("240p", "360p", "480p", "720p", "1080p"):
+            picked = self._resolve(QUALITY_FORMATS[quality], formats)
+            assert picked == ["sd"], f"{quality} zaxiraga tushmadi: {picked}"
+
+    def test_height_aware_choice_is_unchanged(self) -> None:
+        """Balandlik ma'lum bo'lsa, avvalgidek eng mos format tanlanadi."""
+        formats: list[dict[str, Any]] = [
+            {"format_id": "low", "url": "http://x/1", "ext": "mp4", "height": 360},
+            {"format_id": "mid", "url": "http://x/2", "ext": "mp4", "height": 720},
+            {"format_id": "high", "url": "http://x/3", "ext": "mp4", "height": 1080},
+        ]
+        assert self._resolve(QUALITY_FORMATS["720p"], formats) == ["mid"]
+        assert self._resolve(QUALITY_FORMATS["360p"], formats) == ["low"]
+
+    def test_every_video_quality_has_a_total_fallback(self) -> None:
+        """Hech bir sifat zanjiri shartsiz zaxirasiz qolmasin."""
+        for quality, selector in QUALITY_FORMATS.items():
+            if quality == "audio":
+                continue
+            last = selector.split("/")[-1]
+            assert last in ("best", "worst"), f"{quality} zanjiri zaxirasiz: {selector}"
