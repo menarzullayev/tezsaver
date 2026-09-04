@@ -1,0 +1,384 @@
+"""Admin panel — barcha sozlamalarni Telegram orqali boshqarish.
+
+Bu loyihaning markaziy talabi: hech qanday qiymat kodda qattiq yozilmagan,
+hammasi ish vaqtida o'zgartiriladi. Shuning uchun panel to'liq kuzatiladi.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from aiogram import Bot, Dispatcher
+
+from app.config.registry import CATEGORIES, REGISTRY, get_spec
+from app.core.container import Container
+from tests.conftest import BOOTSTRAP_ADMIN_ID
+from tests.support.telegram_server import TelegramState
+from tests.support.updates import make_callback, make_message
+
+pytestmark = [pytest.mark.e2e, pytest.mark.requires_redis]
+
+USER = 940_004
+
+
+def _texts(state: TelegramState, chat_id: int) -> list[str]:
+    return [
+        str(m.payload.get("text") or m.payload.get("caption") or "")
+        for m in state.messages_to(chat_id)
+    ]
+
+
+def _callbacks(state: TelegramState, chat_id: int) -> set[str]:
+    """Oxirgi xabardagi barcha callback_data qiymatlari."""
+    found: set[str] = set()
+    for message in state.messages_to(chat_id):
+        markup = message.payload.get("reply_markup")
+        if not markup:
+            continue
+        data = json.loads(markup) if isinstance(markup, str) else markup
+        for row in data.get("inline_keyboard", []):
+            for button in row:
+                if callback := button.get("callback_data"):
+                    found.add(callback)
+    return found
+
+
+class TestAccess:
+    async def test_admin_opens_the_panel(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(bot, make_message("/admin", tg_id=BOOTSTRAP_ADMIN_ID))
+        assert any("Admin" in t for t in _texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+    async def test_regular_user_is_denied(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(bot, make_message("/admin", tg_id=USER))
+        assert any("Ruxsat yo'q" in t for t in _texts(telegram_state, USER))
+
+    async def test_runtime_admin_gets_access(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Admin qo'shish uchun qayta deploy kerak bo'lmasligi kerak."""
+        await dispatcher.feed_update(bot, make_message("/admin", tg_id=USER))
+        assert any("Ruxsat yo'q" in t for t in _texts(telegram_state, USER))
+
+        await container.settings.set("service.admin_ids", [USER])
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_message("/admin", tg_id=USER))
+        assert any("Admin" in t for t in _texts(telegram_state, USER))
+
+    async def test_non_admin_cannot_change_settings_via_callback(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Callback'ni qo'lda yuborish ham ish bermasligi kerak."""
+        await dispatcher.feed_update(bot, make_callback("adm:set:gate.slots:1", tg_id=USER))
+        assert await container.settings.get("gate.slots") == get_spec("gate.slots").default
+
+
+class TestNavigation:
+    async def test_categories_are_listed(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        """Toifalar reyestrdan olinadi — qo'lda yozilgan ro'yxat emas."""
+        await dispatcher.feed_update(bot, make_message("/admin", tg_id=BOOTSTRAP_ADMIN_ID))
+        await dispatcher.feed_update(bot, make_callback("adm:cats", tg_id=BOOTSTRAP_ADMIN_ID))
+
+        callbacks = _callbacks(telegram_state, BOOTSTRAP_ADMIN_ID)
+        for category in CATEGORIES:
+            assert f"adm:cat:{category}" in callbacks, f"{category} toifasi yo'q"
+
+    @pytest.mark.parametrize("category", CATEGORIES)
+    async def test_every_category_opens(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        telegram_state: TelegramState,
+        category: str,
+    ) -> None:
+        await dispatcher.feed_update(
+            bot, make_callback(f"adm:cat:{category}", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert any(category in t for t in _texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+    async def test_every_setting_is_reachable(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        """Reyestrdagi har bir kalit panelda tugma sifatida bo'lishi shart."""
+        reachable: set[str] = set()
+        for category in CATEGORIES:
+            telegram_state.sent.clear()
+            await dispatcher.feed_update(
+                bot, make_callback(f"adm:cat:{category}", tg_id=BOOTSTRAP_ADMIN_ID)
+            )
+            for callback in _callbacks(telegram_state, BOOTSTRAP_ADMIN_ID):
+                if callback.startswith("adm:key:"):
+                    reachable.add(callback.removeprefix("adm:key:"))
+
+        missing = set(REGISTRY) - reachable
+        assert not missing, f"panelda ko'rinmaydigan sozlamalar: {sorted(missing)}"
+
+    async def test_setting_page_shows_value_and_default(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(
+            bot, make_callback("adm:key:gate.slots", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        texts = _texts(telegram_state, BOOTSTRAP_ADMIN_ID)
+        assert any("gate.slots" in t for t in texts)
+        assert any("Standart" in t for t in texts)
+
+    async def test_back_returns_to_the_panel(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(bot, make_callback("adm:cats", tg_id=BOOTSTRAP_ADMIN_ID))
+        telegram_state.sent.clear()
+        await dispatcher.feed_update(bot, make_callback("adm:panel", tg_id=BOOTSTRAP_ADMIN_ID))
+        assert any("Admin" in t for t in _texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+
+class TestEditingViaButtons:
+    async def test_boolean_is_toggled(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await dispatcher.feed_update(
+            bot, make_callback("adm:set:cache.enabled:false", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert await container.settings.get("cache.enabled") is False
+
+        await dispatcher.feed_update(
+            bot, make_callback("adm:set:cache.enabled:true", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert await container.settings.get("cache.enabled") is True
+
+    async def test_choice_is_applied(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await dispatcher.feed_update(
+            bot, make_callback("adm:set:ui.default_language:ru", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert await container.settings.get("ui.default_language") == "ru"
+
+    async def test_invalid_choice_is_refused(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await dispatcher.feed_update(
+            bot, make_callback("adm:set:ui.default_language:de", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert await container.settings.get("ui.default_language") == "uz"
+        answers = [m for m in telegram_state.sent if m.method == "answerCallbackQuery"]
+        assert any("noto'g'ri" in str(m.payload.get("text", "")).lower() for m in answers)
+
+
+class TestEditingViaText:
+    async def test_number_is_saved(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await dispatcher.feed_update(
+            bot, make_callback("adm:edit:limits.free_daily_downloads", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        await dispatcher.feed_update(bot, make_message("25", tg_id=BOOTSTRAP_ADMIN_ID))
+        assert await container.settings.get("limits.free_daily_downloads") == 25
+
+    async def test_list_is_saved(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await dispatcher.feed_update(
+            bot, make_callback("adm:edit:platforms.enabled", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        await dispatcher.feed_update(bot, make_message("youtube, tiktok", tg_id=BOOTSTRAP_ADMIN_ID))
+        assert await container.settings.get("platforms.enabled") == ["youtube", "tiktok"]
+
+    async def test_out_of_range_value_is_refused(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await dispatcher.feed_update(
+            bot, make_callback("adm:edit:gate.slots", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        telegram_state.sent.clear()
+        await dispatcher.feed_update(bot, make_message("999", tg_id=BOOTSTRAP_ADMIN_ID))
+
+        assert await container.settings.get("gate.slots") == 3
+        assert any("noto'g'ri" in t.lower() for t in _texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+    async def test_text_input_only_applies_to_the_chosen_key(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Holat tozalangach, keyingi xabar sozlamaga aylanmasligi kerak."""
+        await dispatcher.feed_update(
+            bot, make_callback("adm:edit:gate.slots", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        await dispatcher.feed_update(bot, make_message("2", tg_id=BOOTSTRAP_ADMIN_ID))
+        assert await container.settings.get("gate.slots") == 2
+
+        await dispatcher.feed_update(bot, make_message("5", tg_id=BOOTSTRAP_ADMIN_ID))
+        assert await container.settings.get("gate.slots") == 2, "holat tozalanmagan"
+
+
+class TestReset:
+    async def test_setting_returns_to_default(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("gate.slots", 1)
+        await dispatcher.feed_update(
+            bot, make_callback("adm:reset:gate.slots", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert await container.settings.get("gate.slots") == get_spec("gate.slots").default
+
+    async def test_non_admin_cannot_reset(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("gate.slots", 1)
+        await dispatcher.feed_update(bot, make_callback("adm:reset:gate.slots", tg_id=USER))
+        assert await container.settings.get("gate.slots") == 1
+
+
+class TestSecrets:
+    async def test_secret_value_is_masked_in_the_list(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("payments.p2p_card_number", "8600 1234 5678 9012")
+        await dispatcher.feed_update(
+            bot, make_callback("adm:cat:payments", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        texts = _texts(telegram_state, BOOTSTRAP_ADMIN_ID)
+        assert not any("8600 1234" in t for t in texts), "maxfiy qiymat ochiq ko'rsatildi"
+        assert any("••••" in t for t in texts)
+
+    async def test_secret_page_hides_the_value(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("payments.click_secret", "MAXFIY-KALIT")
+        await dispatcher.feed_update(
+            bot, make_callback("adm:key:payments.click_secret", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert not any("MAXFIY-KALIT" in t for t in _texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+    async def test_secret_can_still_be_written(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Yozish mumkin, o'qish yo'q."""
+        await dispatcher.feed_update(
+            bot, make_callback("adm:edit:payments.click_secret", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        await dispatcher.feed_update(bot, make_message("YANGI-KALIT", tg_id=BOOTSTRAP_ADMIN_ID))
+        assert await container.settings.get("payments.click_secret") == "YANGI-KALIT"
+
+
+class TestLiveEffect:
+    """O'zgartirish darhol kuchga kirishi kerak — qayta ishga tushirmasdan."""
+
+    async def test_maintenance_takes_effect_immediately(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=USER))
+        assert not any("texnik" in t.lower() for t in _texts(telegram_state, USER))
+
+        await dispatcher.feed_update(
+            bot, make_callback("adm:set:service.maintenance_mode:true", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=USER))
+        assert any("texnik ishlar" in t.lower() for t in _texts(telegram_state, USER))
+
+    async def test_platform_removal_takes_effect_immediately(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.cache.store(
+            platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="X"
+        )
+        reel = "https://www.instagram.com/reel/DcyToM_IdCv/"
+
+        await dispatcher.feed_update(bot, make_message(reel, tg_id=USER))
+        assert [m for m in telegram_state.messages_to(USER) if m.method == "sendVideo"]
+
+        await dispatcher.feed_update(
+            bot, make_callback("adm:edit:platforms.enabled", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        await dispatcher.feed_update(bot, make_message("youtube", tg_id=BOOTSTRAP_ADMIN_ID))
+        await container.settings.set("limits.rate_limit_seconds", 0.0)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_message(reel, tg_id=USER))
+        assert not [m for m in telegram_state.messages_to(USER) if m.method == "sendVideo"]
+
+    async def test_stats_page_shows_cache_numbers(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.cache.store(platform="vk", media_id="stat", quality="720p", file_id="X")
+        await container.cache.lookup("vk", "stat", "720p")
+
+        await dispatcher.feed_update(bot, make_callback("adm:stats", tg_id=BOOTSTRAP_ADMIN_ID))
+        texts = _texts(telegram_state, BOOTSTRAP_ADMIN_ID)
+        assert any("Hit" in t for t in texts)

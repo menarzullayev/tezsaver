@@ -10,7 +10,7 @@ yt-dlp[curl-cffi] + FFmpeg, pydantic-settings, loguru.
 ## Eng muhim tamoyil: sozlamalar kodda emas
 
 `.env` da **faqat** bazaga va Redis'ga yetib borish uchun kerak bo'lgan 14 ta
-qiymat bor. Qolgan **barcha** tunable qiymatlar `app/config/registry.py` da
+qiymat bor. Qolgan **42 ta** tunable qiymat `app/config/registry.py` da
 e'lon qilinadi, `settings` jadvalida saqlanadi va admin panel orqali ish
 vaqtida o'zgartiriladi — botni qayta ishga tushirmasdan.
 
@@ -33,13 +33,17 @@ admin panelga tegish kerak emas (u reyestrdan quriladi).
 
 | Tayyor | Hali yo'q |
 | --- | --- |
-| Dinamik sozlamalar (40 ta, admin panel bilan) | arq worker (navbat kodi yozilgan, worker jarayoni yo'q) |
-| 10 ta ORM modeli + Alembic migratsiyalari | To'lov integratsiyalari (Stars invoice, Click/Payme callback) |
-| `file_id` keshi, limitlar, homiy gate | Tashqi to'lov sahifasi |
-| Havola tahlili (7 platforma), yt-dlp, ffmpeg trim | Reklama broadcast tizimi |
-| Handler'lar: start/help/til/yuklash/gate/sozlama/tarix/PRO | Homiy admin bo'limi (slot boshqaruvi) |
-| i18n: uz/ru/en | Mini App (v2 rejasida) |
-| 14 toifadagi 550+ test | |
+| Dinamik sozlamalar — 42 ta, admin panel bilan | Tashqi to'lov sahifasi (Click/Payme callback) |
+| 10 ta ORM modeli + Alembic migratsiyalari | Lokal Bot API serveri uchun deploy skripti |
+| `file_id` keshi, limitlar, homiy gate | Instagram karusel (`media_group`) |
+| Havola tahlili (7 platforma), yt-dlp, ffmpeg trim | Yuklashlar tarixidan qayta yuklash tugmasi |
+| To'lovlar: Stars invoice + P2P chek va admin navbati | Mini App (v2 rejasida) |
+| Homiy boshqaruvi: kanal, slot ijarasi, hisobot | Mijoz self-service kabineti (v2) |
+| Reklama broadcast (tezlik chegarasi bilan) | |
+| arq worker (`service.use_worker` bilan yoqiladi) | |
+| Handler'lar: start/til/yuklash/gate/sozlama/tarix/PRO/admin | |
+| i18n: uz/ru/en (94 kalit) | |
+| 14 toifadagi 660 test | |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 
@@ -112,6 +116,13 @@ Test toifalari `pyproject.toml` da e'lon qilingan (`--strict-markers`).
   bo'lishi va u i18n katalogida mavjud bo'lishi shart (test buni tekshiradi).
 * Handler modullari `build_router()` fabrikasini chiqaradi — modul darajasidagi
   `Router` ikkinchi `Dispatcher` ga ulanmaydi.
+
+## Ishga tushirish
+
+```bash
+python -m app.main                    # bot
+arq app.worker.WorkerSettings         # worker (service.use_worker = true bo'lsa)
+```
 
 ## Ma'lumotlar bazasi
 

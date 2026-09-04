@@ -52,6 +52,13 @@ alembic upgrade head
 python -m app.main
 ```
 
+Yuklashlarni alohida jarayonda bajarish uchun (ixtiyoriy):
+
+```bash
+arq app.worker.WorkerSettings
+# so'ng admin panelda: service → use_worker → ✅
+```
+
 ## Ishlab chiqish
 
 ```bash
@@ -99,8 +106,10 @@ app/
 ├── config/     registry.py — 40 ta dinamik sozlama; settings.py — 14 ta bootstrap
 ├── core/       baza, Redis, xatoliklar, xizmatlar konteyneri
 ├── models/     10 ta ORM modeli
-├── services/   sozlamalar, kesh, limitlar, gate, yuklovchi, ffmpeg
-├── handlers/   start, yuklash, gate, sozlamalar, tarix, PRO, admin
+├── services/   sozlamalar, kesh, limitlar, gate, yuklovchi, ffmpeg,
+│               to'lov, homiy, reklama, navbat
+├── handlers/   start, yuklash, gate, sozlamalar, tarix, PRO, to'lov, homiy, admin
 ├── i18n/       uz / ru / en
-└── main.py     entrypoint
+├── main.py     bot entrypoint
+└── worker.py   arq worker
 ```
