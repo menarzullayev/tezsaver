@@ -229,7 +229,6 @@ class TestRegistryUsage:
 
     @staticmethod
     def _app_source() -> str:
-        from pathlib import Path
 
         from app.config.settings import BASE_DIR
 
@@ -251,7 +250,6 @@ class TestRegistryUsage:
         "sozlamadan ol" degan ma'noni bildiradi.
         """
         import ast
-        from pathlib import Path
 
         from app.config.settings import BASE_DIR
 
