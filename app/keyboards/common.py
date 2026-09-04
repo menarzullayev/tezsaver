@@ -1,0 +1,116 @@
+"""Inline klaviaturalar.
+
+Barcha tugmalar matni tarjimondan, ro'yxatlar esa sozlamalardan quriladi —
+kodda birorta ham qattiq yozilgan matn yoki variant yo'q.
+"""
+
+from __future__ import annotations
+
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.utils.keyboard import InlineKeyboardBuilder
+
+from app.i18n.translator import BoundTranslator
+from app.services.gate_service import GateChannel
+
+
+def language_keyboard(languages: list[str], names: dict[str, str]) -> InlineKeyboardMarkup:
+    """Til tanlash klaviaturasi."""
+    builder = InlineKeyboardBuilder()
+    for code in languages:
+        builder.button(text=names.get(code, code), callback_data=f"lang:{code}")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def gate_keyboard(
+    channels: tuple[GateChannel, ...],
+    t: BoundTranslator,
+    *,
+    pending_token: str,
+) -> InlineKeyboardMarkup:
+    """Homiy kanallar va tasdiqlash tugmasi.
+
+    `pending_token` kutilayotgan so'rovni saqlaydi — obunadan keyin
+    foydalanuvchi havolani qayta yubormasligi kerak (ADR-002 talabi).
+    """
+    builder = InlineKeyboardBuilder()
+    for channel in channels:
+        builder.row(
+            InlineKeyboardButton(
+                text=t("gate.subscribe_button", title=channel.title),
+                url=channel.invite_link,
+            )
+        )
+    builder.row(
+        InlineKeyboardButton(
+            text=t("gate.check_button"), callback_data=f"gate:check:{pending_token}"
+        )
+    )
+    builder.row(InlineKeyboardButton(text=t("gate.pro_button"), callback_data="pro:open"))
+    return builder.as_markup()
+
+
+def quality_keyboard(
+    qualities: list[str],
+    t: BoundTranslator,
+    *,
+    token: str,
+    sizes: dict[str, str] | None = None,
+) -> InlineKeyboardMarkup:
+    """Sifat tanlash klaviaturasi.
+
+    Hajm ma'lum bo'lsa tugmada ko'rsatiladi — raqobatchilar tahlilida bu eng
+    yaxshi UX deb topilgan (`@Gozilla_bot`, `@SaveYoutubeBot`).
+    """
+    builder = InlineKeyboardBuilder()
+    for quality in qualities:
+        size = (sizes or {}).get(quality)
+        text = (
+            t("download.quality_button", quality=quality, size=size)
+            if size
+            else t("download.quality_button_unknown", quality=quality)
+        )
+        builder.button(text=text, callback_data=f"dl:{token}:{quality}")
+    builder.adjust(2)
+    return builder.as_markup()
+
+
+def settings_keyboard(t: BoundTranslator, *, quality: str, language: str) -> InlineKeyboardMarkup:
+    """Foydalanuvchi sozlamalari menyusi."""
+    builder = InlineKeyboardBuilder()
+    builder.button(text=t("settings.quality", quality=quality), callback_data="set:quality")
+    builder.button(text=t("settings.language", language=language), callback_data="set:language")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def quality_choice_keyboard(qualities: list[str]) -> InlineKeyboardMarkup:
+    """Standart sifatni tanlash."""
+    builder = InlineKeyboardBuilder()
+    for quality in qualities:
+        builder.button(text=quality, callback_data=f"setq:{quality}")
+    builder.adjust(3)
+    return builder.as_markup()
+
+
+def pro_keyboard(t: BoundTranslator, *, methods: list[str], page_url: str) -> InlineKeyboardMarkup:
+    """PRO sotib olish tugmalari.
+
+    Telegram siyosati bo'yicha bot ichida faqat Stars ishlatiladi; qolgan
+    usullar tashqi sahifaga havola orqali beriladi (ADR-003).
+    """
+    builder = InlineKeyboardBuilder()
+    if "stars" in methods:
+        builder.row(InlineKeyboardButton(text=t("pro.buy_stars"), callback_data="pro:stars"))
+    if {"click", "payme", "p2p_card"} & set(methods):
+        builder.row(InlineKeyboardButton(text=t("pro.buy_other"), url=page_url))
+    return builder.as_markup()
+
+
+def history_keyboard(entries: list[tuple[int, str]], t: BoundTranslator) -> InlineKeyboardMarkup:
+    """Tarixdan qayta yuklash tugmalari."""
+    builder = InlineKeyboardBuilder()
+    for index, (download_id, _) in enumerate(entries, start=1):
+        builder.button(text=str(index), callback_data=f"re:{download_id}")
+    builder.adjust(5)
+    return builder.as_markup()

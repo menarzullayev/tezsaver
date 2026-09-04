@@ -342,3 +342,54 @@ async def download_service(
         cache=cache_service,
         extractor=Extractor(settings_service, tmp_path / "downloads"),
     )
+
+
+# ---------------------------------------------------------------------------
+# To'liq ilova (E2E uchun).
+# ---------------------------------------------------------------------------
+
+from aiogram import Dispatcher  # noqa: E402
+from aiogram.fsm.storage.memory import MemoryStorage  # noqa: E402
+
+from app.core.container import Container, build_container  # noqa: E402
+from app.main import build_dispatcher  # noqa: E402
+
+BOOTSTRAP_ADMIN_ID = 900_001
+
+
+@pytest.fixture
+def bootstrap_settings(tmp_path: Path) -> BootstrapSettings:
+    """Test uchun bootstrap sozlamalari."""
+    return BootstrapSettings(
+        _env_file=None,
+        BOT_TOKEN=TEST_BOT_TOKEN,
+        BOT_USERNAME="TezSaverTestBot",
+        BOOTSTRAP_ADMIN_IDS=[BOOTSTRAP_ADMIN_ID],
+        DATA_DIR=tmp_path / "data",
+        LOG_FILE_PATH=tmp_path / "logs" / "bot.log",
+    )
+
+
+@pytest.fixture
+async def container(
+    bootstrap_settings: BootstrapSettings,
+    bot: Bot,
+    db_engine: AsyncEngine,
+    redis_client: Redis,
+    tmp_path: Path,
+) -> AsyncIterator[Container]:
+    """Haqiqiy baza, Redis va Bot bilan to'liq konteyner."""
+    instance = build_container(
+        bootstrap_settings,
+        bot,
+        engine=db_engine,
+        redis=redis_client,
+        download_dir=tmp_path / "downloads",
+    )
+    yield instance
+
+
+@pytest.fixture
+async def dispatcher(container: Container) -> Dispatcher:
+    """Handler'lari ulangan haqiqiy dispatcher."""
+    return build_dispatcher(container, storage=MemoryStorage())

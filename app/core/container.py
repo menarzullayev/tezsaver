@@ -1,0 +1,104 @@
+"""Xizmatlar konteyneri.
+
+Barcha xizmatlar bir joyda quriladi va handler'larga middleware orqali
+uzatiladi. Bu global holatdan qochish imkonini beradi: testlarda xuddi shu
+konteyner boshqa baza va Redis bilan quriladi.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from aiogram import Bot
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+
+from app.config.settings import BootstrapSettings
+from app.core.db import make_engine, make_session_factory
+from app.core.redis import make_redis
+from app.i18n.translator import Translator
+from app.services.cache_service import CacheService
+from app.services.download_service import DownloadService
+from app.services.extractor import Extractor
+from app.services.gate_service import GateService
+from app.services.limit_service import LimitService
+from app.services.settings_service import SettingsService
+from app.services.telegram_membership import BotMembershipChecker
+from app.services.user_service import UserService
+
+
+@dataclass(slots=True)
+class Container:
+    """Ilovaning barcha xizmatlari."""
+
+    bootstrap: BootstrapSettings
+    engine: AsyncEngine
+    session_factory: async_sessionmaker[AsyncSession]
+    redis: Redis
+    settings: SettingsService
+    users: UserService
+    limits: LimitService
+    cache: CacheService
+    gate: GateService
+    extractor: Extractor
+    downloads: DownloadService
+    translator: Translator
+
+    async def aclose(self) -> None:
+        """Barcha ulanishlarni yopadi."""
+        await self.settings.stop_listener()
+        await self.redis.aclose()
+        await self.engine.dispose()
+
+
+def build_container(
+    bootstrap: BootstrapSettings,
+    bot: Bot,
+    *,
+    engine: AsyncEngine | None = None,
+    redis: Redis | None = None,
+    download_dir: Path | None = None,
+) -> Container:
+    """Konteynerni quradi.
+
+    `engine` va `redis` testlarda tayyor obyektlar bilan almashtiriladi.
+    """
+    db_engine = engine or make_engine(
+        bootstrap.DB_URL,
+        echo=bootstrap.DB_ECHO,
+        pool_size=bootstrap.DB_POOL_SIZE,
+        max_overflow=bootstrap.DB_MAX_OVERFLOW,
+    )
+    session_factory = make_session_factory(db_engine)
+    redis_client = redis or make_redis(bootstrap.REDIS_URL)
+
+    settings = SettingsService(session_factory, redis_client)
+    users = UserService(session_factory, settings)
+    limits = LimitService(redis_client, settings)
+    cache = CacheService(session_factory, settings, redis_client)
+    gate = GateService(session_factory, settings, redis_client, BotMembershipChecker(bot))
+    extractor = Extractor(settings, download_dir or bootstrap.download_dir)
+    downloads = DownloadService(
+        session_factory=session_factory,
+        settings=settings,
+        limits=limits,
+        gate=gate,
+        cache=cache,
+        extractor=extractor,
+    )
+
+    return Container(
+        bootstrap=bootstrap,
+        engine=db_engine,
+        session_factory=session_factory,
+        redis=redis_client,
+        settings=settings,
+        users=users,
+        limits=limits,
+        cache=cache,
+        gate=gate,
+        extractor=extractor,
+        downloads=downloads,
+        translator=Translator(settings),
+    )

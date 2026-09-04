@@ -1,0 +1,265 @@
+"""Yuklash oqimi: havola, gate, sifat tanlash va yuborish."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+from aiogram import F, Router
+from aiogram.types import Audio, CallbackQuery, FSInputFile, Message, Video
+from loguru import logger
+
+from app.core.container import Container
+from app.core.errors import TezSaverError
+from app.handlers.common import _platform_labels
+from app.i18n.translator import BoundTranslator
+from app.keyboards.common import gate_keyboard
+from app.models.user import User
+from app.services import url_parser
+from app.services.download_service import DownloadResult, Outcome
+from app.services.pending_store import PendingRequest, PendingStore
+from app.services.url_parser import ParsedUrl
+
+
+async def handle_link(
+    message: Message,
+    container: Container,
+    user: User,
+    is_pro: bool,
+    is_admin: bool,
+    t: BoundTranslator,
+) -> None:
+    """Havola yuborilganda yuklashni boshlaydi."""
+    urls = url_parser.find_urls(message.text or "")
+    if not urls:
+        return
+
+    quality = user.preferred_quality or None
+    notice = await message.answer(t("download.detecting"))
+
+    try:
+        prepared = await container.downloads.prepare(
+            tg_id=user.tg_id,
+            url=urls[0],
+            is_pro=is_pro,
+            is_admin=is_admin,
+            quality=quality,
+        )
+    except TezSaverError as exc:
+        await notice.edit_text(_error_text(exc, t))
+        return
+
+    match prepared.outcome:
+        case Outcome.MAINTENANCE:
+            await notice.edit_text(t("error.maintenance"))
+            return
+        case Outcome.PLATFORM_DISABLED:
+            platforms = await _platform_labels(container)
+            await notice.edit_text(t("error.unsupported_url", platforms=platforms))
+            return
+        case Outcome.GATE_REQUIRED:
+            assert prepared.parsed is not None
+            store = PendingStore(container.redis)
+            token = await store.save(
+                PendingRequest(
+                    tg_id=user.tg_id,
+                    url=urls[0],
+                    platform=prepared.parsed.platform,
+                    media_id=prepared.parsed.media_id,
+                    quality=quality
+                    or await container.settings.get_str("downloader.default_quality"),
+                )
+            )
+            await notice.edit_text(
+                t("gate.title"),
+                reply_markup=gate_keyboard(prepared.gate_channels, t, pending_token=token),
+            )
+            return
+
+    assert prepared.parsed is not None
+    await _run_download(
+        notice=notice,
+        container=container,
+        user=user,
+        is_pro=is_pro,
+        t=t,
+        parsed=prepared.parsed,
+        quality=prepared.quality,
+    )
+
+
+async def handle_gate_check(
+    callback: CallbackQuery,
+    container: Container,
+    user: User,
+    is_pro: bool,
+    t: BoundTranslator,
+) -> None:
+    """«Tasdiqlash» bosilganda obunani qayta tekshiradi va so'rovni davom ettiradi."""
+    token = (callback.data or "").rsplit(":", 1)[-1]
+    store = PendingStore(container.redis)
+    pending = await store.load(token)
+
+    if pending is None:
+        await callback.answer(t("error.unknown"), show_alert=True)
+        return
+
+    # Kesh tufayli eski natija qaytmasligi uchun majburan yangilaymiz.
+    for channel in await container.gate.active_channels():
+        await container.gate.invalidate_membership(channel.chat_id, user.tg_id)
+
+    decision = await container.gate.check(user.tg_id, is_pro=is_pro)
+    if decision.requires_action:
+        await callback.answer(t("gate.not_subscribed"), show_alert=True)
+        return
+
+    await container.gate.record_subscriptions(user.id, list(await container.gate.active_channels()))
+    await store.discard(token)
+    await callback.answer(t("gate.passed"))
+
+    if not isinstance(callback.message, Message):
+        return
+
+    parsed = url_parser.parse(pending.url)
+    await callback.message.edit_text(t("download.working"))
+    await _run_download(
+        notice=callback.message,
+        container=container,
+        user=user,
+        is_pro=is_pro,
+        t=t,
+        parsed=parsed,
+        quality=pending.quality,
+    )
+
+
+async def _run_download(
+    *,
+    notice: Message,
+    container: Container,
+    user: User,
+    is_pro: bool,
+    t: BoundTranslator,
+    parsed: ParsedUrl,
+    quality: str,
+) -> None:
+    """Yuklashni bajaradi va natijani yuboradi."""
+    await notice.edit_text(t("download.working"))
+
+    try:
+        result = await container.downloads.execute(
+            user_db_id=user.id,
+            tg_id=user.tg_id,
+            parsed=parsed,
+            quality=quality,
+            is_pro=is_pro,
+        )
+    except TezSaverError as exc:
+        await notice.edit_text(_error_text(exc, t))
+        return
+    except Exception:
+        logger.exception("Yuklashda kutilmagan xatolik: {}", parsed.canonical_url)
+        await notice.edit_text(t("error.unknown"))
+        return
+
+    await notice.edit_text(t("download.uploading"))
+    await _send_media(
+        notice=notice,
+        container=container,
+        t=t,
+        result=result,
+        parsed=parsed,
+        quality=quality,
+    )
+
+
+async def _send_media(
+    *,
+    notice: Message,
+    container: Container,
+    t: BoundTranslator,
+    result: DownloadResult,
+    parsed: ParsedUrl,
+    quality: str,
+) -> None:
+    """Media faylni yuboradi va `file_id` ni keshga yozadi."""
+    caption = t("download.caption", bot_username=container.bootstrap.BOT_USERNAME)
+    chat_id = notice.chat.id
+    bot = notice.bot
+    if bot is None:  # pragma: no cover — aiogram har doim biriktiradi
+        return
+
+    if result.file_id is not None:
+        # Kesh hit: fayl Telegram serverida, qayta yuklanmaydi.
+        if result.media_type == "audio":
+            await bot.send_audio(chat_id=chat_id, audio=result.file_id, caption=caption)
+        else:
+            await bot.send_video(chat_id=chat_id, video=result.file_id, caption=caption)
+        await notice.delete()
+        return
+
+    if result.file_path is None:  # pragma: no cover — mantiqan yetib bo'lmaydi
+        await notice.edit_text(t("error.unknown"))
+        return
+
+    path = Path(result.file_path)
+    upload = FSInputFile(path, filename=path.name)
+
+    media: Audio | Video | None
+    if result.media_type == "audio":
+        sent = await bot.send_audio(
+            chat_id=chat_id, audio=upload, caption=caption, title=result.title
+        )
+        media = sent.audio
+    else:
+        sent = await bot.send_video(
+            chat_id=chat_id,
+            video=upload,
+            caption=caption,
+            duration=result.duration_s,
+            supports_streaming=True,
+        )
+        media = sent.video
+
+    if media is not None:
+        await container.downloads.remember_file_id(
+            download_id=result.download_id,
+            parsed=parsed,
+            quality=quality,
+            file_id=media.file_id,
+            file_unique_id=media.file_unique_id,
+            file_size=getattr(media, "file_size", None),
+            media_type=result.media_type,
+            title=result.title,
+            duration_s=result.duration_s,
+        )
+
+    # Diskdan o'chirish bloklovchi amal — hodisalar siklini to'xtatmaslik uchun
+    # alohida oqimda bajariladi.
+    await asyncio.to_thread(path.unlink, True)
+    await notice.delete()
+
+
+def _error_text(exc: TezSaverError, t: BoundTranslator) -> str:
+    """Xatolikni foydalanuvchi tiliga aylantiradi."""
+    context = dict(exc.context)
+    if exc.message_key == "error.rate_limited":
+        context["seconds"] = round(float(context.get("retry_after", 0)), 1)
+    if exc.message_key == "error.media_too_large":
+        context["size"] = round(int(context.get("size", 0)) / 1_048_576, 1)
+        context["limit"] = round(int(context.get("limit", 0)) / 1_048_576)
+    context.setdefault("detail", exc.detail)
+    return t(exc.message_key, **context)
+
+
+def build_router() -> Router:
+    """`download` handler'larini yangi routerga ulaydi.
+
+    Fabrika ishlatiladi, chunki modul darajasidagi `Router` bir marta
+    biriktirilgach qayta ishlatib bo'lmaydi — bu testlarni va bir nechta
+    bot nusxasini ishga tushirishni imkonsiz qilardi.
+    """
+    router = Router(name="download")
+    router.message.register(handle_link, F.text.regexp(r"https?://"))
+    router.callback_query.register(handle_gate_check, F.data.startswith("gate:check:"))
+    return router

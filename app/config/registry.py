@@ -197,6 +197,18 @@ PLATFORM_CHOICES: tuple[str, ...] = (
     "pinterest",
 )
 
+#: Platformalarning ko'rsatiladigan nomlari.
+#: `capitalize()` "Youtube" va "Tiktok" beradi — brend nomlari noto'g'ri yoziladi.
+PLATFORM_LABELS: dict[str, str] = {
+    "youtube": "YouTube",
+    "instagram": "Instagram",
+    "tiktok": "TikTok",
+    "vk": "VK",
+    "twitter": "X (Twitter)",
+    "facebook": "Facebook",
+    "pinterest": "Pinterest",
+}
+
 LANGUAGE_CHOICES: tuple[str, ...] = ("uz", "ru", "en")
 
 QUALITY_CHOICES: tuple[str, ...] = ("144p", "240p", "360p", "480p", "720p", "1080p", "audio")

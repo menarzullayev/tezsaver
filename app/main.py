@@ -1,0 +1,104 @@
+"""Bot entrypoint.
+
+Ishga tushirish:
+
+    python -m app.main
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import sys
+
+from aiogram import Bot, Dispatcher
+from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import TelegramAPIServer
+from aiogram.fsm.storage.base import BaseStorage
+from aiogram.fsm.storage.redis import RedisStorage
+from loguru import logger
+
+from app.config.settings import BootstrapSettings, ConfigurationError, get_settings
+from app.core.container import Container, build_container
+from app.core.db import create_all
+from app.handlers import admin, common, download, user_settings
+from app.middlewares import ContextMiddleware, MaintenanceMiddleware
+
+
+def make_bot(bootstrap: BootstrapSettings) -> Bot:
+    """Botni quradi.
+
+    `BOT_API_URL` berilgan bo'lsa lokal Bot API serveri ishlatiladi —
+    bu 2 GB gacha fayl yuborish imkonini beradi (ADR-004).
+    """
+    session = None
+    if bootstrap.BOT_API_URL:
+        base = bootstrap.BOT_API_URL.rstrip("/")
+        session = AiohttpSession(
+            api=TelegramAPIServer(
+                base=f"{base}/bot{{token}}/{{method}}",
+                file=f"{base}/file/bot{{token}}/{{path}}",
+            )
+        )
+    return Bot(
+        token=bootstrap.BOT_TOKEN.get_secret_value(),
+        session=session,
+        default=DefaultBotProperties(parse_mode=None),
+    )
+
+
+def build_dispatcher(container: Container, *, storage: BaseStorage | None = None) -> Dispatcher:
+    """Dispatcher'ni quradi va handler'larni ulaydi."""
+    dispatcher = Dispatcher(storage=storage or RedisStorage(container.redis))
+
+    context = ContextMiddleware(container)
+    maintenance = MaintenanceMiddleware()
+    for observer in (dispatcher.message, dispatcher.callback_query):
+        observer.middleware(context)
+        observer.middleware(maintenance)
+
+    # Admin birinchi: `/admin` boshqa handler'ga tushib ketmasligi kerak.
+    dispatcher.include_router(admin.build_router())
+    dispatcher.include_router(common.build_router())
+    dispatcher.include_router(user_settings.build_router())
+    dispatcher.include_router(download.build_router())
+    return dispatcher
+
+
+async def run() -> None:
+    """Botni ishga tushiradi."""
+    bootstrap = get_settings()
+    bot = make_bot(bootstrap)
+    container = build_container(bootstrap, bot)
+
+    await create_all(container.engine)
+    await container.settings.start_listener()
+
+    dispatcher = build_dispatcher(container)
+    logger.info("TezSaver ishga tushmoqda (muhit: {})", bootstrap.APP_ENV)
+
+    try:
+        await bot.delete_webhook(drop_pending_updates=False)
+        await dispatcher.start_polling(bot, allowed_updates=dispatcher.resolve_used_update_types())
+    finally:
+        await container.aclose()
+        await bot.session.close()
+        logger.info("TezSaver to'xtatildi")
+
+
+def main() -> int:
+    """CLI kirish nuqtasi."""
+    try:
+        asyncio.run(run())
+    except ConfigurationError as exc:
+        print(f"Konfiguratsiya xatosi:\n{exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:  # pragma: no cover — qo'lda to'xtatish
+        return 0
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    with contextlib.suppress(KeyboardInterrupt):
+        raise SystemExit(main())

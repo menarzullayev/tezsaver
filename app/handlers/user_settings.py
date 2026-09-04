@@ -1,0 +1,148 @@
+"""Foydalanuvchi sozlamalari, tarix va PRO."""
+
+from __future__ import annotations
+
+from aiogram import F, Router
+from aiogram.filters import Command
+from aiogram.types import CallbackQuery, Message
+
+from app.core.container import Container
+from app.i18n.catalog import CATALOG
+from app.i18n.translator import BoundTranslator
+from app.keyboards.common import (
+    history_keyboard,
+    language_keyboard,
+    pro_keyboard,
+    quality_choice_keyboard,
+    settings_keyboard,
+)
+from app.models.user import User
+
+
+async def open_settings(
+    message: Message, container: Container, user: User, t: BoundTranslator
+) -> None:
+    """Sozlamalar menyusi."""
+    quality = user.preferred_quality or await container.settings.get_str(
+        "downloader.default_quality"
+    )
+    language = CATALOG.get(t.language, {}).get("lang.name", t.language)
+    await message.answer(
+        t("settings.title"),
+        parse_mode="HTML",
+        reply_markup=settings_keyboard(t, quality=quality, language=language),
+    )
+
+
+async def ask_quality(callback: CallbackQuery, container: Container, t: BoundTranslator) -> None:
+    """Standart sifatni tanlash."""
+    qualities = await container.settings.get_list("downloader.offered_qualities")
+    if isinstance(callback.message, Message):
+        await callback.message.edit_text(
+            t("settings.ask_quality"), reply_markup=quality_choice_keyboard(qualities)
+        )
+    await callback.answer()
+
+
+async def save_quality(
+    callback: CallbackQuery, container: Container, user: User, t: BoundTranslator
+) -> None:
+    """Tanlangan sifatni saqlaydi — keyingi safar so'ralmaydi."""
+    quality = (callback.data or "").split(":", 1)[1]
+    if quality not in await container.settings.get_list("downloader.offered_qualities"):
+        await callback.answer()
+        return
+
+    await container.users.set_quality(user.tg_id, quality)
+    await callback.answer(t("settings.saved"))
+    if isinstance(callback.message, Message):
+        await callback.message.edit_text(t("settings.quality", quality=quality))
+
+
+async def ask_language(callback: CallbackQuery, container: Container, t: BoundTranslator) -> None:
+    """Tilni almashtirish."""
+    languages = await container.translator.available()
+    names = {code: CATALOG[code]["lang.name"] for code in languages}
+    if isinstance(callback.message, Message):
+        await callback.message.edit_text(
+            t("start.choose_language"), reply_markup=language_keyboard(languages, names)
+        )
+    await callback.answer()
+
+
+async def show_history(
+    message: Message, container: Container, user: User, t: BoundTranslator
+) -> None:
+    """Yuklashlar tarixi — raqobatchilarning hech birida yo'q."""
+    rows = await container.downloads.history(user.id)
+    if not rows:
+        await message.answer(t("history.empty"))
+        return
+
+    lines = [t("history.title"), ""]
+    entries: list[tuple[int, str]] = []
+    for index, row in enumerate(rows, start=1):
+        title = row.media_id
+        lines.append(t("history.item", index=index, title=title, quality=row.quality))
+        entries.append((int(row.id), title))
+
+    await message.answer(
+        "\n".join(lines), parse_mode="HTML", reply_markup=history_keyboard(entries, t)
+    )
+
+
+async def show_pro(
+    message: Message, container: Container, user: User, is_pro: bool, t: BoundTranslator
+) -> None:
+    """PRO obuna haqida ma'lumot va sotib olish."""
+    if is_pro:
+        subscription = await container.users.active_subscription(user.id)
+        expires = subscription.expires_at.strftime("%Y-%m-%d") if subscription else "—"
+        await message.answer(t("pro.active", expires=expires), parse_mode="HTML")
+        return
+
+    stars = await container.settings.get_int("pro.price_stars")
+    uzs = await container.settings.get_int("pro.price_uzs")
+    days = await container.settings.get_int("pro.duration_days")
+    methods = await container.settings.get_list("payments.methods_enabled")
+    page = await container.settings.get_str("payments.external_page_url")
+
+    text = "\n\n".join(
+        [
+            t("pro.title"),
+            t("pro.benefits"),
+            t("pro.price", stars=stars, uzs=f"{uzs:,}".replace(",", " "), days=days),
+        ]
+    )
+    await message.answer(
+        text,
+        parse_mode="HTML",
+        reply_markup=pro_keyboard(t, methods=[str(m) for m in methods], page_url=page),
+    )
+
+
+async def open_pro_from_gate(
+    callback: CallbackQuery, container: Container, user: User, is_pro: bool, t: BoundTranslator
+) -> None:
+    """Gate ekranidan PRO sahifasiga o'tish."""
+    if isinstance(callback.message, Message):
+        await show_pro(callback.message, container, user, is_pro, t)
+    await callback.answer()
+
+
+def build_router() -> Router:
+    """`user_settings` handler'larini yangi routerga ulaydi.
+
+    Fabrika ishlatiladi, chunki modul darajasidagi `Router` bir marta
+    biriktirilgach qayta ishlatib bo'lmaydi — bu testlarni va bir nechta
+    bot nusxasini ishga tushirishni imkonsiz qilardi.
+    """
+    router = Router(name="user_settings")
+    router.message.register(open_settings, Command("sozlamalar", "settings"))
+    router.callback_query.register(ask_quality, F.data == "set:quality")
+    router.callback_query.register(save_quality, F.data.startswith("setq:"))
+    router.callback_query.register(ask_language, F.data == "set:language")
+    router.message.register(show_history, Command("tarix", "history"))
+    router.message.register(show_pro, Command("pro"))
+    router.callback_query.register(open_pro_from_gate, F.data == "pro:open")
+    return router
