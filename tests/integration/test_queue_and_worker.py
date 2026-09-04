@@ -239,6 +239,14 @@ class TestWorkerLifecycle:
         # get_settings va make_bot ni test bootstrap'iga yo'naltiramiz.
         monkeypatch.setattr(worker_module, "get_settings", lambda: bootstrap_settings)
 
+        # Ishlab chiqarishda sxemani alembic yoki bot yaratadi — worker uni
+        # mavjud deb hisoblaydi.
+        from app.core.db import create_all, make_engine
+
+        schema_engine = make_engine(bootstrap_settings.DB_URL)
+        await create_all(schema_engine)
+        await schema_engine.dispose()
+
         ctx: dict[str, object] = {}
         await worker_module.startup(ctx)
         try:

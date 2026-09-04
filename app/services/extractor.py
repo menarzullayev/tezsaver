@@ -11,6 +11,7 @@ uchun parametr qurish mantiqi tarmoqsiz to'liq sinovdan o'tkaziladi.
 from __future__ import annotations
 
 import asyncio
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -108,6 +109,45 @@ class Extractor:
         self._settings = settings
         self._download_dir = download_dir
         self._local_api = local_api
+
+    async def sweep_temp_files(self) -> int:
+        """Eskirgan vaqtinchalik fayllarni o'chiradi va sonini qaytaradi.
+
+        Yuklash muvaffaqiyatli tugasa fayl darhol o'chiriladi. Ammo jarayon
+        yuklash o'rtasida to'xtasa (crash, `systemctl restart`, OOM) yarim
+        fayl `download_dir` da abadiy qoladi va disk asta to'ladi.
+
+        Ishga tushishda chaqiriladi: systemd `Restart=always` bilan qayta
+        ko'tarilgani uchun supurish crash'dan keyin o'z-o'zidan bajariladi.
+        Yosh chegarasi `limits.temp_file_max_age_hours` dan olinadi — hozir
+        yuklanayotgan faylni o'chirib yubormaslik uchun chegara kerak.
+        """
+        max_age_hours = await self._settings.get_int("limits.temp_file_max_age_hours")
+        cutoff = time.time() - max_age_hours * 3600
+
+        def _sweep() -> int:
+            if not self._download_dir.exists():
+                return 0
+            removed = 0
+            for path in self._download_dir.iterdir():
+                if not path.is_file():
+                    continue
+                try:
+                    if path.stat().st_mtime >= cutoff:
+                        continue
+                    path.unlink()
+                except OSError as exc:  # boshqa jarayon o'chirgan yoki huquq yo'q
+                    logger.warning("Vaqtinchalik fayl o'chirilmadi ({}): {}", path.name, exc)
+                    continue
+                removed += 1
+            return removed
+
+        removed = await asyncio.to_thread(_sweep)
+        if removed:
+            logger.info(
+                "{} ta eskirgan vaqtinchalik fayl o'chirildi (>{} soat)", removed, max_age_hours
+            )
+        return removed
 
     async def _max_bytes(self) -> int:
         """Yuborish mumkin bo'lgan eng katta hajm (bayt).

@@ -275,6 +275,18 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=2000,
     ),
     _spec(
+        key="limits.temp_file_max_age_hours",
+        type=SettingType.INT,
+        default=6,
+        category="limits",
+        description=(
+            "Vaqtinchalik yuklash fayli shu soatdan eski bo'lsa, "
+            "ishga tushishda o'chiriladi (crash'dan qolgan qoldiqlar)."
+        ),
+        minimum=1,
+        maximum=168,
+    ),
+    _spec(
         key="limits.job_timeout_seconds",
         type=SettingType.INT,
         default=600,

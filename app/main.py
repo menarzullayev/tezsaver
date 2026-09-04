@@ -85,6 +85,8 @@ async def run() -> None:
 
     await create_all(container.engine)
     await container.settings.start_listener()
+    # Oldingi ishlash paytida yarim qolgan fayllarni supuradi.
+    await container.extractor.sweep_temp_files()
 
     dispatcher = build_dispatcher(container)
     logger.info("TezSaver ishga tushmoqda (muhit: {})", bootstrap.APP_ENV)

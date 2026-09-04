@@ -362,12 +362,19 @@ BOOTSTRAP_ADMIN_ID = 900_001
 
 @pytest.fixture
 def bootstrap_settings(tmp_path: Path) -> BootstrapSettings:
-    """Test uchun bootstrap sozlamalari."""
+    """Test uchun bootstrap sozlamalari.
+
+    `DB_URL` ataylab ko'rsatiladi: sukut qiymati ishlab chiqarish MySQL'iga
+    ishora qiladi va shu URL orqali ulanadigan har qanday test dasturchining
+    haqiqiy bazasiga tegib ketardi.
+    """
     return BootstrapSettings(
         _env_file=None,
         BOT_TOKEN=TEST_BOT_TOKEN,
         BOT_USERNAME="TezSaverTestBot",
         BOOTSTRAP_ADMIN_IDS=[BOOTSTRAP_ADMIN_ID],
+        DB_URL=f"sqlite+aiosqlite:///{tmp_path / 'bootstrap.db'}",
+        DB_SYNC_URL=f"sqlite:///{tmp_path / 'bootstrap.db'}",
         DATA_DIR=tmp_path / "data",
         LOG_FILE_PATH=tmp_path / "logs" / "bot.log",
     )

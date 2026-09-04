@@ -115,6 +115,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["bootstrap"] = bootstrap
     ctx["bot"] = bot
     ctx["container"] = container
+    await container.extractor.sweep_temp_files()
     logger.info("Worker ishga tushdi (muhit: {})", bootstrap.APP_ENV)
 
 
