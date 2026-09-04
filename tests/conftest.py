@@ -78,6 +78,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.db import create_all, make_engine, make_session_factory  # noqa: E402
 from app.core.redis import make_redis, ping  # noqa: E402
+from app.services.cache_service import CacheService  # noqa: E402
 from app.services.limit_service import LimitService  # noqa: E402
 from app.services.settings_service import SettingsService  # noqa: E402
 
@@ -186,3 +187,80 @@ async def limit_service(
     from app.services.limit_service import LimitService
 
     return LimitService(redis_client, settings_service)
+
+
+@pytest.fixture
+async def cache_service(
+    session_factory: async_sessionmaker[AsyncSession],
+    settings_service: SettingsService,
+    redis_client: Redis,
+) -> CacheService:
+    """Haqiqiy baza va Redis bilan kesh xizmati."""
+    return CacheService(session_factory, settings_service, redis_client)
+
+
+# ---------------------------------------------------------------------------
+# Haqiqiy Telegram Bot API serveri.
+#
+# `tests/support/telegram_server.py` — aiohttp asosidagi haqiqiy HTTP server.
+# aiogram unga haqiqiy so'rov yuboradi, shuning uchun serializatsiya, xatolik
+# ishlovi va tarmoq qatlami ham sinovdan o'tadi.
+# ---------------------------------------------------------------------------
+
+from aiogram import Bot  # noqa: E402
+from aiogram.client.session.aiohttp import AiohttpSession  # noqa: E402
+from aiogram.client.telegram import TelegramAPIServer  # noqa: E402
+from aiohttp.test_utils import TestServer  # noqa: E402
+
+from app.services.gate_service import GateService  # noqa: E402
+from app.services.telegram_membership import BotMembershipChecker  # noqa: E402
+from tests.support.telegram_server import TelegramState, build_app  # noqa: E402
+
+TEST_BOT_TOKEN = "424242:TEST-BOT-TOKEN"
+
+
+@pytest.fixture
+def telegram_state() -> TelegramState:
+    """Test serverining xotiradagi holati."""
+    return TelegramState()
+
+
+@pytest.fixture
+async def telegram_server(telegram_state: TelegramState) -> AsyncIterator[TestServer]:
+    """Ishga tushirilgan haqiqiy Bot API serveri."""
+    server = TestServer(build_app(telegram_state))
+    await server.start_server()
+    try:
+        yield server
+    finally:
+        await server.close()
+
+
+@pytest.fixture
+async def bot(telegram_server: TestServer) -> AsyncIterator[Bot]:
+    """Lokal serverga yo'naltirilgan haqiqiy aiogram `Bot`."""
+    base = f"http://{telegram_server.host}:{telegram_server.port}/bot{{token}}/{{method}}"
+    file_url = f"http://{telegram_server.host}:{telegram_server.port}/file/bot{{token}}/{{path}}"
+    session = AiohttpSession(api=TelegramAPIServer(base=base, file=file_url))
+    instance = Bot(token=TEST_BOT_TOKEN, session=session)
+    try:
+        yield instance
+    finally:
+        await instance.session.close()
+
+
+@pytest.fixture
+def membership_checker(bot: Bot) -> BotMembershipChecker:
+    """Haqiqiy Bot orqali ishlaydigan a'zolik tekshiruvchisi."""
+    return BotMembershipChecker(bot)
+
+
+@pytest.fixture
+async def gate_service(
+    session_factory: async_sessionmaker[AsyncSession],
+    settings_service: SettingsService,
+    redis_client: Redis,
+    membership_checker: BotMembershipChecker,
+) -> GateService:
+    """Haqiqiy baza, Redis va Bot API bilan gate xizmati."""
+    return GateService(session_factory, settings_service, redis_client, membership_checker)

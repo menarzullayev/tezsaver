@@ -1,0 +1,230 @@
+"""`file_id` keshi.
+
+Raqobatchilar tahlili ko'rsatdiki, bozor yetakchilari ikki kun oldin
+yuklangan faylni qayta yuklamasdan, `file_id` orqali ~1 soniyada qaytaradi
+(`docs/research/bot-testlari.md`). Kesh hit'da yt-dlp umuman ishga tushmaydi:
+disk band bo'lmaydi, protsessor yuklanmaydi va fayl hajmi chegarasi ham
+muammo bo'lmaydi.
+
+Keshning yoqilgani va yozuv muddati sozlamalardan dinamik o'qiladi.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+from loguru import logger
+from redis.asyncio import Redis
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.db import session_scope
+from app.models.media import MediaCache
+from app.services.settings_service import SettingsService
+
+_HIT_KEY = "cache:stats:hits"
+_MISS_KEY = "cache:stats:misses"
+
+
+@dataclass(frozen=True, slots=True)
+class CachedMedia:
+    """Keshdan topilgan media (ORM obyektidan ajratilgan, sessiyaga bog'liq emas)."""
+
+    file_id: str
+    file_unique_id: str | None
+    file_size: int | None
+    media_type: str
+    title: str | None
+    duration_s: int | None
+    hits: int
+
+
+@dataclass(frozen=True, slots=True)
+class CacheStats:
+    """Kesh samaradorligi."""
+
+    hits: int
+    misses: int
+    entries: int
+
+    @property
+    def hit_rate(self) -> float:
+        """0.0..1.0 oralig'idagi kesh hit nisbati."""
+        total = self.hits + self.misses
+        return self.hits / total if total else 0.0
+
+
+class CacheService:
+    """`(platforma, media_id, sifat) -> file_id` keshini boshqaradi."""
+
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        settings: SettingsService,
+        redis: Redis | None = None,
+    ) -> None:
+        self._session_factory = session_factory
+        self._settings = settings
+        self._redis = redis
+
+    async def lookup(self, platform: str, media_id: str, quality: str) -> CachedMedia | None:
+        """Keshdan qidiradi. Topilmasa yoki kesh o'chirilgan bo'lsa `None`.
+
+        Topilganda `hits` oshiriladi va `last_used_at` yangilanadi — bu
+        ma'lumot keyinchalik eskirgan yozuvlarni tozalash uchun kerak.
+        """
+        if not await self._settings.get_bool("cache.enabled"):
+            return None
+
+        async with self._session_factory() as session:
+            row = await self._select(session, platform, media_id, quality)
+            if row is None:
+                await self._count_miss()
+                return None
+
+            if await self._is_expired(row):
+                await self._count_miss()
+                return None
+
+            await session.execute(
+                update(MediaCache)
+                .where(MediaCache.id == row.id)
+                .values(hits=MediaCache.hits + 1, last_used_at=datetime.now(UTC))
+            )
+            await session.commit()
+
+        await self._count_hit()
+        return CachedMedia(
+            file_id=row.file_id,
+            file_unique_id=row.file_unique_id,
+            file_size=row.file_size,
+            media_type=row.media_type,
+            title=row.title,
+            duration_s=row.duration_s,
+            hits=row.hits + 1,
+        )
+
+    async def store(
+        self,
+        *,
+        platform: str,
+        media_id: str,
+        quality: str,
+        file_id: str,
+        file_unique_id: str | None = None,
+        file_size: int | None = None,
+        media_type: str = "video",
+        title: str | None = None,
+        duration_s: int | None = None,
+    ) -> None:
+        """Keshga yozadi. Mavjud yozuv ustiga yoziladi (upsert)."""
+        if not await self._settings.get_bool("cache.enabled"):
+            return
+
+        async with session_scope(self._session_factory) as session:
+            existing = await self._select(session, platform, media_id, quality)
+            if existing is None:
+                session.add(
+                    MediaCache(
+                        platform=platform,
+                        media_id=media_id,
+                        quality=quality,
+                        file_id=file_id,
+                        file_unique_id=file_unique_id,
+                        file_size=file_size,
+                        media_type=media_type,
+                        title=title,
+                        duration_s=duration_s,
+                        last_used_at=datetime.now(UTC),
+                    )
+                )
+            else:
+                existing.file_id = file_id
+                existing.file_unique_id = file_unique_id
+                existing.file_size = file_size
+                existing.media_type = media_type
+                existing.title = title
+                existing.duration_s = duration_s
+                existing.last_used_at = datetime.now(UTC)
+
+    async def invalidate(self, platform: str, media_id: str, quality: str | None = None) -> int:
+        """Yozuvni o'chiradi (Telegram `file_id` ni rad etganda chaqiriladi).
+
+        Args:
+            quality: berilmasa, shu media uchun barcha sifatlar o'chiriladi.
+
+        Returns:
+            O'chirilgan yozuvlar soni.
+        """
+        async with session_scope(self._session_factory) as session:
+            stmt = select(MediaCache).where(
+                MediaCache.platform == platform, MediaCache.media_id == media_id
+            )
+            if quality is not None:
+                stmt = stmt.where(MediaCache.quality == quality)
+            rows = (await session.execute(stmt)).scalars().all()
+            for row in rows:
+                await session.delete(row)
+        if rows:
+            logger.info("Kesh yozuvi bekor qilindi: {}/{} ({} ta)", platform, media_id, len(rows))
+        return len(rows)
+
+    async def stats(self) -> CacheStats:
+        """Kesh samaradorligi ko'rsatkichlari (admin paneli uchun)."""
+        async with self._session_factory() as session:
+            entries = await session.scalar(select(func.count()).select_from(MediaCache)) or 0
+        hits = misses = 0
+        if self._redis is not None:
+            hits = int(await self._redis.get(_HIT_KEY) or 0)
+            misses = int(await self._redis.get(_MISS_KEY) or 0)
+        return CacheStats(hits=hits, misses=misses, entries=int(entries))
+
+    async def purge_expired(self) -> int:
+        """Muddati o'tgan yozuvlarni o'chiradi. `cache.ttl_days = 0` bo'lsa hech narsa qilmaydi."""
+        ttl_days = await self._settings.get_int("cache.ttl_days")
+        if ttl_days <= 0:
+            return 0
+        cutoff = datetime.now(UTC) - timedelta(days=ttl_days)
+        async with session_scope(self._session_factory) as session:
+            rows = (
+                (await session.execute(select(MediaCache).where(MediaCache.created_at < cutoff)))
+                .scalars()
+                .all()
+            )
+            for row in rows:
+                await session.delete(row)
+        return len(rows)
+
+    # ------------------------------------------------------------------ ichki
+
+    @staticmethod
+    async def _select(
+        session: AsyncSession, platform: str, media_id: str, quality: str
+    ) -> MediaCache | None:
+        return (
+            await session.execute(
+                select(MediaCache).where(
+                    MediaCache.platform == platform,
+                    MediaCache.media_id == media_id,
+                    MediaCache.quality == quality,
+                )
+            )
+        ).scalar_one_or_none()
+
+    async def _is_expired(self, row: MediaCache) -> bool:
+        ttl_days = await self._settings.get_int("cache.ttl_days")
+        if ttl_days <= 0:
+            return False
+        created = row.created_at
+        if created.tzinfo is None:
+            created = created.replace(tzinfo=UTC)
+        return created < datetime.now(UTC) - timedelta(days=ttl_days)
+
+    async def _count_hit(self) -> None:
+        if self._redis is not None:
+            await self._redis.incr(_HIT_KEY)
+
+    async def _count_miss(self) -> None:
+        if self._redis is not None:
+            await self._redis.incr(_MISS_KEY)

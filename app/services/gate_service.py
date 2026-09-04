@@ -1,0 +1,225 @@
+"""Homiy kanal gate'i — asosiy daromad manbai (ADR-002).
+
+Foydalanuvchi yuklash uchun faol slotdagi kanallarga obuna bo'lishi kerak,
+**yoki** PRO obunasi bo'lishi kerak (ADR-013). Slotlar soni sozlamadan
+o'qiladi (`gate.slots`, ADR-012).
+
+Obuna tekshiruvi qimmat (har biri Telegram API chaqiruvi), shuning uchun
+natija Redis'da `cache.subscription_ttl_seconds` davomida saqlanadi.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Protocol
+
+from aiogram.exceptions import TelegramAPIError, TelegramNetworkError
+from loguru import logger
+from redis.asyncio import Redis
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import selectinload
+
+from app.core.db import session_scope
+from app.models.sponsor import Placement, PlacementStatus, SponsorChannel, SubEvent
+from app.services.settings_service import SettingsService
+
+#: Obuna hisoblanadigan a'zolik holatlari.
+SUBSCRIBED_STATUSES = frozenset({"creator", "administrator", "member"})
+
+_MEMBER_KEY = "gate:member:{chat_id}:{user_id}"
+
+
+class MembershipChecker(Protocol):
+    """Foydalanuvchi kanalga a'zomi — shuni aniqlaydigan manba.
+
+    Ishlab chiqarishda aiogram `Bot` ustidagi adapter, testlarda esa haqiqiy
+    lokal Bot API serveriga ulangan o'sha adapterning o'zi ishlatiladi.
+    """
+
+    async def is_member(self, chat_id: int, user_id: int) -> bool:
+        """Foydalanuvchi kanalga a'zoligini qaytaradi."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class GateChannel:
+    """Gate ekranida ko'rsatiladigan kanal."""
+
+    placement_id: int
+    channel_id: int
+    chat_id: int
+    title: str
+    invite_link: str
+    slot_no: int
+
+
+@dataclass(frozen=True, slots=True)
+class GateDecision:
+    """Gate tekshiruvi natijasi."""
+
+    passed: bool
+    missing: tuple[GateChannel, ...]
+    reason: str
+
+    @property
+    def requires_action(self) -> bool:
+        """Foydalanuvchiga gate ekrani ko'rsatilishi kerakmi?"""
+        return not self.passed
+
+
+class GateService:
+    """Faol slotlarni topadi va obunani tekshiradi."""
+
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        settings: SettingsService,
+        redis: Redis,
+        checker: MembershipChecker,
+    ) -> None:
+        self._session_factory = session_factory
+        self._settings = settings
+        self._redis = redis
+        self._checker = checker
+
+    async def active_channels(self, *, now: datetime | None = None) -> list[GateChannel]:
+        """Hozir faol bo'lgan slotlardagi kanallar ro'yxati.
+
+        Slotlar soni `gate.slots` sozlamasi bilan cheklanadi va `slot_no`
+        bo'yicha tartiblanadi.
+        """
+        moment = now or datetime.now(UTC)
+        limit = await self._settings.get_int("gate.slots")
+
+        async with self._session_factory() as session:
+            rows = (
+                (
+                    await session.execute(
+                        select(Placement)
+                        .options(selectinload(Placement.channel))
+                        .where(
+                            Placement.status == PlacementStatus.ACTIVE,
+                            Placement.starts_at <= moment,
+                            Placement.ends_at > moment,
+                        )
+                        .order_by(Placement.slot_no)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+
+        channels: list[GateChannel] = []
+        seen_slots: set[int] = set()
+        for placement in rows:
+            channel: SponsorChannel = placement.channel
+            if not channel.is_active or placement.slot_no in seen_slots:
+                continue
+            seen_slots.add(placement.slot_no)
+            channels.append(
+                GateChannel(
+                    placement_id=placement.id,
+                    channel_id=channel.id,
+                    chat_id=channel.chat_id,
+                    title=channel.title,
+                    invite_link=channel.invite_link,
+                    slot_no=placement.slot_no,
+                )
+            )
+            if len(channels) >= limit:
+                break
+        return channels
+
+    async def check(
+        self, user_id: int, *, is_pro: bool, now: datetime | None = None
+    ) -> GateDecision:
+        """Foydalanuvchi gate'dan o'ta oladimi?
+
+        PRO obunachilar va gate o'chirilgan holat darhol o'tkaziladi.
+        """
+        if is_pro:
+            return GateDecision(True, (), "pro")
+
+        if not await self._settings.get_bool("gate.enabled"):
+            return GateDecision(True, (), "disabled")
+
+        channels = await self.active_channels(now=now)
+        if not channels:
+            return GateDecision(True, (), "no_active_sponsors")
+
+        missing: list[GateChannel] = []
+        for channel in channels:
+            if not await self._is_member_cached(channel.chat_id, user_id):
+                missing.append(channel)
+
+        if missing:
+            return GateDecision(False, tuple(missing), "subscription_required")
+        return GateDecision(True, (), "subscribed")
+
+    async def record_subscriptions(self, user_db_id: int, channels: list[GateChannel]) -> int:
+        """Obuna hodisalarini hisobot uchun yozadi (hisob-kitobga ta'sir qilmaydi).
+
+        Bir foydalanuvchi + bir `Placement` uchun bir marta yoziladi.
+
+        Returns:
+            Yangi yozilgan hodisalar soni.
+        """
+        if not channels:
+            return 0
+
+        written = 0
+        async with session_scope(self._session_factory) as session:
+            for channel in channels:
+                exists = (
+                    await session.execute(
+                        select(SubEvent).where(
+                            SubEvent.placement_id == channel.placement_id,
+                            SubEvent.user_id == user_db_id,
+                        )
+                    )
+                ).scalar_one_or_none()
+                if exists is not None:
+                    continue
+                session.add(
+                    SubEvent(
+                        placement_id=channel.placement_id,
+                        user_id=user_db_id,
+                        first_seen_at=datetime.now(UTC),
+                    )
+                )
+                written += 1
+        return written
+
+    async def invalidate_membership(self, chat_id: int, user_id: int) -> None:
+        """Obuna keshini tozalaydi (foydalanuvchi «Tasdiqlash» bosganda)."""
+        await self._redis.delete(_MEMBER_KEY.format(chat_id=chat_id, user_id=user_id))
+
+    async def _is_member_cached(self, chat_id: int, user_id: int) -> bool:
+        """Keshdan o'qiydi, bo'lmasa Telegram'dan so'raydi."""
+        key = _MEMBER_KEY.format(chat_id=chat_id, user_id=user_id)
+        cached = await self._redis.get(key)
+        if cached is not None:
+            return cached == "1"
+
+        try:
+            member = await self._checker.is_member(chat_id, user_id)
+        except (TelegramAPIError, TelegramNetworkError, TimeoutError, OSError) as exc:
+            # Telegram vaqtincha javob bermasa foydalanuvchini bloklab
+            # qo'ymaymiz — gate xatosi tufayli xizmat to'xtashi noto'g'ri.
+            # Natija keshlanmaydi: keyingi so'rovda qayta uriniladi.
+            logger.warning("Obuna tekshiruvi muvaffaqiyatsiz ({}): {}", chat_id, exc)
+            return True
+        except Exception:
+            # Bu tarmoq muammosi emas, bizning kodimizdagi xatolik (masalan,
+            # javobni tahlil qilib bo'lmadi). Uni jimgina "o'tkazib yuborish"
+            # gate'ni butunlay ishlamas holga keltiradi va homiy daromadi
+            # sababsiz yo'qoladi — shuning uchun baland ovozda xabar beramiz.
+            logger.exception("Obuna tekshiruvida kutilmagan xatolik: chat={}", chat_id)
+            raise
+
+        ttl = await self._settings.get_int("cache.subscription_ttl_seconds")
+        if ttl > 0:
+            await self._redis.set(key, "1" if member else "0", ex=ttl)
+        return member

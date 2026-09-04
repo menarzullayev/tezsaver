@@ -1,0 +1,283 @@
+"""Haqiqiy Telegram Bot API serveri (testlar uchun).
+
+Bu **mock emas**: aiohttp asosidagi haqiqiy HTTP server bo'lib, Bot API ning
+biz ishlatadigan qismini amalga oshiradi. aiogram unga haqiqiy so'rov yuboradi,
+haqiqiy JSON serializatsiyasi va xatolik ishlovi sinaladi.
+
+Server holatni xotirada saqlaydi: kanal a'zolari, yuborilgan xabarlar,
+fayl identifikatorlari. Test shu holatni to'g'ridan-to'g'ri o'qiy oladi.
+"""
+
+from __future__ import annotations
+
+import secrets
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, get_args
+
+from aiogram.types import (
+    ChatMemberAdministrator,
+    ChatMemberBanned,
+    ChatMemberLeft,
+    ChatMemberMember,
+    ChatMemberOwner,
+    ChatMemberRestricted,
+)
+from aiohttp import BodyPartReader, web
+from pydantic import BaseModel
+
+#: aiohttp tavsiya qiladigan tipli kalit (`app["..."]` eskirgan).
+STATE_KEY: web.AppKey[TelegramState] = web.AppKey("telegram_state")
+
+
+@dataclass
+class SentMessage:
+    """Bot yuborgan xabar."""
+
+    method: str
+    chat_id: int
+    payload: dict[str, Any]
+    message_id: int
+
+
+@dataclass
+class TelegramState:
+    """Serverning xotiradagi holati."""
+
+    #: `(chat_id, user_id) -> a'zolik holati`
+    memberships: dict[tuple[int, int], str] = field(default_factory=dict)
+    #: Yuborilgan barcha xabarlar (test tekshiradi).
+    sent: list[SentMessage] = field(default_factory=list)
+    #: Sun'iy xatoliklar: `method -> (error_code, description)`.
+    failures: dict[str, tuple[int, str]] = field(default_factory=dict)
+    #: `getChatMember` chaqiruvlari soni — keshning ishlashini o'lchash uchun.
+    call_counts: dict[str, int] = field(default_factory=dict)
+    bot_id: int = 424242
+    bot_username: str = "TezSaverTestBot"
+    _next_message_id: int = 1000
+
+    def next_message_id(self) -> int:
+        self._next_message_id += 1
+        return self._next_message_id
+
+    def set_member(self, chat_id: int, user_id: int, status: str = "member") -> None:
+        """Foydalanuvchini kanalga a'zo qilib qo'yadi."""
+        self.memberships[(chat_id, user_id)] = status
+
+    def remove_member(self, chat_id: int, user_id: int) -> None:
+        """Foydalanuvchini kanaldan chiqaradi."""
+        self.memberships[(chat_id, user_id)] = "left"
+
+    def fail(self, method: str, code: int = 400, description: str = "Bad Request") -> None:
+        """Berilgan metod uchun xatolik qaytarishni yoqadi (chaos testlari)."""
+        self.failures[method] = (code, description)
+
+    def recover(self, method: str) -> None:
+        """Sun'iy xatolikni o'chiradi."""
+        self.failures.pop(method, None)
+
+    def messages_to(self, chat_id: int) -> list[SentMessage]:
+        """Berilgan chatga yuborilgan xabarlar."""
+        return [m for m in self.sent if m.chat_id == chat_id]
+
+    def clear(self) -> None:
+        """Holatni tozalaydi."""
+        self.memberships.clear()
+        self.sent.clear()
+        self.failures.clear()
+        self.call_counts.clear()
+
+
+def build_app(state: TelegramState) -> web.Application:
+    """Bot API ni amalga oshiruvchi aiohttp ilovasini quradi."""
+    app = web.Application()
+    app[STATE_KEY] = state
+    app.router.add_route("*", "/bot{token}/{method}", _handle)
+    app.router.add_route("*", "/bot{token}/test/{method}", _handle)
+    return app
+
+
+async def _read_payload(request: web.Request) -> dict[str, Any]:
+    """So'rov tanasini o'qiydi (JSON yoki multipart)."""
+    if request.content_type == "application/json":
+        body: Any = await request.json()
+        return dict(body) if isinstance(body, dict) else {}
+    if request.content_type.startswith("multipart/"):
+        result: dict[str, Any] = {}
+        reader = await request.multipart()
+        while (part := await reader.next()) is not None:
+            # Ichma-ich joylashgan multipart bo'limlari bizda uchramaydi.
+            if not isinstance(part, BodyPartReader):
+                continue
+            name = part.name or ""
+            if part.filename:
+                result[name] = f"<file:{part.filename}>"
+                await part.read()
+            else:
+                result[name] = (await part.text()).strip()
+        return result
+    return dict(await request.post())
+
+
+async def _handle(request: web.Request) -> web.Response:
+    """Barcha Bot API metodlarini yagona nuqtada qayta ishlaydi."""
+    state = request.app[STATE_KEY]
+    method = request.match_info["method"]
+    state.call_counts[method] = state.call_counts.get(method, 0) + 1
+
+    if method in state.failures:
+        code, description = state.failures[method]
+        return web.json_response(
+            {"ok": False, "error_code": code, "description": description}, status=code
+        )
+
+    payload = await _read_payload(request)
+    result = _dispatch(state, method, payload)
+    if result is None:
+        return web.json_response(
+            {"ok": False, "error_code": 404, "description": f"Method not found: {method}"},
+            status=404,
+        )
+    return web.json_response({"ok": True, "result": result})
+
+
+def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any:
+    """Metodni bajaradi. Noma'lum metod uchun `None`."""
+    match method:
+        case "getMe":
+            return {
+                "id": state.bot_id,
+                "is_bot": True,
+                "first_name": "TezSaver",
+                "username": state.bot_username,
+                "can_join_groups": True,
+                "can_read_all_group_messages": False,
+                "supports_inline_queries": True,
+            }
+
+        case "getChatMember":
+            chat_id = int(payload["chat_id"])
+            user_id = int(payload["user_id"])
+            status = state.memberships.get((chat_id, user_id), "left")
+            return _chat_member(status, user_id)
+
+        case (
+            "sendMessage"
+            | "sendVideo"
+            | "sendAudio"
+            | "sendPhoto"
+            | "sendDocument"
+            | "sendMediaGroup"
+        ):
+            chat_id = int(payload["chat_id"])
+            message_id = state.next_message_id()
+            state.sent.append(SentMessage(method, chat_id, payload, message_id))
+            return _message_result(state, method, chat_id, message_id, payload)
+
+        case "editMessageText" | "editMessageReplyMarkup" | "editMessageCaption":
+            chat_id = int(payload.get("chat_id", 0))
+            message_id = int(payload.get("message_id", 0))
+            state.sent.append(SentMessage(method, chat_id, payload, message_id))
+            return _message_result(state, "sendMessage", chat_id, message_id, payload)
+
+        case "answerCallbackQuery" | "sendChatAction" | "deleteMessage" | "setMyCommands":
+            state.sent.append(SentMessage(method, int(payload.get("chat_id", 0)), payload, 0))
+            return True
+
+        case "getFile":
+            return {"file_id": payload["file_id"], "file_unique_id": "u", "file_path": "a/b.mp4"}
+
+        case _:
+            return None
+
+
+#: Bot API `ChatMember` variantlari — aiogram modellaridan olinadi.
+_MEMBER_MODELS: dict[str, type[BaseModel]] = {
+    "creator": ChatMemberOwner,
+    "administrator": ChatMemberAdministrator,
+    "member": ChatMemberMember,
+    "restricted": ChatMemberRestricted,
+    "left": ChatMemberLeft,
+    "kicked": ChatMemberBanned,
+}
+
+
+def _chat_member(status: str, user_id: int) -> dict[str, Any]:
+    """Bot API `ChatMember` obyektini quradi.
+
+    Majburiy maydonlar aiogram modelidan **avtomatik** aniqlanadi. Ularni
+    qo'lda ro'yxat qilib yozish aiogram yangilanganda buzilardi; bu yerda esa
+    shakl har doim mijoz kutgan bilan mos keladi.
+    """
+    user = {"id": user_id, "is_bot": False, "first_name": "Test"}
+    payload: dict[str, Any] = {"status": status, "user": user}
+
+    model = _MEMBER_MODELS.get(status)
+    if model is None:
+        return payload
+
+    for name, spec in model.model_fields.items():
+        if name in payload or not spec.is_required():
+            continue
+        payload[name] = _placeholder(spec.annotation)
+    return payload
+
+
+def _placeholder(annotation: Any) -> Any:
+    """Majburiy maydon uchun neytral qiymat.
+
+    Union turlarida (`datetime | int` kabi) birinchi mos keladigan oddiy tur
+    tanlanadi; sana maydonlari Unix vaqt sifatida beriladi, chunki Bot API
+    aynan shunday qaytaradi.
+    """
+    options = get_args(annotation) or (annotation,)
+    for option in options:
+        if option is bool:
+            return False
+        if option is int:
+            return 0
+        if option is str:
+            return ""
+        if option is datetime:
+            return 0  # Bot API sanalarni Unix vaqt sifatida yuboradi
+    return None
+
+
+def _message_result(
+    state: TelegramState,
+    method: str,
+    chat_id: int,
+    message_id: int,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Telegram `Message` obyektini quradi."""
+    message: dict[str, Any] = {
+        "message_id": message_id,
+        "date": 1_700_000_000,
+        "chat": {"id": chat_id, "type": "private"},
+        "from": {
+            "id": state.bot_id,
+            "is_bot": True,
+            "first_name": "TezSaver",
+            "username": state.bot_username,
+        },
+    }
+    if text := payload.get("text"):
+        message["text"] = text
+    if caption := payload.get("caption"):
+        message["caption"] = caption
+    if method == "sendVideo":
+        message["video"] = {
+            "file_id": f"video-{secrets.token_hex(6)}",
+            "file_unique_id": secrets.token_hex(6),
+            "width": 480,
+            "height": 480,
+            "duration": 44,
+        }
+    if method == "sendAudio":
+        message["audio"] = {
+            "file_id": f"audio-{secrets.token_hex(6)}",
+            "file_unique_id": secrets.token_hex(6),
+            "duration": 213,
+        }
+    return message

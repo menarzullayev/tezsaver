@@ -4,8 +4,16 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, MetaData, func
+from sqlalchemy import BigInteger, DateTime, Integer, MetaData, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+#: Avtoinkrement birlamchi kalit uchun tur.
+#:
+#: MySQL'da `BIGINT` kerak (foydalanuvchi va yuklashlar soni 2^31 dan oshishi
+#: mumkin), lekin SQLite avtoinkrementni faqat `INTEGER PRIMARY KEY` uchun
+#: qo'llab-quvvatlaydi. `with_variant` ikkala bazada ham to'g'ri ishlashini
+#: ta'minlaydi — testlar SQLite'da, ishlab chiqarish MySQL'da.
+BigIntPk = BigInteger().with_variant(Integer, "sqlite")
 
 # Indeks va cheklovlar uchun bir xil nomlash konvensiyasi — Alembic
 # migratsiyalari barqaror bo'lishi uchun shart.

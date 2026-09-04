@@ -24,7 +24,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, TimestampMixin
+from app.models.base import Base, BigIntPk, TimestampMixin
 
 
 class PlacementStatus(StrEnum):
@@ -39,7 +39,7 @@ class Sponsor(Base, TimestampMixin):
 
     __tablename__ = "sponsors"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(BigIntPk, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
     contact: Mapped[str | None] = mapped_column(String(128), nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -54,7 +54,7 @@ class SponsorChannel(Base, TimestampMixin):
 
     __tablename__ = "sponsor_channels"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(BigIntPk, primary_key=True, autoincrement=True)
     sponsor_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("sponsors.id", ondelete="CASCADE"), nullable=False
     )
@@ -75,7 +75,7 @@ class Placement(Base, TimestampMixin):
     __tablename__ = "placements"
     __table_args__ = (Index("ix_placements_window", "status", "starts_at", "ends_at"),)
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(BigIntPk, primary_key=True, autoincrement=True)
     channel_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("sponsor_channels.id", ondelete="CASCADE"), nullable=False
     )
@@ -100,7 +100,7 @@ class SubEvent(Base, TimestampMixin):
     __tablename__ = "sub_events"
     __table_args__ = (UniqueConstraint("placement_id", "user_id", name="sub_event_identity"),)
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(BigIntPk, primary_key=True, autoincrement=True)
     placement_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("placements.id", ondelete="CASCADE"), nullable=False
     )

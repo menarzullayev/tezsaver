@@ -22,7 +22,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, TimestampMixin
+from app.models.base import Base, BigIntPk, TimestampMixin
 
 
 class DownloadStatus(StrEnum):
@@ -42,7 +42,7 @@ class Download(Base, TimestampMixin):
         Index("ix_downloads_status", "status"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(BigIntPk, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
@@ -74,7 +74,7 @@ class MediaCache(Base, TimestampMixin):
         Index("ix_media_cache_last_used", "last_used_at"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(BigIntPk, primary_key=True, autoincrement=True)
     platform: Mapped[str] = mapped_column(String(32), nullable=False)
     media_id: Mapped[str] = mapped_column(String(255), nullable=False)
     quality: Mapped[str] = mapped_column(String(16), nullable=False)
