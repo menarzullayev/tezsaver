@@ -15,6 +15,22 @@ from typing import Final
 #: Til kodi -> (kalit -> matn).
 CATALOG: Final[dict[str, dict[str, str]]] = {
     "uz": {
+        "pay.stars_title": "TezSaver PRO",
+        "pay.stars_description": "{days} kun: cheklovsiz yuklash, gate va reklamasiz.",
+        "pay.method_p2p": "💳 Karta orqali o'tkazma",
+        "pay.p2p_instructions": "💳 <b>Karta orqali to'lov</b>\n\nKarta: <code>{card}</code>\nEgasi: <b>{holder}</b>\nSumma: <b>{amount} so'm</b>\n\nTo'lovdan so'ng <b>chek suratini shu yerga yuboring</b>. Admin tekshirgach PRO faollashadi.",
+        "pay.p2p_not_configured": "❌ Karta orqali to'lov hozircha sozlanmagan.",
+        "pay.receipt_received": "✅ Chek qabul qilindi. Admin tekshiradi va sizga xabar beramiz.",
+        "pay.receipt_expected": "📸 Iltimos, chek suratini yuboring.",
+        "pay.approved": "🎉 To'lovingiz tasdiqlandi!",
+        "pay.rejected": "❌ To'lovingiz rad etildi. {note}",
+        "admin.payment_queue": "💳 <b>Kutilayotgan to'lovlar</b> ({count})",
+        "admin.payment_item": "#{id} · {amount} {currency} · {provider}",
+        "admin.payment_empty": "📭 Kutilayotgan to'lov yo'q.",
+        "admin.payment_approved": "✅ #{id} tasdiqlandi.",
+        "admin.payment_rejected": "❌ #{id} rad etildi.",
+        "admin.approve": "✅ Tasdiqlash",
+        "admin.reject": "❌ Rad etish",
         # --- Umumiy ---
         "lang.name": "🇺🇿 O'zbekcha",
         "start.greeting": (
@@ -113,6 +129,22 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "common.no": "❌ Yo'q",
     },
     "ru": {
+        "pay.stars_title": "TezSaver PRO",
+        "pay.stars_description": "{days} дней: без лимитов, без каналов и рекламы.",
+        "pay.method_p2p": "💳 Перевод на карту",
+        "pay.p2p_instructions": "💳 <b>Оплата картой</b>\n\nКарта: <code>{card}</code>\nВладелец: <b>{holder}</b>\nСумма: <b>{amount} сум</b>\n\nПосле оплаты <b>отправьте сюда фото чека</b>. Администратор проверит и активирует PRO.",
+        "pay.p2p_not_configured": "❌ Оплата картой пока не настроена.",
+        "pay.receipt_received": "✅ Чек получен. Администратор проверит и мы сообщим.",
+        "pay.receipt_expected": "📸 Пожалуйста, отправьте фото чека.",
+        "pay.approved": "🎉 Ваш платёж подтверждён!",
+        "pay.rejected": "❌ Ваш платёж отклонён. {note}",
+        "admin.payment_queue": "💳 <b>Платежи на проверке</b> ({count})",
+        "admin.payment_item": "#{id} · {amount} {currency} · {provider}",
+        "admin.payment_empty": "📭 Платежей на проверке нет.",
+        "admin.payment_approved": "✅ #{id} подтверждён.",
+        "admin.payment_rejected": "❌ #{id} отклонён.",
+        "admin.approve": "✅ Подтвердить",
+        "admin.reject": "❌ Отклонить",
         "lang.name": "🇷🇺 Русский",
         "start.greeting": (
             "Привет, {name}!\n\n"
@@ -203,6 +235,22 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "common.no": "❌ Нет",
     },
     "en": {
+        "pay.stars_title": "TezSaver PRO",
+        "pay.stars_description": "{days} days: unlimited downloads, no gate, no ads.",
+        "pay.method_p2p": "💳 Card transfer",
+        "pay.p2p_instructions": "💳 <b>Card payment</b>\n\nCard: <code>{card}</code>\nHolder: <b>{holder}</b>\nAmount: <b>{amount} UZS</b>\n\nAfter paying, <b>send the receipt photo here</b>. An administrator will check it and activate PRO.",
+        "pay.p2p_not_configured": "❌ Card payment is not configured yet.",
+        "pay.receipt_received": "✅ Receipt received. An administrator will review it.",
+        "pay.receipt_expected": "📸 Please send a photo of the receipt.",
+        "pay.approved": "🎉 Your payment has been confirmed!",
+        "pay.rejected": "❌ Your payment was rejected. {note}",
+        "admin.payment_queue": "💳 <b>Payments awaiting review</b> ({count})",
+        "admin.payment_item": "#{id} · {amount} {currency} · {provider}",
+        "admin.payment_empty": "📭 No payments awaiting review.",
+        "admin.payment_approved": "✅ #{id} approved.",
+        "admin.payment_rejected": "❌ #{id} rejected.",
+        "admin.approve": "✅ Approve",
+        "admin.reject": "❌ Reject",
         "lang.name": "🇬🇧 English",
         "start.greeting": (
             "Hi, {name}!\n\n"

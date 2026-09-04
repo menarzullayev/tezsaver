@@ -102,8 +102,10 @@ def pro_keyboard(t: BoundTranslator, *, methods: list[str], page_url: str) -> In
     builder = InlineKeyboardBuilder()
     if "stars" in methods:
         builder.row(InlineKeyboardButton(text=t("pro.buy_stars"), callback_data="pro:stars"))
-    if {"click", "payme", "p2p_card"} & set(methods):
+    if {"click", "payme"} & set(methods):
         builder.row(InlineKeyboardButton(text=t("pro.buy_other"), url=page_url))
+    if "p2p_card" in methods:
+        builder.row(InlineKeyboardButton(text=t("pay.method_p2p"), callback_data="pro:p2p"))
     return builder.as_markup()
 
 

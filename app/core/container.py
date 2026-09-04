@@ -23,6 +23,7 @@ from app.services.download_service import DownloadService
 from app.services.extractor import Extractor
 from app.services.gate_service import GateService
 from app.services.limit_service import LimitService
+from app.services.payment_service import PaymentService
 from app.services.settings_service import SettingsService
 from app.services.telegram_membership import BotMembershipChecker
 from app.services.user_service import UserService
@@ -43,6 +44,7 @@ class Container:
     gate: GateService
     extractor: Extractor
     downloads: DownloadService
+    payments: PaymentService
     translator: Translator
 
     async def aclose(self) -> None:
@@ -100,5 +102,6 @@ def build_container(
         gate=gate,
         extractor=extractor,
         downloads=downloads,
+        payments=PaymentService(session_factory, settings, users),
         translator=Translator(settings),
     )

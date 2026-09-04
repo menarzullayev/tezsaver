@@ -538,6 +538,15 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         choices=LANGUAGE_CHOICES,
     ),
     _spec(
+        key="ui.payment_queue_size",
+        type=SettingType.INT,
+        default=20,
+        category="ui",
+        description="Admin panelda bir sahifada ko'rsatiladigan to'lovlar soni.",
+        minimum=1,
+        maximum=100,
+    ),
+    _spec(
         key="ui.history_page_size",
         type=SettingType.INT,
         default=10,

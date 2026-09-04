@@ -214,6 +214,7 @@ from aiohttp.test_utils import TestServer  # noqa: E402
 
 from app.services.download_service import DownloadService  # noqa: E402
 from app.services.gate_service import GateService  # noqa: E402
+from app.services.payment_service import PaymentService  # noqa: E402
 from app.services.telegram_membership import BotMembershipChecker  # noqa: E402
 from app.services.user_service import UserService  # noqa: E402
 from tests.support.telegram_server import TelegramState, build_app  # noqa: E402
@@ -393,3 +394,13 @@ async def container(
 async def dispatcher(container: Container) -> Dispatcher:
     """Handler'lari ulangan haqiqiy dispatcher."""
     return build_dispatcher(container, storage=MemoryStorage())
+
+
+@pytest.fixture
+async def payment_service(
+    session_factory: async_sessionmaker[AsyncSession],
+    settings_service: SettingsService,
+    user_service: UserService,
+) -> PaymentService:
+    """To'lov xizmati."""
+    return PaymentService(session_factory, settings_service, user_service)

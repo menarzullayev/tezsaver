@@ -168,6 +168,7 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
             | "sendPhoto"
             | "sendDocument"
             | "sendMediaGroup"
+            | "sendInvoice"
         ):
             chat_id = int(payload["chat_id"])
             message_id = state.next_message_id()
@@ -180,7 +181,13 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
             state.sent.append(SentMessage(method, chat_id, payload, message_id))
             return _message_result(state, "sendMessage", chat_id, message_id, payload)
 
-        case "answerCallbackQuery" | "sendChatAction" | "deleteMessage" | "setMyCommands":
+        case (
+            "answerCallbackQuery"
+            | "sendChatAction"
+            | "deleteMessage"
+            | "setMyCommands"
+            | "answerPreCheckoutQuery"
+        ):
             state.sent.append(SentMessage(method, int(payload.get("chat_id", 0)), payload, 0))
             return True
 
@@ -273,6 +280,14 @@ def _message_result(
             "width": 480,
             "height": 480,
             "duration": 44,
+        }
+    if method == "sendInvoice":
+        message["invoice"] = {
+            "title": payload.get("title", ""),
+            "description": payload.get("description", ""),
+            "start_parameter": "",
+            "currency": payload.get("currency", "XTR"),
+            "total_amount": 0,
         }
     if method == "sendAudio":
         message["audio"] = {

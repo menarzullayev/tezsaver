@@ -282,6 +282,7 @@ def _panel_keyboard(t: BoundTranslator) -> Any:
     builder = InlineKeyboardBuilder()
     builder.button(text=t("admin.settings"), callback_data="adm:cats")
     builder.button(text=t("admin.stats"), callback_data="adm:stats")
+    builder.button(text=t("admin.payments"), callback_data="adm:payments")
     builder.adjust(1)
     return builder.as_markup()
 

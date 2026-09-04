@@ -222,3 +222,62 @@ class TestDomainInvariants:
         """Cloudflare Universal SSL faqat bitta wildcard darajasini qoplaydi."""
         host = get_spec("payments.external_page_url").default.split("://", 1)[1]
         assert host.count(".") == 2, f"{host}: uch darajali subdomen sertifikatsiz qoladi"
+
+
+class TestRegistryUsage:
+    """Reyestr va kod bir-biridan uzoqlashib ketmasligi kerak."""
+
+    @staticmethod
+    def _app_source() -> str:
+        from pathlib import Path
+
+        from app.config.settings import BASE_DIR
+
+        return "\n".join(
+            path.read_text(encoding="utf-8") for path in (BASE_DIR / "app").rglob("*.py")
+        )
+
+    def test_every_setting_is_used_somewhere(self) -> None:
+        """O'lik sozlama — chalg'ituvchi: admin uni o'zgartiradi, hech narsa bo'lmaydi."""
+        source = self._app_source()
+        unused = sorted(key for key in REGISTRY if f'"{key}"' not in source)
+        assert not unused, f"kodda ishlatilmaydigan sozlamalar: {unused}"
+
+    def test_no_numeric_defaults_in_public_service_methods(self) -> None:
+        """Ommaviy metodlarning raqamli standart argumentlari sozlamadan olinsin.
+
+        AST orqali tekshiriladi — izohlar, docstring'lar va regex kvantifikatorlari
+        chalg'itmasligi uchun. `None` standart qiymat ruxsat etiladi: u
+        "sozlamadan ol" degan ma'noni bildiradi.
+        """
+        import ast
+        from pathlib import Path
+
+        from app.config.settings import BASE_DIR
+
+        # Vaqt va o'lcham birliklari — bularni sozlamaga chiqarish ortiqcha.
+        allowed = {0, 1, 2, 1024, 1_048_576, 1000, 60, 3600, 24}
+        offenders: list[str] = []
+
+        for path in (BASE_DIR / "app" / "services").rglob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.AsyncFunctionDef | ast.FunctionDef):
+                    continue
+                if node.name.startswith("_"):
+                    continue
+                defaults = [*node.args.defaults, *node.args.kw_defaults]
+                for default in defaults:
+                    if (
+                        isinstance(default, ast.Constant)
+                        and isinstance(default.value, int)
+                        and not isinstance(default.value, bool)
+                        and default.value not in allowed
+                    ):
+                        offenders.append(
+                            f"{path.name}:{node.lineno} {node.name}() = {default.value}"
+                        )
+
+        assert not offenders, "raqamli standart qiymat sozlamadan olinishi kerak:\n" + "\n".join(
+            offenders
+        )
