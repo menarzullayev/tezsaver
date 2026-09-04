@@ -1,0 +1,301 @@
+"""yt-dlp ustidagi qatlam.
+
+Barcha parametrlar (format, kutish vaqti, qayta urinishlar, impersonation)
+sozlamalardan **ish vaqtida** o'qiladi — admin ularni botni qayta ishga
+tushirmasdan o'zgartira oladi.
+
+Tarmoqqa chiqadigan qism (`probe`, `download`) alohida ajratilgan, shuning
+uchun parametr qurish mantiqi tarmoqsiz to'liq sinovdan o'tkaziladi.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from loguru import logger
+
+from app.core.errors import ExtractorError, MediaNotFoundError, MediaTooLargeError
+from app.services.settings_service import SettingsService
+
+#: Sifat nomidan yt-dlp format ifodasiga xarita.
+#:
+#: `bestvideo[height<=N]+bestaudio` juftligi video va audioni alohida oladi
+#: va ffmpeg bilan birlashtiradi — YouTube DASH formatlari aynan shunday
+#: tarqatiladi (raqobatchilar tahlilida ko'rilgan itag 134/135/136/137 + 140).
+QUALITY_FORMATS: dict[str, str] = {
+    "144p": "bestvideo[height<=144]+bestaudio/best[height<=144]/worst",
+    "240p": "bestvideo[height<=240]+bestaudio/best[height<=240]",
+    "360p": "bestvideo[height<=360]+bestaudio/best[height<=360]",
+    "480p": "bestvideo[height<=480]+bestaudio/best[height<=480]",
+    "720p": "bestvideo[height<=720]+bestaudio/best[height<=720]",
+    "1080p": "bestvideo[height<=1080]+bestaudio/best[height<=1080]",
+    "audio": "bestaudio/best",
+}
+
+#: Impersonation talab qiladigan platformalar (curl-cffi kerak).
+IMPERSONATE_PLATFORMS = frozenset({"instagram", "tiktok"})
+
+
+@dataclass(frozen=True, slots=True)
+class MediaFormat:
+    """Bitta yuklab olinadigan format."""
+
+    format_id: str
+    quality: str
+    ext: str
+    filesize: int | None
+    height: int | None
+    is_audio_only: bool
+
+    @property
+    def filesize_mb(self) -> float | None:
+        """Hajm megabaytlarda."""
+        return round(self.filesize / 1_048_576, 1) if self.filesize else None
+
+
+@dataclass(frozen=True, slots=True)
+class MediaInfo:
+    """Media haqidagi ma'lumot (yuklashdan oldin ko'rsatiladi)."""
+
+    media_id: str
+    title: str
+    duration_s: int | None
+    thumbnail: str | None
+    uploader: str | None
+    view_count: int | None
+    is_live: bool
+    formats: tuple[MediaFormat, ...] = field(default_factory=tuple)
+    entries: int = 1
+
+    @property
+    def is_playlist(self) -> bool:
+        """Bir nechta elementdan iboratmi (karusel yoki playlist)?"""
+        return self.entries > 1
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadedFile:
+    """Diskka yuklab olingan fayl."""
+
+    path: Path
+    size: int
+    ext: str
+    title: str
+    duration_s: int | None
+    width: int | None = None
+    height: int | None = None
+
+    @property
+    def is_audio(self) -> bool:
+        """Fayl audiomi?"""
+        return self.ext in ("mp3", "m4a", "opus", "ogg", "wav", "aac")
+
+
+class Extractor:
+    """yt-dlp bilan ishlaydi. Parametrlar sozlamalardan olinadi."""
+
+    def __init__(self, settings: SettingsService, download_dir: Path) -> None:
+        self._settings = settings
+        self._download_dir = download_dir
+
+    # ------------------------------------------------------- parametr qurish
+
+    async def build_options(
+        self,
+        *,
+        platform: str,
+        quality: str,
+        outtmpl: str | None = None,
+        for_probe: bool = False,
+    ) -> dict[str, Any]:
+        """yt-dlp uchun parametrlar lug'atini quradi.
+
+        Bu funksiya tarmoqqa chiqmaydi — natijasi to'liq sinovdan o'tkaziladi.
+        """
+        options: dict[str, Any] = {
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": False,
+            "socket_timeout": await self._settings.get_int("downloader.socket_timeout"),
+            "retries": await self._settings.get_int("downloader.retries"),
+            "format": QUALITY_FORMATS.get(quality, QUALITY_FORMATS["720p"]),
+            # Yo'l shablonini validatsiyadan keyin quramiz — uni klass tanasida
+            # yig'ish `FieldInfo` repr'ini yo'lga aylantirib yuborardi.
+            "outtmpl": outtmpl or str(self._download_dir / "%(id)s.%(ext)s"),
+        }
+
+        if for_probe:
+            options["skip_download"] = True
+            return options
+
+        max_mb = await self._settings.get_int("limits.max_file_size_mb")
+        options["max_filesize"] = max_mb * 1_048_576
+
+        if quality == "audio":
+            # Audio rejim faqat shu yerda yoqiladi. Uni standart
+            # postprocessor sifatida qoldirish har bir video yuklashda
+            # ovozni ajratib, videoni yo'q qilardi.
+            options["postprocessors"] = [
+                {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}
+            ]
+        else:
+            options["merge_output_format"] = "mp4"
+
+        if platform in IMPERSONATE_PLATFORMS and await self._settings.get_bool(
+            "downloader.impersonate_required"
+        ):
+            # curl-cffi orqali brauzer TLS imzosini taqlid qilish. Usiz
+            # Instagram va TikTok ekstraktorlari ishlamaydi.
+            options["impersonate"] = "chrome"
+
+        return options
+
+    # ------------------------------------------------------------- tarmoqqa
+
+    async def probe(self, url: str, *, platform: str) -> MediaInfo:
+        """Media haqida ma'lumot oladi (yuklamasdan).
+
+        Raises:
+            MediaNotFoundError: media mavjud emas yoki yopiq.
+            ExtractorError: boshqa har qanday ajratish xatosi.
+        """
+        options = await self.build_options(platform=platform, quality="720p", for_probe=True)
+        raw = await asyncio.to_thread(self._extract_info, url, options, download=False)
+        return self._to_media_info(raw)
+
+    async def download(self, url: str, *, platform: str, quality: str) -> DownloadedFile:
+        """Faylni diskka yuklab oladi.
+
+        Raises:
+            MediaTooLargeError: fayl ruxsat etilgan hajmdan katta.
+            MediaNotFoundError: media mavjud emas.
+            ExtractorError: boshqa xatolik.
+        """
+        options = await self.build_options(platform=platform, quality=quality)
+        raw = await asyncio.to_thread(self._extract_info, url, options, download=True)
+
+        path = self._resolve_path(raw)
+        if path is None or not path.exists():
+            raise ExtractorError("yuklangan fayl topilmadi", url=url)
+
+        size = path.stat().st_size
+        max_bytes = await self._settings.get_int("limits.max_file_size_mb") * 1_048_576
+        if size > max_bytes:
+            path.unlink(missing_ok=True)
+            raise MediaTooLargeError("fayl juda katta", size=size, limit=max_bytes, url=url)
+
+        return DownloadedFile(
+            path=path,
+            size=size,
+            ext=path.suffix.lstrip("."),
+            title=str(raw.get("title") or path.stem),
+            duration_s=_as_int(raw.get("duration")),
+            width=_as_int(raw.get("width")),
+            height=_as_int(raw.get("height")),
+        )
+
+    # ------------------------------------------------------------------ ichki
+
+    @staticmethod
+    def _extract_info(url: str, options: dict[str, Any], *, download: bool) -> dict[str, Any]:
+        """yt-dlp ni sinxron chaqiradi (alohida oqimda bajariladi)."""
+        from yt_dlp import YoutubeDL
+        from yt_dlp.utils import DownloadError, UnsupportedError
+
+        try:
+            with YoutubeDL(options) as ydl:
+                info = ydl.extract_info(url, download=download)
+        except UnsupportedError as exc:
+            raise MediaNotFoundError(str(exc), url=url) from exc
+        except DownloadError as exc:
+            message = str(exc).lower()
+            if any(token in message for token in ("not available", "private", "removed", "404")):
+                raise MediaNotFoundError(str(exc), url=url) from exc
+            raise ExtractorError(str(exc), url=url) from exc
+        except Exception as exc:  # yt-dlp turli xil xatoliklar chiqaradi
+            logger.exception("yt-dlp kutilmagan xatolik berdi: {}", url)
+            raise ExtractorError(str(exc), url=url) from exc
+
+        if info is None:
+            raise MediaNotFoundError("ma'lumot olinmadi", url=url)
+        return dict(info)
+
+    @staticmethod
+    def _resolve_path(raw: dict[str, Any]) -> Path | None:
+        """yt-dlp javobidan yakuniy fayl yo'lini topadi."""
+        downloads = raw.get("requested_downloads")
+        if isinstance(downloads, list) and downloads:
+            first = downloads[0]
+            if isinstance(first, dict) and (name := first.get("filepath")):
+                return Path(str(name))
+        if name := raw.get("filename"):
+            return Path(str(name))
+        if name := raw.get("_filename"):
+            return Path(str(name))
+        return None
+
+    @staticmethod
+    def _to_media_info(raw: dict[str, Any]) -> MediaInfo:
+        """yt-dlp javobini domen obyektiga aylantiradi."""
+        entries = raw.get("entries")
+        entry_count = len(entries) if isinstance(entries, list) else 1
+
+        formats: list[MediaFormat] = []
+        for item in raw.get("formats") or []:
+            if not isinstance(item, dict):
+                continue
+            height = _as_int(item.get("height"))
+            formats.append(
+                MediaFormat(
+                    format_id=str(item.get("format_id", "")),
+                    quality=f"{height}p" if height else "audio",
+                    ext=str(item.get("ext", "")),
+                    filesize=_as_int(item.get("filesize") or item.get("filesize_approx")),
+                    height=height,
+                    is_audio_only=item.get("vcodec") in (None, "none"),
+                )
+            )
+
+        return MediaInfo(
+            media_id=str(raw.get("id", "")),
+            title=str(raw.get("title") or "media"),
+            duration_s=_as_int(raw.get("duration")),
+            thumbnail=raw.get("thumbnail"),
+            uploader=raw.get("uploader") or raw.get("channel"),
+            view_count=_as_int(raw.get("view_count")),
+            is_live=bool(raw.get("is_live")),
+            formats=tuple(formats),
+            entries=entry_count,
+        )
+
+
+def _as_int(value: Any) -> int | None:
+    """Qiymatni butun songa aylantiradi; imkonsiz bo'lsa `None`."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+async def available_impersonate_targets() -> int:
+    """Mavjud impersonate target'lar soni.
+
+    Nolga teng bo'lsa `curl-cffi` o'rnatilmagan va Instagram/TikTok ishlamaydi.
+    `10-operations` dagi majburiy tekshiruv shu funksiyaga tayanadi.
+    """
+
+    def _count() -> int:
+        try:
+            from yt_dlp import YoutubeDL
+
+            with YoutubeDL({"quiet": True, "no_warnings": True}) as ydl:
+                return len(ydl._get_available_impersonate_targets())
+        except Exception:
+            return 0
+
+    return await asyncio.to_thread(_count)

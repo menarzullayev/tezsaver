@@ -264,3 +264,48 @@ async def gate_service(
 ) -> GateService:
     """Haqiqiy baza, Redis va Bot API bilan gate xizmati."""
     return GateService(session_factory, settings_service, redis_client, membership_checker)
+
+
+@pytest.fixture
+async def sample_video(tmp_path: Path) -> Path:
+    """Haqiqiy ffmpeg bilan yaratilgan haqiqiy 10 soniyalik video.
+
+    Soxta fayl emas: h264 bilan kodlangan, ffprobe o'qiy oladigan to'liq mp4.
+    """
+    from app.services.media_tools import ffmpeg_path
+
+    binary = ffmpeg_path()
+    if binary is None:
+        pytest.skip("ffmpeg o'rnatilmagan")
+
+    target = tmp_path / "sample.mp4"
+    process = await asyncio.create_subprocess_exec(
+        binary,
+        "-y",
+        "-loglevel",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=duration=10:size=320x240:rate=15",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=10",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-shortest",
+        str(target),
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    _, stderr = await process.communicate()
+    if process.returncode != 0 or not target.exists():
+        pytest.skip(f"sinov videosini yaratib bo'lmadi: {stderr.decode()[:200]}")
+    return target

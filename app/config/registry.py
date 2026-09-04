@@ -418,6 +418,33 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=20,
     ),
     _spec(
+        key="downloader.trim_accurate",
+        type=SettingType.BOOL,
+        default=True,
+        category="downloader",
+        description=(
+            "Video kesishda aniqlik. Yoqilganda qayta kodlanadi va so'ralgan "
+            "vaqt aniq olinadi; o'chirilganda tez, lekin kesim eng yaqin kalit "
+            "kadrga tushadi."
+        ),
+    ),
+    _spec(
+        key="downloader.trim_preset",
+        type=SettingType.STR,
+        default="veryfast",
+        category="downloader",
+        description="Aniq kesishda x264 preseti (tezlik va hajm murosasi).",
+        choices=(
+            "ultrafast",
+            "superfast",
+            "veryfast",
+            "faster",
+            "fast",
+            "medium",
+            "slow",
+        ),
+    ),
+    _spec(
         key="downloader.impersonate_required",
         type=SettingType.BOOL,
         default=True,
