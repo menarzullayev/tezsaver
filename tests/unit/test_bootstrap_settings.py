@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from loguru import logger
 from pydantic import ValidationError
 
 from app.config.settings import BASE_DIR, BootstrapSettings
@@ -185,7 +186,10 @@ class TestScope:
             "REDIS_URL",
             "DATA_DIR",
             "LOG_FILE_PATH",
+            # LOG_LEVEL va LOG_DIAGNOSE reyestrda bo'la olmaydi: loglash
+            # `get_settings()` ichida, bazaga ulanishdan oldin sozlanadi.
             "LOG_LEVEL",
+            "LOG_DIAGNOSE",
         }
         assert set(BootstrapSettings.model_fields) == allowed
 
@@ -264,3 +268,67 @@ class TestTokenValidation:
 
         assert "BOT_TOKEN" in str(caught.value)
         assert secret not in str(caught.value)
+
+
+class TestDiagnoseIsOffByDefault:
+    """Traceback ichidagi maxfiy qiymatlar sukut bo'yicha yozilmaydi.
+
+    Ilgari `diagnose` muhit yorlig'iga bog'langan edi (`not is_production`),
+    ya'ni `APP_ENV=development` bilan ishlayotgan har qanday nusxa — jumladan
+    haqiqiy token bilan — bot tokenini va baza parolini log fayliga yozardi.
+    Endi bu alohida, ataylab yoqiladigan kalit.
+    """
+
+    def test_default_is_off(self, make_settings: SettingsFactory) -> None:
+        assert make_settings().LOG_DIAGNOSE is False
+
+    def test_development_env_does_not_enable_it(self, make_settings: SettingsFactory) -> None:
+        """Asosiy nuqta: muhit yorlig'i endi diagnose'ni yoqmaydi."""
+        assert make_settings(APP_ENV="development").LOG_DIAGNOSE is False
+        assert make_settings(APP_ENV="staging").LOG_DIAGNOSE is False
+
+    def test_can_be_enabled_explicitly(self, make_settings: SettingsFactory) -> None:
+        assert make_settings(LOG_DIAGNOSE=True).LOG_DIAGNOSE is True
+
+    def test_secrets_stay_out_of_the_log_file(self, tmp_path: Path) -> None:
+        """Sukut sozlamada istisno yozilganda parol log faylida bo'lmasligi kerak."""
+        from app.config.settings import setup_logging
+
+        log_file = tmp_path / "bot.log"
+        setup_logging("DEBUG", log_file, diagnose=False)
+
+        secret = "PAROL-KORINMASIN-42"
+
+        def _boom(password: str) -> None:
+            raise RuntimeError("sinov xatosi")
+
+        try:
+            _boom(secret)
+        except RuntimeError:
+            logger.exception("istisno")
+
+        logger.remove()
+        contents = log_file.read_text(encoding="utf-8")
+        assert "sinov xatosi" in contents, "istisno umuman yozilmadi"
+        assert secret not in contents
+
+    def test_enabling_diagnose_does_expose_values(self, tmp_path: Path) -> None:
+        """Kalit yoqilganda qiymatlar ko'rinadi — ya'ni xavf haqiqiy, shuning
+        uchun sukut o'chiq."""
+        from app.config.settings import setup_logging
+
+        log_file = tmp_path / "bot.log"
+        setup_logging("DEBUG", log_file, diagnose=True)
+
+        secret = "PAROL-KORINADI-42"
+
+        def _boom(password: str) -> None:
+            raise RuntimeError("sinov xatosi")
+
+        try:
+            _boom(secret)
+        except RuntimeError:
+            logger.exception("istisno")
+
+        logger.remove()
+        assert secret in log_file.read_text(encoding="utf-8")

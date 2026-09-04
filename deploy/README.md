@@ -6,7 +6,9 @@ zarur qadamlar.
 ## Talablar (nsn-pc'da allaqachon bor)
 
 * MySQL 8.0 — `tezsaver_db` bazasi va `tezsaver` foydalanuvchisi
-* Redis — `tezsaver-redis` konteyneri, port 6399 (bot db 0, testlar db 15)
+* Redis — `tezsaver-redis` konteyneri, port 6399 (bot db 0, testlar db 15).
+  Yaratish: `deploy/redis.sh` (restart siyosati, nomlangan volume, AOF —
+  uchalasi ham shart; skript ichida sabab yozilgan)
 * `.venv` — `pip install -r requirements.txt`
 
 ## Qadamlar
@@ -24,6 +26,14 @@ sudo cp deploy/tezsaver.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now tezsaver
 ```
+
+## Boot tartibi
+
+Servis `After=docker.service` deydi, lekin bu Docker *daemoni* ko'tarilganini
+bildiradi, konteyner tayyorligini emas. Bot Redis'dan oldin ishga tushsa
+ulanish xatosi bilan yiqiladi va systemd 10 soniyadan keyin qayta uradi
+(`Restart=always`, `RestartSec=10`) — bu ataylab, qo'shimcha kutish
+mexanizmi yozilmagan.
 
 ## Tekshirish
 

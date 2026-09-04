@@ -90,6 +90,13 @@ class BootstrapSettings(BaseSettings):
     LOG_LEVEL: Literal["TRACE", "DEBUG", "INFO", "SUCCESS", "WARNING", "ERROR", "CRITICAL"] = Field(
         "INFO", description="Boshlang'ich log darajasi (keyin bazadan boshqariladi)."
     )
+    # Sukut bo'yicha o'chiq va muhitga bog'liq emas: yoqilganda loguru
+    # traceback ichiga o'zgaruvchi qiymatlarini yozadi, ya'ni bot tokeni va
+    # baza paroli log fayliga tushadi. Faqat sinov tokeni bilan ishlayotgan
+    # dasturchi ataylab yoqishi uchun.
+    LOG_DIAGNOSE: bool = Field(
+        False, description="Traceback ichida o'zgaruvchi qiymatlarini ko'rsatish (maxfiy!)."
+    )
 
     # --- Yordamchi xossalar ---
     @property
@@ -234,7 +241,7 @@ def get_settings() -> BootstrapSettings:
     setup_logging(
         settings.LOG_LEVEL,
         settings.LOG_FILE_PATH,
-        diagnose=not settings.is_production,
+        diagnose=settings.LOG_DIAGNOSE,
     )
     logger.info("Bootstrap sozlamalari yuklandi (muhit: {})", settings.APP_ENV)
     return settings
