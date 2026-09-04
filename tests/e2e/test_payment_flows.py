@@ -237,6 +237,7 @@ class TestAdminQueue:
         container: Container,
         telegram_state: TelegramState,
     ) -> None:
+        await container.settings.set("payments.p2p_card_number", "8600 1111")
         user = await container.users.get_or_create(USER)
         payment = await container.payments.create(
             user_id=user.id, provider=PaymentProvider.P2P_CARD
@@ -257,6 +258,7 @@ class TestAdminQueue:
 
 class TestPaymentStatusTransitions:
     async def test_paid_payment_leaves_the_queue(self, container: Container) -> None:
+        await container.settings.set("payments.p2p_card_number", "8600 1111")
         user = await container.users.get_or_create(USER)
         payment = await container.payments.create(
             user_id=user.id, provider=PaymentProvider.P2P_CARD

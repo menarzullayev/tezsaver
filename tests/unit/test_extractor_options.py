@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from app.core.container import Container
 from app.services.extractor import QUALITY_FORMATS, Extractor, MediaInfo
 from app.services.settings_service import SettingsService
 
@@ -57,9 +58,11 @@ class TestDynamicSettings:
         assert options["retries"] == 7
 
     async def test_max_filesize_comes_from_settings(
-        self, extractor: Extractor, settings_service: SettingsService
+        self, settings_service: SettingsService, tmp_path: Path
     ) -> None:
+        """Chegara sozlamadan olinadi (50 MB shifti bu yerda xalaqit bermasin)."""
         await settings_service.set("limits.max_file_size_mb", 128)
+        extractor = Extractor(settings_service, tmp_path, local_api=True)
         options = await extractor.build_options(platform="youtube", quality="720p")
         assert options["max_filesize"] == 128 * 1_048_576
 
@@ -218,3 +221,46 @@ class TestQualitySizeEstimation:
             is_live=False,
         )
         assert estimate_quality_sizes(info, ["360p", "720p", "audio"]) == {}
+
+
+class TestUploadLimitGuard:
+    """Lokal Bot API bo'lmasa chegara 50 MB da kesiladi.
+
+    Reyestrdagi sukut 2000 MB — u lokal Bot API serverini nazarda tutadi.
+    Server ulanmagan bo'lsa Telegram yuborishda rad etadi, ya'ni foydalanuvchi
+    faylni kutib, keyin xato oladi. Chegara yuklashdan oldin kesilishi kerak.
+    """
+
+    async def test_without_local_api_caps_at_fifty(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        await settings_service.set("limits.max_file_size_mb", 2000)
+        extractor = Extractor(settings_service, tmp_path, local_api=False)
+
+        options = await extractor.build_options(platform="youtube", quality="720p")
+        assert options["max_filesize"] == 50 * 1_048_576
+
+    async def test_with_local_api_uses_full_setting(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        await settings_service.set("limits.max_file_size_mb", 2000)
+        extractor = Extractor(settings_service, tmp_path, local_api=True)
+
+        options = await extractor.build_options(platform="youtube", quality="720p")
+        assert options["max_filesize"] == 2000 * 1_048_576
+
+    async def test_smaller_setting_wins_over_cap(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        """Admin 20 MB qo'ysa, 50 MB shifti uni ko'tarmasligi kerak."""
+        await settings_service.set("limits.max_file_size_mb", 20)
+        extractor = Extractor(settings_service, tmp_path, local_api=False)
+
+        options = await extractor.build_options(platform="youtube", quality="720p")
+        assert options["max_filesize"] == 20 * 1_048_576
+
+    async def test_default_container_wiring_has_no_local_api(self, container: Container) -> None:
+        """Testlarda BOT_API_URL bo'sh — demak konteyner 50 MB rejimida."""
+        await container.settings.set("limits.max_file_size_mb", 2000)
+        options = await container.extractor.build_options(platform="youtube", quality="720p")
+        assert options["max_filesize"] == 50 * 1_048_576

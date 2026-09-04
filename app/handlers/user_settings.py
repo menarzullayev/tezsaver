@@ -101,23 +101,27 @@ async def show_pro(
         await message.answer(t("pro.active", expires=expires), parse_mode="HTML")
         return
 
-    stars = await container.settings.get_int("pro.price_stars")
-    uzs = await container.settings.get_int("pro.price_uzs")
-    days = await container.settings.get_int("pro.duration_days")
-    methods = await container.settings.get_list("payments.methods_enabled")
+    # Narx ham, usullar ham bitta manbadan — sozlanmagan usul bu yerga yetib
+    # kelmaydi (PaymentService.quote uni filtrlaydi).
+    price = await container.payments.quote()
     page = await container.settings.get_str("payments.external_page_url")
 
     text = "\n\n".join(
         [
             t("pro.title"),
             t("pro.benefits"),
-            t("pro.price", stars=stars, uzs=f"{uzs:,}".replace(",", " "), days=days),
+            t(
+                "pro.price",
+                stars=price.stars,
+                uzs=f"{price.uzs:,}".replace(",", " "),
+                days=price.days,
+            ),
         ]
     )
     await message.answer(
         text,
         parse_mode="HTML",
-        reply_markup=pro_keyboard(t, methods=[str(m) for m in methods], page_url=page),
+        reply_markup=pro_keyboard(t, methods=list(price.methods), page_url=page),
     )
 
 

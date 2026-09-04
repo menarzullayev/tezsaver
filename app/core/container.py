@@ -90,7 +90,11 @@ def build_container(
     limits = LimitService(redis_client, settings)
     cache = CacheService(session_factory, settings, redis_client)
     gate = GateService(session_factory, settings, redis_client, BotMembershipChecker(bot))
-    extractor = Extractor(settings, download_dir or bootstrap.download_dir)
+    extractor = Extractor(
+        settings,
+        download_dir or bootstrap.download_dir,
+        local_api=bool(bootstrap.BOT_API_URL),
+    )
     downloads = DownloadService(
         session_factory=session_factory,
         settings=settings,

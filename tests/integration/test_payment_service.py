@@ -19,6 +19,17 @@ pytestmark = pytest.mark.integration
 TG_ID = 15_000_001
 
 
+@pytest.fixture(autouse=True)
+async def _p2p_card_configured(settings_service: SettingsService) -> None:
+    """P2P oqimini sinaydigan testlar uchun karta raqami sozlangan bo'ladi.
+
+    `quote()` sozlanmagan usulni filtrlaydi, ya'ni karta raqamisiz P2P to'lov
+    yaratib bo'lmaydi — bu ataylab shunday. Haqiqiy deploy'da ham P2P qabul
+    qiladigan bot karta raqamini kiritgan bo'ladi.
+    """
+    await settings_service.set("payments.p2p_card_number", "8600 1234 5678 9012")
+
+
 class TestQuote:
     async def test_price_comes_from_settings(
         self, payment_service: PaymentService, settings_service: SettingsService
@@ -222,7 +233,78 @@ class TestP2PInstructions:
         assert card == "8600 1234 5678 9012"
         assert holder == "S. NARZULLAYEV"
 
-    async def test_empty_when_unconfigured(self, payment_service: PaymentService) -> None:
+    async def test_empty_when_unconfigured(
+        self, payment_service: PaymentService, settings_service: SettingsService
+    ) -> None:
+        await settings_service.set("payments.p2p_card_number", "")
         card, holder = await payment_service.p2p_instructions()
         assert card == ""
         assert holder == ""
+
+
+class TestUnconfiguredMethodsHidden:
+    """Sozlanmagan usul ko'rsatilmaydi ham, qabul qilinmaydi ham.
+
+    Reyestr sukuti to'rtala usulni yoqadi, ammo click/payme/p2p secretlari
+    bo'sh. Filtrsiz foydalanuvchi "Click" ni tanlab, buzilgan oqimga tushardi.
+    """
+
+    async def test_unconfigured_leaves_only_stars(
+        self, payment_service: PaymentService, settings_service: SettingsService
+    ) -> None:
+        """Reyestr to'rtala usulni yoqadi, lekin secretlar bo'sh — faqat stars qoladi."""
+        await settings_service.set("payments.p2p_card_number", "")
+        quote = await payment_service.quote()
+        assert quote.methods == ("stars",)
+
+    async def test_click_appears_once_secret_is_set(
+        self, payment_service: PaymentService, settings_service: SettingsService
+    ) -> None:
+        await settings_service.set("payments.click_secret", "SECRET-123")
+        quote = await payment_service.quote()
+        assert "click" in quote.methods
+
+    async def test_p2p_appears_once_card_is_set(
+        self, payment_service: PaymentService, settings_service: SettingsService
+    ) -> None:
+        await settings_service.set("payments.p2p_card_number", "8600 1234 5678 9012")
+        quote = await payment_service.quote()
+        assert "p2p_card" in quote.methods
+
+    async def test_whitespace_only_secret_does_not_enable(
+        self, payment_service: PaymentService, settings_service: SettingsService
+    ) -> None:
+        await settings_service.set("payments.payme_secret", "   ")
+        quote = await payment_service.quote()
+        assert "payme" not in quote.methods
+
+    async def test_disabled_method_stays_hidden_even_when_configured(
+        self, payment_service: PaymentService, settings_service: SettingsService
+    ) -> None:
+        """Admin usulni ro'yxatdan olib tashlasa, secret bor bo'lsa ham chiqmaydi."""
+        await settings_service.set("payments.click_secret", "SECRET-123")
+        await settings_service.set("payments.methods_enabled", ["stars"])
+        quote = await payment_service.quote()
+        assert quote.methods == ("stars",)
+
+    async def test_creating_unconfigured_payment_is_rejected(
+        self, payment_service: PaymentService, user_service: UserService
+    ) -> None:
+        """Klaviaturani chetlab o'tib so'rov yuborilsa ham rad etiladi.
+
+        `click_secret` bo'sh — demak to'lov yaratilsa ham yakunlanmasdi.
+        """
+        user = await user_service.get_or_create(TG_ID)
+        with pytest.raises(PaymentError):
+            await payment_service.create(user_id=user.id, provider="click")
+
+    async def test_configured_payment_is_accepted(
+        self,
+        payment_service: PaymentService,
+        settings_service: SettingsService,
+        user_service: UserService,
+    ) -> None:
+        await settings_service.set("payments.click_secret", "SECRET-123")
+        user = await user_service.get_or_create(TG_ID)
+        payment = await payment_service.create(user_id=user.id, provider="click")
+        assert payment.provider == "click"

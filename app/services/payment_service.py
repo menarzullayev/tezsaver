@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Final
 
 from loguru import logger
 from sqlalchemy import select
@@ -37,6 +38,15 @@ class PriceQuote:
         return provider in self.methods
 
 
+#: Har bir usul ishlashi uchun to'ldirilgan bo'lishi shart bo'lgan sozlama.
+#: `stars` ro'yxatda yo'q — u Telegram'ning o'zida, qo'shimcha sozlamasiz.
+METHOD_REQUIRES: Final[dict[str, str]] = {
+    "click": "payments.click_secret",
+    "payme": "payments.payme_secret",
+    "p2p_card": "payments.p2p_card_number",
+}
+
+
 class PaymentService:
     """To'lovlarni yaratadi, tasdiqlaydi va PRO obunani beradi."""
 
@@ -51,13 +61,27 @@ class PaymentService:
         self._users = users
 
     async def quote(self) -> PriceQuote:
-        """Joriy narxni qaytaradi (sozlamalardan)."""
+        """Joriy narxni va **haqiqatan ishlaydigan** usullarni qaytaradi.
+
+        Usul reyestrda yoqilgan bo'lishi yetarli emas: Click uchun secret,
+        P2P uchun karta raqami ham kerak. Ular bo'sh bo'lsa usul ko'rsatilmaydi
+        — aks holda foydalanuvchi tanlab, buzilgan oqimga tushardi. Admin
+        qiymatni kiritishi bilan usul o'zi paydo bo'ladi.
+        """
         methods = await self._settings.get_list("payments.methods_enabled")
+        usable: list[str] = []
+        for item in methods:
+            name = str(item)
+            required = METHOD_REQUIRES.get(name)
+            if required and not (await self._settings.get_str(required)).strip():
+                continue
+            usable.append(name)
+
         return PriceQuote(
             stars=await self._settings.get_int("pro.price_stars"),
             uzs=await self._settings.get_int("pro.price_uzs"),
             days=await self._settings.get_int("pro.duration_days"),
-            methods=tuple(str(item) for item in methods),
+            methods=tuple(usable),
         )
 
     async def create(

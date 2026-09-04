@@ -94,12 +94,33 @@ class DownloadedFile:
         return self.ext in ("mp3", "m4a", "opus", "ogg", "wav", "aac")
 
 
+#: Telegram'ning rasmiy Bot API'si yuklamani shu chegarada to'xtatadi (MB).
+#: Lokal Bot API serveri (ADR-004) bu chegarani 2000 MB gacha ko'taradi.
+OFFICIAL_UPLOAD_LIMIT_MB = 50
+
+
 class Extractor:
     """yt-dlp bilan ishlaydi. Parametrlar sozlamalardan olinadi."""
 
-    def __init__(self, settings: SettingsService, download_dir: Path) -> None:
+    def __init__(
+        self, settings: SettingsService, download_dir: Path, *, local_api: bool = False
+    ) -> None:
         self._settings = settings
         self._download_dir = download_dir
+        self._local_api = local_api
+
+    async def _max_bytes(self) -> int:
+        """Yuborish mumkin bo'lgan eng katta hajm (bayt).
+
+        `limits.max_file_size_mb` sukut bo'yicha 2000 — bu lokal Bot API
+        serverini nazarda tutadi. Server ulanmagan bo'lsa Telegram 50 MB da
+        rad etadi, ya'ni fayl **yuklab bo'lingandan keyin** xato chiqadi.
+        Shuning uchun chegara shu yerda kesiladi: bekorga yuklamaymiz.
+        """
+        max_mb = await self._settings.get_int("limits.max_file_size_mb")
+        if not self._local_api:
+            max_mb = min(max_mb, OFFICIAL_UPLOAD_LIMIT_MB)
+        return max_mb * 1_048_576
 
     # ------------------------------------------------------- parametr qurish
 
@@ -131,8 +152,7 @@ class Extractor:
             options["skip_download"] = True
             return options
 
-        max_mb = await self._settings.get_int("limits.max_file_size_mb")
-        options["max_filesize"] = max_mb * 1_048_576
+        options["max_filesize"] = await self._max_bytes()
 
         if quality == "audio":
             # Audio rejim faqat shu yerda yoqiladi. Uni standart
@@ -182,7 +202,7 @@ class Extractor:
             raise ExtractorError("yuklangan fayl topilmadi", url=url)
 
         size = path.stat().st_size
-        max_bytes = await self._settings.get_int("limits.max_file_size_mb") * 1_048_576
+        max_bytes = await self._max_bytes()
         if size > max_bytes:
             path.unlink(missing_ok=True)
             raise MediaTooLargeError("fayl juda katta", size=size, limit=max_bytes, url=url)
@@ -215,7 +235,7 @@ class Extractor:
         if not paths:
             raise ExtractorError("yuklangan fayl topilmadi", url=url)
 
-        max_bytes = await self._settings.get_int("limits.max_file_size_mb") * 1_048_576
+        max_bytes = await self._max_bytes()
         metas = self._entry_meta(raw)
 
         results: list[DownloadedFile] = []
