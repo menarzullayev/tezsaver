@@ -103,7 +103,8 @@ def main() -> int:
     try:
         asyncio.run(run())
     except ConfigurationError as exc:
-        print(f"Konfiguratsiya xatosi:\n{exc}", file=sys.stderr)
+        # Xabar o'zi to'liq ("Konfiguratsiya xatosi: ..."), prefiks qo'shilmaydi.
+        print(exc, file=sys.stderr)
         return 1
     except KeyboardInterrupt:  # pragma: no cover — qo'lda to'xtatish
         return 0

@@ -1,0 +1,21 @@
+[Unit]
+Description=TezSaver — media yuklovchi Telegram bot
+After=network-online.target mysql.service docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nsn
+WorkingDirectory=/home/nsn/Telegram/tezsaver
+Environment=HOME=/home/nsn
+ExecStart=/home/nsn/Telegram/tezsaver/.venv/bin/python -u -m app.main
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+
+# Sozlamalar .env dan o'qiladi (WorkingDirectory ichida, 600 huquq bilan).
+# Muhit o'zgaruvchilari bu yerda e'lon qilinmaydi — token systemd
+# jurnaliga tushmasligi uchun.
+
+[Install]
+WantedBy=multi-user.target
