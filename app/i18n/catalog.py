@@ -1,0 +1,295 @@
+"""Tarjima katalogi (uz / ru / en).
+
+Matnlar `.po` fayllari o'rniga Python lug'atida saqlanadi: kompilyatsiya
+bosqichi kerak emas, tip tekshiruvi ishlaydi va testlar barcha tillarda
+barcha kalitlar borligini kafolatlaydi.
+
+Standart til va mavjud tillar ro'yxati sozlamalardan olinadi
+(`ui.default_language`, `ui.available_languages`).
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+#: Til kodi -> (kalit -> matn).
+CATALOG: Final[dict[str, dict[str, str]]] = {
+    "uz": {
+        # --- Umumiy ---
+        "lang.name": "🇺🇿 O'zbekcha",
+        "start.greeting": (
+            "Salom, {name}!\n\n"
+            "Menga havola yuboring — video yoki musiqani yuklab beraman.\n\n"
+            "Qo'llab-quvvatlanadi: {platforms}"
+        ),
+        "start.choose_language": "Tilni tanlang:",
+        "help.text": (
+            "<b>Qanday ishlataman?</b>\n\n"
+            "Havolani shunchaki yuboring. Sifatni tanlaysiz — men yuklab beraman.\n\n"
+            "<b>Buyruqlar</b>\n"
+            "/start — boshlash\n"
+            "/tarix — yuklashlar tarixi\n"
+            "/sozlamalar — sifat va til\n"
+            "/pro — cheklovsiz foydalanish\n"
+            "/help — shu yordam"
+        ),
+        # --- Yuklash ---
+        "download.detecting": "🔎 Havola tekshirilmoqda…",
+        "download.queued": "⏳ Navbatga qo'yildi…",
+        "download.working": "⬇️ Yuklanmoqda…",
+        "download.uploading": "📤 Yuborilmoqda…",
+        "download.from_cache": "⚡️ Keshdan",
+        "download.caption": "📥 @{bot_username} orqali yuklandi",
+        "download.choose_quality": "<b>{title}</b>\n\nSifatni tanlang:",
+        "download.quality_button": "{quality} · {size}",
+        "download.quality_button_unknown": "{quality}",
+        "download.remaining": "Bugun qoldi: {remaining}",
+        "download.unlimited": "Cheklovsiz",
+        # --- Gate ---
+        "gate.title": "⚠️ Yuklash uchun homiy kanallarga obuna bo'ling:",
+        "gate.subscribe_button": "➕ {title}",
+        "gate.check_button": "✅ Tasdiqlash",
+        "gate.pro_button": "💎 PRO — gate va reklamasiz",
+        "gate.not_subscribed": "❌ Hali hammasiga obuna bo'lmadingiz.",
+        "gate.passed": "✅ Rahmat! Yuklash davom etmoqda…",
+        # --- Xatoliklar ---
+        "error.unknown": "❌ Kutilmagan xatolik. Birozdan so'ng qayta urinib ko'ring.",
+        "error.configuration": "❌ Xizmat sozlanmagan. Administratorga murojaat qiling.",
+        "error.unsupported_url": "❌ Bu havolani tanimadim. Qo'llab-quvvatlanadi: {platforms}",
+        "error.media_not_found": "❌ Media topilmadi. Balki o'chirilgan yoki yopiq akkauntda.",
+        "error.media_too_large": "❌ Fayl juda katta ({size} MB). Chegara: {limit} MB.",
+        "error.extract_failed": "❌ Yuklab bo'lmadi. Havolani tekshirib, qayta urinib ko'ring.",
+        "error.rate_limited": "⏳ Biroz sekinroq. {seconds} soniyadan so'ng urinib ko'ring.",
+        "error.daily_limit": (
+            "📊 Bugungi limit tugadi ({limit} ta).\n\n"
+            "Ertaga yangilanadi yoki PRO oling — cheklovsiz bo'ladi."
+        ),
+        "error.concurrency_limit": "⏳ Oldingi yuklash tugashini kuting.",
+        "error.subscription_required": "⚠️ Avval homiy kanallarga obuna bo'ling.",
+        "error.payment_failed": "❌ To'lov amalga oshmadi.",
+        "error.maintenance": "🛠 Texnik ishlar olib borilmoqda. Birozdan so'ng qayting.",
+        "error.media_tool_failed": "❌ Videoni qayta ishlab bo'lmadi.",
+        "error.ffmpeg_missing": "❌ Server sozlanmagan (ffmpeg yo'q).",
+        "error.setting_unknown": "❌ Bunday sozlama yo'q.",
+        "error.setting_invalid": "❌ Qiymat noto'g'ri: {detail}",
+        # --- Tarix ---
+        "history.empty": "📭 Hali hech narsa yuklamagansiz.",
+        "history.title": "📁 <b>Yuklashlar tarixi</b>",
+        "history.item": "{index}. {title} · {quality}",
+        "history.redownload": "♻️ Qayta yuklash",
+        # --- Sozlamalar ---
+        "settings.title": "⚙️ <b>Sozlamalar</b>",
+        "settings.quality": "Sifat: {quality}",
+        "settings.language": "Til: {language}",
+        "settings.saved": "✅ Saqlandi.",
+        "settings.ask_quality": "Standart sifatni tanlang:",
+        # --- PRO ---
+        "pro.title": "💎 <b>PRO obuna</b>",
+        "pro.benefits": (
+            "• Cheklovsiz yuklash\n"
+            "• Homiy kanallarsiz\n"
+            "• Reklamasiz\n"
+            "• Bir vaqtda bir nechta yuklash"
+        ),
+        "pro.price": "Narxi: {stars} ⭐ yoki {uzs} so'm / {days} kun",
+        "pro.buy_stars": "⭐ Stars bilan to'lash",
+        "pro.buy_other": "💳 Click / Payme / Karta",
+        "pro.active": "✅ PRO faol. Tugash sanasi: {expires}",
+        "pro.activated": "🎉 PRO faollashtirildi! Tugash sanasi: {expires}",
+        # --- Admin ---
+        "admin.denied": "⛔️ Ruxsat yo'q.",
+        "admin.panel": "🛠 <b>Admin panel</b>",
+        "admin.settings": "⚙️ Sozlamalar",
+        "admin.stats": "📊 Statistika",
+        "admin.sponsors": "🏢 Homiylar",
+        "admin.payments": "💳 To'lovlar",
+        "admin.setting_prompt": "<b>{key}</b>\n{description}\n\nHozirgi: <code>{value}</code>",
+        "admin.setting_updated": "✅ <b>{key}</b> = <code>{value}</code>",
+        "admin.setting_reset": "↩️ <b>{key}</b> standart holatga qaytarildi.",
+        "admin.secret_masked": "••••••",
+        "common.back": "⬅️ Orqaga",
+        "common.cancel": "❌ Bekor qilish",
+        "common.yes": "✅ Ha",
+        "common.no": "❌ Yo'q",
+    },
+    "ru": {
+        "lang.name": "🇷🇺 Русский",
+        "start.greeting": (
+            "Привет, {name}!\n\n"
+            "Отправьте ссылку — я скачаю видео или музыку.\n\n"
+            "Поддерживаются: {platforms}"
+        ),
+        "start.choose_language": "Выберите язык:",
+        "help.text": (
+            "<b>Как пользоваться?</b>\n\n"
+            "Просто отправьте ссылку. Выберите качество — я скачаю.\n\n"
+            "<b>Команды</b>\n"
+            "/start — начать\n"
+            "/tarix — история загрузок\n"
+            "/sozlamalar — качество и язык\n"
+            "/pro — без ограничений\n"
+            "/help — эта справка"
+        ),
+        "download.detecting": "🔎 Проверяю ссылку…",
+        "download.queued": "⏳ В очереди…",
+        "download.working": "⬇️ Загружаю…",
+        "download.uploading": "📤 Отправляю…",
+        "download.from_cache": "⚡️ Из кэша",
+        "download.caption": "📥 Скачано через @{bot_username}",
+        "download.choose_quality": "<b>{title}</b>\n\nВыберите качество:",
+        "download.quality_button": "{quality} · {size}",
+        "download.quality_button_unknown": "{quality}",
+        "download.remaining": "Осталось сегодня: {remaining}",
+        "download.unlimited": "Без ограничений",
+        "gate.title": "⚠️ Подпишитесь на каналы спонсоров:",
+        "gate.subscribe_button": "➕ {title}",
+        "gate.check_button": "✅ Проверить",
+        "gate.pro_button": "💎 PRO — без подписок и рекламы",
+        "gate.not_subscribed": "❌ Вы подписались не на все каналы.",
+        "gate.passed": "✅ Спасибо! Продолжаю загрузку…",
+        "error.unknown": "❌ Неожиданная ошибка. Попробуйте позже.",
+        "error.configuration": "❌ Сервис не настроен. Обратитесь к администратору.",
+        "error.unsupported_url": "❌ Не распознал ссылку. Поддерживаются: {platforms}",
+        "error.media_not_found": "❌ Медиа не найдено. Возможно, удалено или закрыто.",
+        "error.media_too_large": "❌ Файл слишком большой ({size} МБ). Лимит: {limit} МБ.",
+        "error.extract_failed": "❌ Не удалось скачать. Проверьте ссылку.",
+        "error.rate_limited": "⏳ Слишком быстро. Повторите через {seconds} с.",
+        "error.daily_limit": (
+            "📊 Дневной лимит исчерпан ({limit}).\n\n"
+            "Обновится завтра, или оформите PRO — без ограничений."
+        ),
+        "error.concurrency_limit": "⏳ Дождитесь окончания текущей загрузки.",
+        "error.subscription_required": "⚠️ Сначала подпишитесь на каналы спонсоров.",
+        "error.payment_failed": "❌ Платёж не прошёл.",
+        "error.maintenance": "🛠 Ведутся технические работы. Зайдите позже.",
+        "error.media_tool_failed": "❌ Не удалось обработать видео.",
+        "error.ffmpeg_missing": "❌ Сервер не настроен (нет ffmpeg).",
+        "error.setting_unknown": "❌ Такой настройки нет.",
+        "error.setting_invalid": "❌ Неверное значение: {detail}",
+        "history.empty": "📭 Вы ещё ничего не скачивали.",
+        "history.title": "📁 <b>История загрузок</b>",
+        "history.item": "{index}. {title} · {quality}",
+        "history.redownload": "♻️ Скачать снова",
+        "settings.title": "⚙️ <b>Настройки</b>",
+        "settings.quality": "Качество: {quality}",
+        "settings.language": "Язык: {language}",
+        "settings.saved": "✅ Сохранено.",
+        "settings.ask_quality": "Выберите качество по умолчанию:",
+        "pro.title": "💎 <b>Подписка PRO</b>",
+        "pro.benefits": (
+            "• Без лимитов\n"
+            "• Без каналов спонсоров\n"
+            "• Без рекламы\n"
+            "• Несколько загрузок одновременно"
+        ),
+        "pro.price": "Цена: {stars} ⭐ или {uzs} сум / {days} дней",
+        "pro.buy_stars": "⭐ Оплатить Stars",
+        "pro.buy_other": "💳 Click / Payme / Карта",
+        "pro.active": "✅ PRO активен до {expires}",
+        "pro.activated": "🎉 PRO активирован! Действует до {expires}",
+        "admin.denied": "⛔️ Нет доступа.",
+        "admin.panel": "🛠 <b>Админ-панель</b>",
+        "admin.settings": "⚙️ Настройки",
+        "admin.stats": "📊 Статистика",
+        "admin.sponsors": "🏢 Спонсоры",
+        "admin.payments": "💳 Платежи",
+        "admin.setting_prompt": "<b>{key}</b>\n{description}\n\nСейчас: <code>{value}</code>",
+        "admin.setting_updated": "✅ <b>{key}</b> = <code>{value}</code>",
+        "admin.setting_reset": "↩️ <b>{key}</b> сброшена к значению по умолчанию.",
+        "admin.secret_masked": "••••••",
+        "common.back": "⬅️ Назад",
+        "common.cancel": "❌ Отмена",
+        "common.yes": "✅ Да",
+        "common.no": "❌ Нет",
+    },
+    "en": {
+        "lang.name": "🇬🇧 English",
+        "start.greeting": (
+            "Hi, {name}!\n\n"
+            "Send me a link and I will download the video or music.\n\n"
+            "Supported: {platforms}"
+        ),
+        "start.choose_language": "Choose your language:",
+        "help.text": (
+            "<b>How to use</b>\n\n"
+            "Just send a link. Pick a quality and I will download it.\n\n"
+            "<b>Commands</b>\n"
+            "/start — begin\n"
+            "/tarix — download history\n"
+            "/sozlamalar — quality and language\n"
+            "/pro — unlimited access\n"
+            "/help — this help"
+        ),
+        "download.detecting": "🔎 Checking the link…",
+        "download.queued": "⏳ Queued…",
+        "download.working": "⬇️ Downloading…",
+        "download.uploading": "📤 Sending…",
+        "download.from_cache": "⚡️ From cache",
+        "download.caption": "📥 Downloaded via @{bot_username}",
+        "download.choose_quality": "<b>{title}</b>\n\nChoose a quality:",
+        "download.quality_button": "{quality} · {size}",
+        "download.quality_button_unknown": "{quality}",
+        "download.remaining": "Left today: {remaining}",
+        "download.unlimited": "Unlimited",
+        "gate.title": "⚠️ Subscribe to our sponsor channels to download:",
+        "gate.subscribe_button": "➕ {title}",
+        "gate.check_button": "✅ Check",
+        "gate.pro_button": "💎 PRO — no gate, no ads",
+        "gate.not_subscribed": "❌ You have not joined every channel yet.",
+        "gate.passed": "✅ Thanks! Continuing…",
+        "error.unknown": "❌ Unexpected error. Please try again later.",
+        "error.configuration": "❌ Service is not configured. Contact the administrator.",
+        "error.unsupported_url": "❌ I do not recognise this link. Supported: {platforms}",
+        "error.media_not_found": "❌ Media not found. It may be deleted or private.",
+        "error.media_too_large": "❌ File is too large ({size} MB). Limit: {limit} MB.",
+        "error.extract_failed": "❌ Download failed. Check the link and try again.",
+        "error.rate_limited": "⏳ Too fast. Try again in {seconds}s.",
+        "error.daily_limit": (
+            "📊 Daily limit reached ({limit}).\n\n"
+            "It resets tomorrow, or get PRO for unlimited downloads."
+        ),
+        "error.concurrency_limit": "⏳ Wait for your current download to finish.",
+        "error.subscription_required": "⚠️ Please subscribe to the sponsor channels first.",
+        "error.payment_failed": "❌ Payment failed.",
+        "error.maintenance": "🛠 Maintenance in progress. Please come back later.",
+        "error.media_tool_failed": "❌ Could not process the video.",
+        "error.ffmpeg_missing": "❌ Server is not configured (ffmpeg missing).",
+        "error.setting_unknown": "❌ No such setting.",
+        "error.setting_invalid": "❌ Invalid value: {detail}",
+        "history.empty": "📭 You have not downloaded anything yet.",
+        "history.title": "📁 <b>Download history</b>",
+        "history.item": "{index}. {title} · {quality}",
+        "history.redownload": "♻️ Download again",
+        "settings.title": "⚙️ <b>Settings</b>",
+        "settings.quality": "Quality: {quality}",
+        "settings.language": "Language: {language}",
+        "settings.saved": "✅ Saved.",
+        "settings.ask_quality": "Choose your default quality:",
+        "pro.title": "💎 <b>PRO subscription</b>",
+        "pro.benefits": (
+            "• Unlimited downloads\n• No sponsor channels\n• No ads\n• Several downloads at once"
+        ),
+        "pro.price": "Price: {stars} ⭐ or {uzs} UZS / {days} days",
+        "pro.buy_stars": "⭐ Pay with Stars",
+        "pro.buy_other": "💳 Click / Payme / Card",
+        "pro.active": "✅ PRO active until {expires}",
+        "pro.activated": "🎉 PRO activated! Valid until {expires}",
+        "admin.denied": "⛔️ Access denied.",
+        "admin.panel": "🛠 <b>Admin panel</b>",
+        "admin.settings": "⚙️ Settings",
+        "admin.stats": "📊 Statistics",
+        "admin.sponsors": "🏢 Sponsors",
+        "admin.payments": "💳 Payments",
+        "admin.setting_prompt": "<b>{key}</b>\n{description}\n\nCurrent: <code>{value}</code>",
+        "admin.setting_updated": "✅ <b>{key}</b> = <code>{value}</code>",
+        "admin.setting_reset": "↩️ <b>{key}</b> reset to its default.",
+        "admin.secret_masked": "••••••",
+        "common.back": "⬅️ Back",
+        "common.cancel": "❌ Cancel",
+        "common.yes": "✅ Yes",
+        "common.no": "❌ No",
+    },
+}
+
+#: Tarjima topilmaganda ishlatiladigan til.
+FALLBACK_LANGUAGE: Final[str] = "uz"

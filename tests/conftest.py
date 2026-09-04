@@ -212,8 +212,10 @@ from aiogram.client.session.aiohttp import AiohttpSession  # noqa: E402
 from aiogram.client.telegram import TelegramAPIServer  # noqa: E402
 from aiohttp.test_utils import TestServer  # noqa: E402
 
+from app.services.download_service import DownloadService  # noqa: E402
 from app.services.gate_service import GateService  # noqa: E402
 from app.services.telegram_membership import BotMembershipChecker  # noqa: E402
+from app.services.user_service import UserService  # noqa: E402
 from tests.support.telegram_server import TelegramState, build_app  # noqa: E402
 
 TEST_BOT_TOKEN = "424242:TEST-BOT-TOKEN"
@@ -309,3 +311,34 @@ async def sample_video(tmp_path: Path) -> Path:
     if process.returncode != 0 or not target.exists():
         pytest.skip(f"sinov videosini yaratib bo'lmadi: {stderr.decode()[:200]}")
     return target
+
+
+@pytest.fixture
+async def user_service(
+    session_factory: async_sessionmaker[AsyncSession],
+    settings_service: SettingsService,
+) -> UserService:
+    """Foydalanuvchi xizmati."""
+    return UserService(session_factory, settings_service)
+
+
+@pytest.fixture
+async def download_service(
+    session_factory: async_sessionmaker[AsyncSession],
+    settings_service: SettingsService,
+    limit_service: LimitService,
+    gate_service: GateService,
+    cache_service: CacheService,
+    tmp_path: Path,
+) -> DownloadService:
+    """To'liq bog'langan yuklash orkestratori."""
+    from app.services.extractor import Extractor
+
+    return DownloadService(
+        session_factory=session_factory,
+        settings=settings_service,
+        limits=limit_service,
+        gate=gate_service,
+        cache=cache_service,
+        extractor=Extractor(settings_service, tmp_path / "downloads"),
+    )

@@ -35,6 +35,10 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # Testlarda maxfiy ma'lumot ko'rinishidagi konstantalar (soxta tokenlar) normal.
 "tests/*" = ["S105", "S106"]
+# Tarjima katalogida kirill harflari va emoji — bu maqsadli matn, xato emas.
+"app/i18n/catalog.py" = ["RUF001", "RUF002", "RUF003"]
+# Xavfsizlik testlari ataylab gomograf domenlarni ishlatadi.
+"tests/security/*" = ["S105", "S106", "RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.format]
 quote-style = "double"

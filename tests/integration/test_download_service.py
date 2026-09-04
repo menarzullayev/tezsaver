@@ -1,0 +1,292 @@
+"""Yuklash orkestratori: tekshiruvlar ketma-ketligi va kesh yo'li.
+
+Tarmoqqa chiqmaydi — `prepare()` mantiqи va kesh hit yo'li to'liq lokal
+komponentlar bilan sinaladi.
+"""
+
+from __future__ import annotations
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.errors import (
+    DailyLimitReachedError,
+    RateLimitedError,
+    UnsupportedUrlError,
+)
+from app.models.media import Download, DownloadStatus
+from app.services.cache_service import CacheService
+from app.services.download_service import DownloadService, Outcome
+from app.services.limit_service import LimitService
+from app.services.settings_service import SettingsService
+from app.services.url_parser import parse
+from tests.support.factories import create_placement, create_user
+
+pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
+
+TG_ID = 8_000_008
+URL = "https://www.instagram.com/reel/DcyToM_IdCv/"
+CHANNEL = -1002000000001
+
+
+class TestPrepareValidation:
+    async def test_rejects_unknown_url(self, download_service: DownloadService) -> None:
+        with pytest.raises(UnsupportedUrlError):
+            await download_service.prepare(tg_id=TG_ID, url="https://example.com/x", is_pro=False)
+
+    async def test_ready_for_supported_url(self, download_service: DownloadService) -> None:
+        prepared = await download_service.prepare(tg_id=TG_ID, url=URL, is_pro=False)
+        assert prepared.is_ready
+        assert prepared.parsed is not None
+        assert prepared.parsed.platform == "instagram"
+
+    async def test_disabled_platform_is_reported(
+        self, download_service: DownloadService, settings_service: SettingsService
+    ) -> None:
+        """Admin platformani o'chirsa, u darhol qabul qilinmasligi kerak."""
+        await settings_service.set("platforms.enabled", ["youtube"])
+        prepared = await download_service.prepare(tg_id=TG_ID, url=URL, is_pro=False)
+        assert prepared.outcome is Outcome.PLATFORM_DISABLED
+
+    async def test_maintenance_blocks_regular_users(
+        self, download_service: DownloadService, settings_service: SettingsService
+    ) -> None:
+        await settings_service.set("service.maintenance_mode", True)
+        prepared = await download_service.prepare(tg_id=TG_ID, url=URL, is_pro=False)
+        assert prepared.outcome is Outcome.MAINTENANCE
+
+    async def test_maintenance_lets_admin_through(
+        self, download_service: DownloadService, settings_service: SettingsService
+    ) -> None:
+        """Admin texnik ishlar paytida ham sinab ko'ra olishi kerak."""
+        await settings_service.set("service.maintenance_mode", True)
+        prepared = await download_service.prepare(tg_id=TG_ID, url=URL, is_pro=False, is_admin=True)
+        assert prepared.is_ready
+
+
+class TestPrepareOrdering:
+    """Tekshiruvlar to'g'ri tartibda bajarilishi kerak."""
+
+    async def test_rate_limit_applies_before_gate(
+        self, download_service: DownloadService, settings_service: SettingsService
+    ) -> None:
+        await settings_service.set("limits.rate_limit_seconds", 10.0)
+        await download_service.prepare(tg_id=TG_ID, url=URL, is_pro=False)
+        with pytest.raises(RateLimitedError):
+            await download_service.prepare(tg_id=TG_ID, url=URL, is_pro=False)
+
+    async def test_gate_blocks_before_daily_limit(
+        self,
+        download_service: DownloadService,
+        settings_service: SettingsService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """Limit tugagan bo'lsa ham, avval gate ko'rsatilishi kerak."""
+        await settings_service.set("limits.rate_limit_seconds", 0.0)
+        await settings_service.set("limits.free_daily_downloads", 0)
+        await create_placement(session_factory, chat_id=CHANNEL, slot_no=1)
+
+        prepared = await download_service.prepare(tg_id=TG_ID, url=URL, is_pro=False)
+        assert prepared.outcome is Outcome.GATE_REQUIRED
+        assert [c.chat_id for c in prepared.gate_channels] == [CHANNEL]
+
+    async def test_pro_user_skips_gate(
+        self,
+        download_service: DownloadService,
+        settings_service: SettingsService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        await settings_service.set("limits.rate_limit_seconds", 0.0)
+        await create_placement(session_factory, chat_id=CHANNEL, slot_no=1)
+        prepared = await download_service.prepare(tg_id=TG_ID, url=URL, is_pro=True)
+        assert prepared.is_ready
+
+    async def test_daily_limit_blocks_after_gate(
+        self,
+        download_service: DownloadService,
+        settings_service: SettingsService,
+        limit_service: LimitService,
+    ) -> None:
+        await settings_service.set("limits.rate_limit_seconds", 0.0)
+        await settings_service.set("limits.free_daily_downloads", 1)
+        await limit_service.consume_daily(TG_ID, is_pro=False)
+        with pytest.raises(DailyLimitReachedError):
+            await download_service.prepare(tg_id=TG_ID, url=URL, is_pro=False)
+
+
+class TestQualitySelection:
+    async def test_uses_default_quality_when_unspecified(
+        self, download_service: DownloadService, settings_service: SettingsService
+    ) -> None:
+        await settings_service.set("downloader.default_quality", "480p")
+        prepared = await download_service.prepare(tg_id=TG_ID, url=URL, is_pro=False)
+        assert prepared.quality == "480p"
+
+    async def test_explicit_quality_wins(self, download_service: DownloadService) -> None:
+        prepared = await download_service.prepare(
+            tg_id=TG_ID, url=URL, is_pro=False, quality="1080p"
+        )
+        assert prepared.quality == "1080p"
+
+
+class TestCacheHitPath:
+    """Kesh topilganda yt-dlp umuman ishga tushmasligi kerak."""
+
+    async def test_returns_cached_file_id(
+        self,
+        download_service: DownloadService,
+        cache_service: CacheService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        parsed = parse(URL)
+        await cache_service.store(
+            platform=parsed.platform,
+            media_id=parsed.media_id,
+            quality="720p",
+            file_id="CACHED-FILE-ID",
+            file_size=1_462_369,
+            title="Keshlangan",
+            duration_s=44,
+        )
+        user = await create_user(session_factory, tg_id=TG_ID)
+
+        result = await download_service.execute(
+            user_db_id=user.id, tg_id=TG_ID, parsed=parsed, quality="720p", is_pro=False
+        )
+        assert result.from_cache is True
+        assert result.file_id == "CACHED-FILE-ID"
+        assert result.file_path is None
+        assert result.title == "Keshlangan"
+
+    async def test_cache_hit_still_consumes_daily_quota(
+        self,
+        download_service: DownloadService,
+        cache_service: CacheService,
+        limit_service: LimitService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """Kesh arzon bo'lsa ham, limit hisoblanishi kerak."""
+        parsed = parse(URL)
+        await cache_service.store(
+            platform=parsed.platform, media_id=parsed.media_id, quality="720p", file_id="X"
+        )
+        user = await create_user(session_factory, tg_id=TG_ID)
+        await download_service.execute(
+            user_db_id=user.id, tg_id=TG_ID, parsed=parsed, quality="720p", is_pro=False
+        )
+        status = await limit_service.status(TG_ID, is_pro=False)
+        assert status.daily_used == 1
+
+    async def test_download_row_records_cache_hit(
+        self,
+        download_service: DownloadService,
+        cache_service: CacheService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        parsed = parse(URL)
+        await cache_service.store(
+            platform=parsed.platform, media_id=parsed.media_id, quality="720p", file_id="X"
+        )
+        user = await create_user(session_factory, tg_id=TG_ID)
+        await download_service.execute(
+            user_db_id=user.id, tg_id=TG_ID, parsed=parsed, quality="720p", is_pro=False
+        )
+        async with session_factory() as session:
+            row = (await session.execute(select(Download))).scalar_one()
+        assert row.status == DownloadStatus.DONE
+        assert row.from_cache is True
+        assert row.duration_ms is not None
+
+
+class TestHistory:
+    async def test_lists_completed_downloads_newest_first(
+        self,
+        download_service: DownloadService,
+        cache_service: CacheService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        user = await create_user(session_factory, tg_id=TG_ID)
+        for media_id in ("aaa", "bbb", "ccc"):
+            await cache_service.store(
+                platform="instagram", media_id=media_id, quality="720p", file_id=f"F-{media_id}"
+            )
+            await download_service.execute(
+                user_db_id=user.id,
+                tg_id=TG_ID,
+                parsed=parse(f"https://www.instagram.com/reel/{media_id}/"),
+                quality="720p",
+                is_pro=True,
+            )
+
+        history = await download_service.history(user.id)
+        assert [row.media_id for row in history] == ["ccc", "bbb", "aaa"]
+
+    async def test_page_size_comes_from_settings(
+        self,
+        download_service: DownloadService,
+        cache_service: CacheService,
+        settings_service: SettingsService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        await settings_service.set("ui.history_page_size", 2)
+        user = await create_user(session_factory, tg_id=TG_ID)
+        for media_id in ("aaa", "bbb", "ccc"):
+            await cache_service.store(
+                platform="instagram", media_id=media_id, quality="720p", file_id="F"
+            )
+            await download_service.execute(
+                user_db_id=user.id,
+                tg_id=TG_ID,
+                parsed=parse(f"https://www.instagram.com/reel/{media_id}/"),
+                quality="720p",
+                is_pro=True,
+            )
+        assert len(await download_service.history(user.id)) == 2
+
+    async def test_empty_for_new_user(
+        self,
+        download_service: DownloadService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        user = await create_user(session_factory, tg_id=TG_ID)
+        assert await download_service.history(user.id) == []
+
+
+class TestFileIdMemory:
+    async def test_remembers_file_id_after_send(
+        self,
+        download_service: DownloadService,
+        cache_service: CacheService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """Yuborilgandan keyin `file_id` keshga tushishi kerak."""
+        parsed = parse(URL)
+        user = await create_user(session_factory, tg_id=TG_ID)
+        async with session_factory() as session:
+            row = Download(
+                user_id=user.id,
+                platform=parsed.platform,
+                media_id=parsed.media_id,
+                source_url=URL,
+                quality="720p",
+                status=DownloadStatus.DONE,
+            )
+            session.add(row)
+            await session.commit()
+            download_id = row.id
+
+        await download_service.remember_file_id(
+            download_id=download_id,
+            parsed=parsed,
+            quality="720p",
+            file_id="NEW-FILE-ID",
+            file_unique_id="uniq",
+            file_size=123,
+            media_type="video",
+            title="Sarlavha",
+            duration_s=44,
+        )
+
+        cached = await cache_service.lookup(parsed.platform, parsed.media_id, "720p")
+        assert cached is not None and cached.file_id == "NEW-FILE-ID"

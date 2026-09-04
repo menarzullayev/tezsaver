@@ -1,0 +1,191 @@
+"""Foydalanuvchi yozuvlari va PRO obuna holati."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.db import session_scope
+from app.models.user import Subscription, SubscriptionStatus, User
+from app.services.settings_service import SettingsService
+
+
+class UserService:
+    """Foydalanuvchini topadi/yaratadi va obuna holatini biladi."""
+
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        settings: SettingsService,
+    ) -> None:
+        self._session_factory = session_factory
+        self._settings = settings
+
+    async def get_or_create(
+        self,
+        tg_id: int,
+        *,
+        username: str | None = None,
+        full_name: str | None = None,
+    ) -> User:
+        """Foydalanuvchini qaytaradi; bo'lmasa yaratadi va profilni yangilaydi."""
+        async with session_scope(self._session_factory) as session:
+            user = (
+                await session.execute(select(User).where(User.tg_id == tg_id))
+            ).scalar_one_or_none()
+
+            if user is None:
+                user = User(
+                    tg_id=tg_id,
+                    username=username,
+                    full_name=full_name,
+                    last_seen_at=datetime.now(UTC),
+                )
+                session.add(user)
+            else:
+                user.username = username or user.username
+                user.full_name = full_name or user.full_name
+                user.last_seen_at = datetime.now(UTC)
+
+            # `flush` identifikatorni beradi. `refresh` bu yerda ishlatilmaydi:
+            # u obyektni bazadagi holat bilan qayta to'ldiradi va hali commit
+            # qilinmagan o'zgarishlarni yo'q qiladi.
+            await session.flush()
+            return user
+
+    async def by_tg_id(self, tg_id: int) -> User | None:
+        """Telegram ID bo'yicha topadi."""
+        async with self._session_factory() as session:
+            return (
+                await session.execute(select(User).where(User.tg_id == tg_id))
+            ).scalar_one_or_none()
+
+    async def is_pro(self, user_id: int, *, now: datetime | None = None) -> bool:
+        """Foydalanuvchining faol PRO obunasi bormi?"""
+        moment = now or datetime.now(UTC)
+        async with self._session_factory() as session:
+            subscription = (
+                await session.execute(
+                    select(Subscription)
+                    .where(
+                        Subscription.user_id == user_id,
+                        Subscription.status == SubscriptionStatus.ACTIVE,
+                        Subscription.expires_at > moment,
+                    )
+                    .order_by(Subscription.expires_at.desc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+        return subscription is not None
+
+    async def active_subscription(self, user_id: int) -> Subscription | None:
+        """Faol obunani qaytaradi (tugash sanasini ko'rsatish uchun)."""
+        now = datetime.now(UTC)
+        async with self._session_factory() as session:
+            return (
+                await session.execute(
+                    select(Subscription)
+                    .where(
+                        Subscription.user_id == user_id,
+                        Subscription.status == SubscriptionStatus.ACTIVE,
+                        Subscription.expires_at > now,
+                    )
+                    .order_by(Subscription.expires_at.desc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+
+    async def grant_pro(
+        self, user_id: int, *, payment_id: int | None = None, days: int | None = None
+    ) -> Subscription:
+        """PRO obunani beradi yoki mavjudini uzaytiradi.
+
+        Muddat `pro.duration_days` sozlamasidan olinadi.
+        """
+        duration = days if days is not None else await self._settings.get_int("pro.duration_days")
+        now = datetime.now(UTC)
+
+        async with session_scope(self._session_factory) as session:
+            existing = (
+                await session.execute(
+                    select(Subscription)
+                    .where(
+                        Subscription.user_id == user_id,
+                        Subscription.status == SubscriptionStatus.ACTIVE,
+                        Subscription.expires_at > now,
+                    )
+                    .order_by(Subscription.expires_at.desc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+
+            if existing is not None:
+                # Uzaytirish: mavjud muddat oxiridan boshlab qo'shiladi.
+                expires = existing.expires_at
+                if expires.tzinfo is None:
+                    expires = expires.replace(tzinfo=UTC)
+                existing.expires_at = expires + timedelta(days=duration)
+                await session.flush()
+                await session.refresh(existing)
+                return existing
+
+            subscription = Subscription(
+                user_id=user_id,
+                status=SubscriptionStatus.ACTIVE,
+                starts_at=now,
+                expires_at=now + timedelta(days=duration),
+                payment_id=payment_id,
+            )
+            session.add(subscription)
+            await session.flush()
+            await session.refresh(subscription)
+            return subscription
+
+    async def expire_stale(self, *, now: datetime | None = None) -> int:
+        """Muddati o'tgan obunalarni `expired` holatiga o'tkazadi.
+
+        Returns:
+            O'zgartirilgan yozuvlar soni.
+        """
+        moment = now or datetime.now(UTC)
+        async with session_scope(self._session_factory) as session:
+            stale = (
+                (
+                    await session.execute(
+                        select(Subscription).where(
+                            Subscription.status == SubscriptionStatus.ACTIVE,
+                            Subscription.expires_at <= moment,
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            for subscription in stale:
+                subscription.status = SubscriptionStatus.EXPIRED
+        return len(stale)
+
+    async def set_language(self, tg_id: int, language: str) -> None:
+        """Foydalanuvchi tilini saqlaydi."""
+        async with session_scope(self._session_factory) as session:
+            await session.execute(update(User).where(User.tg_id == tg_id).values(language=language))
+
+    async def set_quality(self, tg_id: int, quality: str) -> None:
+        """Standart sifatni saqlaydi (chuqurlik feature'i: sifat eslab qolinadi)."""
+        async with session_scope(self._session_factory) as session:
+            await session.execute(
+                update(User).where(User.tg_id == tg_id).values(preferred_quality=quality)
+            )
+
+    async def is_admin(self, tg_id: int, *, bootstrap_admins: list[int]) -> bool:
+        """Foydalanuvchi adminmi?
+
+        Bootstrap adminlar `.env` dan, qolganlari `service.admin_ids`
+        sozlamasidan olinadi — ya'ni admin qo'shish uchun deploy kerak emas.
+        """
+        if tg_id in bootstrap_admins:
+            return True
+        dynamic = await self._settings.get_list("service.admin_ids")
+        return tg_id in {int(item) for item in dynamic}

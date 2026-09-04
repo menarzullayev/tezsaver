@@ -1,0 +1,319 @@
+"""Yuklash oqimining orkestratori.
+
+Bosqichlar ketma-ketligi:
+
+1. Havolani tanish va platforma yoqilganini tekshirish
+2. So'rov chastotasi (rate limit)
+3. Homiy gate (PRO bo'lmasa)
+4. Kunlik limit
+5. Kesh — topilsa yt-dlp umuman ishga tushmaydi
+6. Parallel vazifa o'rni va haqiqiy yuklash
+
+Har bir bosqich sozlamalardan o'qiydi, shuning uchun admin xatti-harakatni
+ish vaqtida o'zgartira oladi.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from enum import StrEnum
+from pathlib import Path
+
+from loguru import logger
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.db import session_scope
+from app.core.errors import UnsupportedUrlError
+from app.models.media import Download, DownloadStatus
+from app.services import url_parser
+from app.services.cache_service import CacheService
+from app.services.extractor import Extractor
+from app.services.gate_service import GateChannel, GateService
+from app.services.limit_service import LimitService
+from app.services.settings_service import SettingsService
+from app.services.url_parser import ParsedUrl
+
+
+class Outcome(StrEnum):
+    """Tayyorgarlik bosqichining natijasi."""
+
+    READY = "ready"
+    GATE_REQUIRED = "gate_required"
+    MAINTENANCE = "maintenance"
+    PLATFORM_DISABLED = "platform_disabled"
+
+
+@dataclass(frozen=True, slots=True)
+class PreparedRequest:
+    """Tekshiruvlardan o'tgan (yoki to'xtatilgan) so'rov."""
+
+    outcome: Outcome
+    parsed: ParsedUrl | None = None
+    quality: str = ""
+    gate_channels: tuple[GateChannel, ...] = ()
+    is_pro: bool = False
+
+    @property
+    def is_ready(self) -> bool:
+        """Yuklashga tayyormi?"""
+        return self.outcome is Outcome.READY
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadResult:
+    """Yuklash natijasi."""
+
+    download_id: int
+    from_cache: bool
+    file_id: str | None
+    file_path: Path | None
+    title: str
+    size: int | None
+    duration_s: int | None
+    media_type: str
+
+
+class DownloadService:
+    """Yuklash oqimini boshqaradi."""
+
+    def __init__(
+        self,
+        *,
+        session_factory: async_sessionmaker[AsyncSession],
+        settings: SettingsService,
+        limits: LimitService,
+        gate: GateService,
+        cache: CacheService,
+        extractor: Extractor,
+    ) -> None:
+        self._session_factory = session_factory
+        self._settings = settings
+        self._limits = limits
+        self._gate = gate
+        self._cache = cache
+        self._extractor = extractor
+
+    # -------------------------------------------------------- tayyorgarlik
+
+    async def prepare(
+        self,
+        *,
+        tg_id: int,
+        url: str,
+        is_pro: bool,
+        is_admin: bool = False,
+        quality: str | None = None,
+    ) -> PreparedRequest:
+        """So'rovni tekshiradi va keyingi qadamni aniqlaydi.
+
+        Raises:
+            UnsupportedUrlError: havola tanilmadi.
+            RateLimitedError: so'rovlar juda tez-tez.
+            DailyLimitReachedError: kunlik limit tugagan.
+        """
+        if await self._settings.get_bool("service.maintenance_mode") and not is_admin:
+            return PreparedRequest(Outcome.MAINTENANCE)
+
+        parsed = url_parser.parse(url)
+
+        enabled = await self._settings.get_list("platforms.enabled")
+        if parsed.platform not in enabled:
+            return PreparedRequest(Outcome.PLATFORM_DISABLED, parsed=parsed)
+
+        await self._limits.check_rate(tg_id)
+
+        decision = await self._gate.check(tg_id, is_pro=is_pro)
+        if decision.requires_action:
+            return PreparedRequest(
+                Outcome.GATE_REQUIRED,
+                parsed=parsed,
+                gate_channels=decision.missing,
+                is_pro=is_pro,
+            )
+
+        await self._limits.check_daily(tg_id, is_pro=is_pro)
+
+        chosen = quality or await self._settings.get_str("downloader.default_quality")
+        return PreparedRequest(Outcome.READY, parsed=parsed, quality=chosen, is_pro=is_pro)
+
+    # ------------------------------------------------------------- bajarish
+
+    async def execute(
+        self,
+        *,
+        user_db_id: int,
+        tg_id: int,
+        parsed: ParsedUrl,
+        quality: str,
+        is_pro: bool,
+    ) -> DownloadResult:
+        """Yuklashni bajaradi: avval keshdan, topilmasa yt-dlp orqali.
+
+        Raises:
+            ConcurrencyLimitError: parallel vazifalar chegarasi to'ldi.
+            ExtractorError: yuklab bo'lmadi.
+        """
+        started = datetime.now(UTC)
+        download = await self._record_start(user_db_id=user_db_id, parsed=parsed, quality=quality)
+
+        cached = await self._cache.lookup(parsed.platform, parsed.media_id, quality)
+        if cached is not None:
+            await self._limits.consume_daily(tg_id, is_pro=is_pro)
+            await self._record_finish(
+                download_id=download,
+                status=DownloadStatus.DONE,
+                file_id=cached.file_id,
+                size=cached.file_size,
+                from_cache=True,
+                started=started,
+            )
+            logger.info("Kesh hit: {}/{} ({})", parsed.platform, parsed.media_id, quality)
+            return DownloadResult(
+                download_id=download,
+                from_cache=True,
+                file_id=cached.file_id,
+                file_path=None,
+                title=cached.title or parsed.media_id,
+                size=cached.file_size,
+                duration_s=cached.duration_s,
+                media_type=cached.media_type,
+            )
+
+        async with self._limits.job_slot(tg_id, is_pro=is_pro):
+            try:
+                downloaded = await self._extractor.download(
+                    parsed.canonical_url, platform=parsed.platform, quality=quality
+                )
+            except Exception as exc:
+                await self._record_finish(
+                    download_id=download,
+                    status=DownloadStatus.FAILED,
+                    error_key=getattr(exc, "message_key", "error.unknown"),
+                    started=started,
+                )
+                raise
+
+        await self._limits.consume_daily(tg_id, is_pro=is_pro)
+        await self._record_finish(
+            download_id=download,
+            status=DownloadStatus.DONE,
+            size=downloaded.size,
+            from_cache=False,
+            started=started,
+        )
+
+        return DownloadResult(
+            download_id=download,
+            from_cache=False,
+            file_id=None,
+            file_path=downloaded.path,
+            title=downloaded.title,
+            size=downloaded.size,
+            duration_s=downloaded.duration_s,
+            media_type="audio" if downloaded.is_audio else "video",
+        )
+
+    async def remember_file_id(
+        self,
+        *,
+        download_id: int,
+        parsed: ParsedUrl,
+        quality: str,
+        file_id: str,
+        file_unique_id: str | None,
+        file_size: int | None,
+        media_type: str,
+        title: str | None,
+        duration_s: int | None,
+    ) -> None:
+        """Telegram bergan `file_id` ni keshga yozadi.
+
+        Bu yuborishdan **keyin** chaqiriladi: `file_id` faqat fayl Telegram
+        serverida paydo bo'lgandan keyin mavjud bo'ladi.
+        """
+        await self._cache.store(
+            platform=parsed.platform,
+            media_id=parsed.media_id,
+            quality=quality,
+            file_id=file_id,
+            file_unique_id=file_unique_id,
+            file_size=file_size,
+            media_type=media_type,
+            title=title,
+            duration_s=duration_s,
+        )
+        async with session_scope(self._session_factory) as session:
+            row = await session.get(Download, download_id)
+            if row is not None:
+                row.file_id = file_id
+
+    async def history(self, user_db_id: int, *, limit: int | None = None) -> list[Download]:
+        """Foydalanuvchining muvaffaqiyatli yuklashlari (eng yangisi birinchi)."""
+        page_size = limit or await self._settings.get_int("ui.history_page_size")
+        async with self._session_factory() as session:
+            rows = (
+                (
+                    await session.execute(
+                        select(Download)
+                        .where(
+                            Download.user_id == user_db_id,
+                            Download.status == DownloadStatus.DONE,
+                        )
+                        .order_by(Download.created_at.desc())
+                        .limit(page_size)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        return list(rows)
+
+    # ------------------------------------------------------------------ ichki
+
+    async def _record_start(self, *, user_db_id: int, parsed: ParsedUrl, quality: str) -> int:
+        async with session_scope(self._session_factory) as session:
+            row = Download(
+                user_id=user_db_id,
+                platform=parsed.platform,
+                media_id=parsed.media_id,
+                source_url=parsed.original_url,
+                quality=quality,
+                status=DownloadStatus.RUNNING,
+            )
+            session.add(row)
+            await session.flush()
+            return int(row.id)
+
+    async def _record_finish(
+        self,
+        *,
+        download_id: int,
+        status: str,
+        started: datetime,
+        file_id: str | None = None,
+        size: int | None = None,
+        from_cache: bool = False,
+        error_key: str | None = None,
+    ) -> None:
+        async with session_scope(self._session_factory) as session:
+            row = await session.get(Download, download_id)
+            if row is None:  # pragma: no cover — yozuv shu yerda yaratilgan
+                return
+            row.status = status
+            row.file_id = file_id
+            row.file_size = size
+            row.from_cache = from_cache
+            row.error_key = error_key
+            row.finished_at = datetime.now(UTC)
+            row.duration_ms = int((datetime.now(UTC) - started).total_seconds() * 1000)
+
+
+__all__ = [
+    "DownloadResult",
+    "DownloadService",
+    "Outcome",
+    "PreparedRequest",
+    "UnsupportedUrlError",
+]
