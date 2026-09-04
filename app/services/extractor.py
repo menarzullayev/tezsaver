@@ -449,6 +449,47 @@ async def available_impersonate_targets() -> int:
     return await asyncio.to_thread(_count)
 
 
+def available_qualities(info: MediaInfo, offered: list[str]) -> list[str]:
+    """Manbada haqiqatan mavjud sifatlarni qaytaradi.
+
+    `offered` reyestrdan keladi va barcha sifatlarni sanaydi, lekin manba
+    ularning hammasini bermasligi mumkin: 240p video uchun 360p/480p/720p/1080p
+    tugmalari bir xil faylni beradi, ya'ni tanlov soxta bo'ladi.
+
+    Format ma'lumoti umuman bo'lmasa (Instagram karuseli, Facebook) bo'sh
+    ro'yxat qaytariladi — chaqiruvchi bundan "tanlov yo'q" degan xulosa
+    chiqaradi.
+    """
+    heights = [f.height for f in info.formats if not f.is_audio_only and f.height]
+    if not heights:
+        return []
+
+    tallest = max(heights)
+    result: list[str] = []
+    for quality in offered:
+        if quality == "audio":
+            result.append(quality)
+            continue
+        try:
+            height = int(quality.rstrip("p"))
+        except ValueError:
+            continue
+        if height <= tallest:
+            result.append(quality)
+
+    # Manba eng past taklifdan ham pastroq bo'lsa (masalan 240p), hech qanday
+    # video varianti qolmaydi — eng kichigini beramiz, aks holda faqat audio.
+    if not any(q != "audio" for q in result):
+        smallest = min(
+            (q for q in offered if q != "audio"),
+            key=lambda q: int(q.rstrip("p")),
+            default=None,
+        )
+        if smallest:
+            result.insert(0, smallest)
+    return result
+
+
 def estimate_quality_sizes(info: MediaInfo, offered: list[str]) -> dict[str, str]:
     """Har bir taklif qilingan sifat uchun taxminiy hajmni matn ko'rinishida qaytaradi.
 

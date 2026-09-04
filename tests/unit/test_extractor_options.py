@@ -7,7 +7,7 @@ o'zgaradimi? Hech bir qiymat kodga qattiq yozilmagan bo'lishi kerak.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 
@@ -445,3 +445,63 @@ class TestFormatFallback:
                 continue
             last = selector.split("/")[-1]
             assert last in ("best", "worst"), f"{quality} zanjiri zaxirasiz: {selector}"
+
+
+class TestAvailableQualities:
+    """Manbada mavjud bo'lmagan sifat taklif qilinmasin.
+
+    Bugun ikki marta ko'rildi: "Me at the zoo" (240p) uchun 360p/480p/720p/
+    1080p tugmalari bir xil "0.5 MB" ko'rsatdi, Facebook esa balandliksiz
+    bitta format qaytardi.
+    """
+
+    OFFERED: ClassVar[list[str]] = ["360p", "480p", "720p", "1080p", "audio"]
+
+    @staticmethod
+    def _info(heights: list[int], *, with_audio: bool = True) -> MediaInfo:
+        from app.services.extractor import MediaFormat, MediaInfo
+
+        formats = [MediaFormat(f"v{h}", f"{h}p", "mp4", 1_000_000, h, False) for h in heights]
+        if with_audio:
+            formats.append(MediaFormat("a", "audio", "m4a", 100_000, None, True))
+        return MediaInfo(
+            media_id="x",
+            title="T",
+            duration_s=10,
+            thumbnail=None,
+            uploader=None,
+            view_count=None,
+            is_live=False,
+            formats=tuple(formats),
+        )
+
+    def test_taller_qualities_are_dropped(self) -> None:
+        from app.services.extractor import available_qualities
+
+        got = available_qualities(self._info([360, 480]), self.OFFERED)
+        assert got == ["360p", "480p", "audio"]
+
+    def test_all_kept_when_source_is_tall(self) -> None:
+        from app.services.extractor import available_qualities
+
+        got = available_qualities(self._info([360, 720, 1080]), self.OFFERED)
+        assert got == self.OFFERED
+
+    def test_source_below_every_offer_keeps_the_smallest(self) -> None:
+        """240p manba: 360p ham baland, lekin bitta video varianti qolishi kerak."""
+        from app.services.extractor import available_qualities
+
+        got = available_qualities(self._info([240]), self.OFFERED)
+        assert got[0] == "360p"
+        assert "1080p" not in got
+
+    def test_no_format_metadata_means_no_choice(self) -> None:
+        """Facebook/karusel naqshi: balandlik yo'q → tanlov ham yo'q."""
+        from app.services.extractor import available_qualities
+
+        assert available_qualities(self._info([]), self.OFFERED) == []
+
+    def test_audio_survives_when_video_exists(self) -> None:
+        from app.services.extractor import available_qualities
+
+        assert "audio" in available_qualities(self._info([720]), self.OFFERED)

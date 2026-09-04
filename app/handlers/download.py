@@ -19,7 +19,7 @@ from app.keyboards.common import gate_keyboard, quality_keyboard
 from app.models.user import User
 from app.services import url_parser
 from app.services.download_service import DownloadBatch, DownloadResult, Outcome
-from app.services.extractor import estimate_quality_sizes
+from app.services.extractor import available_qualities, estimate_quality_sizes
 from app.services.pending_store import PendingRequest, PendingStore
 from app.services.url_parser import ParsedUrl
 
@@ -111,7 +111,14 @@ async def handle_link(
         )
         return
 
-    await _offer_quality(notice=notice, container=container, user=user, t=t, parsed=prepared.parsed)
+    await _offer_quality(
+        notice=notice,
+        container=container,
+        user=user,
+        is_pro=is_pro,
+        t=t,
+        parsed=prepared.parsed,
+    )
 
 
 async def _offer_quality(
@@ -119,6 +126,7 @@ async def _offer_quality(
     notice: Message,
     container: Container,
     user: User,
+    is_pro: bool,
     t: BoundTranslator,
     parsed: ParsedUrl,
 ) -> None:
@@ -131,16 +139,35 @@ async def _offer_quality(
     offered = [str(q) for q in await container.settings.get_list("downloader.offered_qualities")]
     title = parsed.media_id
     sizes: dict[str, str] = {}
+    choices = offered
 
     try:
         # canonical emas, original: qisqa havolalar uchun canonical mavjud emas.
         info = await container.extractor.probe(parsed.original_url, platform=parsed.platform)
         title = info.title or title
         sizes = estimate_quality_sizes(info, offered)
+        choices = available_qualities(info, offered)
     except TezSaverError:
         pass  # probe yiqildi — hajmsiz picker
     except Exception:
         logger.exception("probe kutilmagan xatolik: {}", parsed.canonical_url)
+
+    # Manba bitta variantdan ko'pini bermasa, tanlov soxta bo'ladi — to'g'ridan
+    # to'g'ri yuklaymiz. Format ma'lumoti umuman yo'q bo'lsa (`choices` bo'sh)
+    # ham shunday: nimani tanlash mumkinligini bilmasak, so'rashning ma'nosi yo'q.
+    if len(choices) <= 1:
+        await _run_download(
+            notice=notice,
+            container=container,
+            user=user,
+            is_pro=is_pro,
+            t=t,
+            parsed=parsed,
+            quality=choices[0]
+            if choices
+            else await container.settings.get_str("downloader.default_quality"),
+        )
+        return
 
     store = PendingStore(container.redis)
     token = await store.save(
@@ -155,7 +182,7 @@ async def _offer_quality(
     await notice.edit_text(
         t("download.choose_quality", title=title),
         parse_mode="HTML",
-        reply_markup=quality_keyboard(offered, t, token=token, sizes=sizes),
+        reply_markup=quality_keyboard(choices, t, token=token, sizes=sizes),
     )
 
 
@@ -244,7 +271,12 @@ async def handle_gate_check(
     if not pending.quality:
         # Preferred sifat yo'q — obunadan keyin picker ko'rsatiladi.
         await _offer_quality(
-            notice=callback.message, container=container, user=user, t=t, parsed=parsed
+            notice=callback.message,
+            container=container,
+            user=user,
+            is_pro=is_pro,
+            t=t,
+            parsed=parsed,
         )
         return
 

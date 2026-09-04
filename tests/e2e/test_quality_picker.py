@@ -18,7 +18,12 @@ from tests.support.updates import make_callback, make_message
 pytestmark = [pytest.mark.e2e, pytest.mark.requires_redis]
 
 USER = 970_009
-REEL = "https://www.instagram.com/reel/DcyToM_IdCv/"
+#: Ataylab mavjud bo'lmagan reel. Haqiqiy havola bo'lsa probe muvaffaqiyatli
+#: ishlaydi va bu tez testlar chinakam Instagram'ga chiqib, video yuklab
+#: oladi — testlar tarmoqqa bog'liq va sekin bo'lib qoladi. Soxta kod bilan
+#: probe darhol yiqiladi, picker esa hajmsiz ko'rsatiladi — bu testlar
+#: tekshiradigan holat aynan shu.
+REEL = "https://www.instagram.com/reel/Cxxxxxxxxxx/"
 
 
 def _texts(state: TelegramState, chat_id: int) -> list[str]:
@@ -55,7 +60,7 @@ class TestPickerShown:
         telegram_state: TelegramState,
     ) -> None:
         await container.cache.store(
-            platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="X"
+            platform="instagram", media_id="Cxxxxxxxxxx", quality="720p", file_id="X"
         )
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
 
@@ -73,7 +78,7 @@ class TestPickerShown:
     ) -> None:
         await container.settings.set("downloader.offered_qualities", ["360p", "720p"])
         await container.cache.store(
-            platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="X"
+            platform="instagram", media_id="Cxxxxxxxxxx", quality="720p", file_id="X"
         )
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
 
@@ -90,7 +95,7 @@ class TestPickerShown:
     ) -> None:
         """ "Sifat eslab qolinishi" — o'rnatilgan bo'lsa to'g'ridan-to'g'ri yuklaydi."""
         await container.cache.store(
-            platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="PREF"
+            platform="instagram", media_id="Cxxxxxxxxxx", quality="720p", file_id="PREF"
         )
         await container.users.get_or_create(USER)
         await container.users.set_quality(USER, "720p")
@@ -111,7 +116,7 @@ class TestPickerChoice:
         telegram_state: TelegramState,
     ) -> None:
         await container.cache.store(
-            platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="CHOSEN"
+            platform="instagram", media_id="Cxxxxxxxxxx", quality="720p", file_id="CHOSEN"
         )
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
         buttons = _quality_buttons(telegram_state, USER)
@@ -130,10 +135,15 @@ class TestPickerChoice:
         container: Container,
         telegram_state: TelegramState,
     ) -> None:
-        """Tugmada bo'lmagan sifatni qo'lda yuborish qabul qilinmasligi kerak."""
-        await container.settings.set("downloader.offered_qualities", ["720p"])
+        """Tugmada bo'lmagan sifatni qo'lda yuborish qabul qilinmasligi kerak.
+
+        Ikkita sifat taklif qilinadi, aks holda picker umuman ko'rsatilmaydi
+        (bitta variantda tanlov soxta bo'lardi) va soxtalashtiradigan token
+        ham bo'lmaydi.
+        """
+        await container.settings.set("downloader.offered_qualities", ["360p", "720p"])
         await container.cache.store(
-            platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="X"
+            platform="instagram", media_id="Cxxxxxxxxxx", quality="720p", file_id="X"
         )
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
         buttons = _quality_buttons(telegram_state, USER)
@@ -170,7 +180,7 @@ class TestGateThenPicker:
         channel = -1007000000001
         await create_placement(container.session_factory, chat_id=channel, slot_no=1)
         await container.cache.store(
-            platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="X"
+            platform="instagram", media_id="Cxxxxxxxxxx", quality="720p", file_id="X"
         )
 
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
@@ -198,3 +208,44 @@ class TestGateThenPicker:
 
         # Endi picker ko'rsatilishi kerak.
         assert _quality_buttons(telegram_state, USER), "gate'dan keyin picker chiqmadi"
+
+
+class TestPickerSkippedWhenThereIsNoChoice:
+    """Tanlov soxta bo'lsa picker ko'rsatilmaydi.
+
+    Bugun ikki marta ko'rildi: 240p video uchun to'rtta bir xil "0.5 MB"
+    tugma, Facebook uchun esa balandliksiz bitta format — beshta tugma,
+    hammasi ayni faylni beradi.
+    """
+
+    async def test_single_offered_quality_downloads_directly(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("downloader.offered_qualities", ["720p"])
+        await container.cache.store(
+            platform="instagram", media_id="Cxxxxxxxxxx", quality="720p", file_id="X"
+        )
+        await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
+
+        assert not _quality_buttons(telegram_state, USER), "picker ko'rsatildi"
+        assert [m for m in telegram_state.messages_to(USER) if m.method == "sendVideo"]
+
+    async def test_two_qualities_still_show_the_picker(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Haqiqiy tanlov bo'lsa picker qoladi."""
+        await container.settings.set("downloader.offered_qualities", ["360p", "720p"])
+        await container.cache.store(
+            platform="instagram", media_id="Cxxxxxxxxxx", quality="720p", file_id="X"
+        )
+        await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
+
+        assert len(_quality_buttons(telegram_state, USER)) == 2
