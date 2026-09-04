@@ -332,3 +332,29 @@ class TestDiagnoseIsOffByDefault:
 
         logger.remove()
         assert secret in log_file.read_text(encoding="utf-8")
+
+
+class TestFixtureIsolation:
+    """Test fixture'i haqiqiy infratuzilmaga ishora qilmasligi kerak.
+
+    Topilgan sana: 2026-09-04, CI'da. `bootstrap_settings` sukut qiymatlarni
+    saqlab qolgan edi: `DB_URL` ishlab chiqarish MySQL'iga, `REDIS_URL` esa
+    `localhost:6379` ga. Bu mashinada 6379 da butunlay begona loyihaning
+    Redis'i turgani uchun test lokalda "o'tardi" — aslida o'sha begona
+    Redis'ga yozardi. CI'da 6379 bo'sh bo'lgani uchun yiqildi va shu bilan
+    haqiqatni ochdi.
+    """
+
+    def test_database_is_not_a_real_server(self, bootstrap_settings: BootstrapSettings) -> None:
+        assert "sqlite" in bootstrap_settings.DB_URL
+        assert "mysql" not in bootstrap_settings.DB_URL
+
+    def test_redis_is_the_test_instance(self, bootstrap_settings: BootstrapSettings) -> None:
+        assert ":6379" not in bootstrap_settings.REDIS_URL, (
+            "6379 boshqa loyihalarning Redis'i — testlar unga tegmasligi kerak"
+        )
+
+    def test_paths_are_temporary(self, bootstrap_settings: BootstrapSettings) -> None:
+        """Log va ma'lumot fayllari repo ichiga yozilmasin."""
+        assert str(BASE_DIR) not in str(bootstrap_settings.DATA_DIR)
+        assert str(BASE_DIR) not in str(bootstrap_settings.LOG_FILE_PATH)

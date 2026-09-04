@@ -364,9 +364,10 @@ BOOTSTRAP_ADMIN_ID = 900_001
 def bootstrap_settings(tmp_path: Path) -> BootstrapSettings:
     """Test uchun bootstrap sozlamalari.
 
-    `DB_URL` ataylab ko'rsatiladi: sukut qiymati ishlab chiqarish MySQL'iga
-    ishora qiladi va shu URL orqali ulanadigan har qanday test dasturchining
-    haqiqiy bazasiga tegib ketardi.
+    `DB_URL` va `REDIS_URL` ataylab ko'rsatiladi: sukut qiymatlari ishlab
+    chiqarish MySQL'i va `localhost:6379` ga ishora qiladi. Shu URL orqali
+    ulanadigan test dasturchining haqiqiy bazasiga yoki bu mashinada 6379 da
+    turgan butunlay begona loyihaning Redis'iga yozib ketardi.
     """
     return BootstrapSettings(
         _env_file=None,
@@ -375,6 +376,7 @@ def bootstrap_settings(tmp_path: Path) -> BootstrapSettings:
         BOOTSTRAP_ADMIN_IDS=[BOOTSTRAP_ADMIN_ID],
         DB_URL=f"sqlite+aiosqlite:///{tmp_path / 'bootstrap.db'}",
         DB_SYNC_URL=f"sqlite:///{tmp_path / 'bootstrap.db'}",
+        REDIS_URL=TEST_REDIS_URL,
         DATA_DIR=tmp_path / "data",
         LOG_FILE_PATH=tmp_path / "logs" / "bot.log",
     )
