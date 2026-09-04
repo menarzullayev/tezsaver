@@ -22,7 +22,15 @@ from loguru import logger
 from app.config.settings import BootstrapSettings, ConfigurationError, get_settings
 from app.core.container import Container, build_container
 from app.core.db import create_all
-from app.handlers import admin, common, download, payments, sponsors, user_settings
+from app.handlers import (
+    admin,
+    broadcast,
+    common,
+    download,
+    payments,
+    sponsors,
+    user_settings,
+)
 from app.middlewares import ContextMiddleware, MaintenanceMiddleware
 
 
@@ -62,6 +70,7 @@ def build_dispatcher(container: Container, *, storage: BaseStorage | None = None
     dispatcher.include_router(admin.build_router())
     dispatcher.include_router(payments.build_router())
     dispatcher.include_router(sponsors.build_router())
+    dispatcher.include_router(broadcast.build_router())
     dispatcher.include_router(common.build_router())
     dispatcher.include_router(user_settings.build_router())
     dispatcher.include_router(download.build_router())

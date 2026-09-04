@@ -78,6 +78,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.db import create_all, make_engine, make_session_factory  # noqa: E402
 from app.core.redis import make_redis, ping  # noqa: E402
+from app.services.broadcast_service import BroadcastService  # noqa: E402
 from app.services.cache_service import CacheService  # noqa: E402
 from app.services.limit_service import LimitService  # noqa: E402
 from app.services.settings_service import SettingsService  # noqa: E402
@@ -414,3 +415,13 @@ async def sponsor_service(
 ) -> SponsorService:
     """Homiy xizmati."""
     return SponsorService(session_factory, settings_service)
+
+
+@pytest.fixture
+async def broadcast_service(
+    session_factory: async_sessionmaker[AsyncSession],
+    settings_service: SettingsService,
+    redis_client: Redis,
+) -> BroadcastService:
+    """Reklama tarqatish xizmati."""
+    return BroadcastService(session_factory, settings_service, redis_client)

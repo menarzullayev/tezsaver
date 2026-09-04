@@ -15,6 +15,11 @@ from typing import Final
 #: Til kodi -> (kalit -> matn).
 CATALOG: Final[dict[str, dict[str, str]]] = {
     "uz": {
+        "admin.broadcast_usage": "Foydalanish:\n<code>/reklama Xabar matni</code>",
+        "admin.broadcast_started": "📣 Tarqatish boshlandi: {count} ta foydalanuvchi.",
+        "admin.broadcast_done": "📣 <b>Tarqatish yakunlandi</b>\n\nYuborildi: <b>{sent}</b> / {total}\nBloklagan: {blocked}\nKunlik limit: {limited}\nXatolik: {failed}",
+        "admin.broadcast_disabled": "❌ Reklama sozlamalarda o'chirilgan.",
+        "admin.broadcast": "📣 Reklama",
         "error.slot_taken": "❌ Bu slot tanlangan vaqtda band.",
         "error.slot_out_of_range": "❌ Slot raqami noto'g'ri (1..{maximum}).",
         "admin.sponsor_list": "🏢 <b>Homiylar</b> ({count})",
@@ -140,6 +145,11 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "common.no": "❌ Yo'q",
     },
     "ru": {
+        "admin.broadcast_usage": "Использование:\n<code>/reklama Текст сообщения</code>",
+        "admin.broadcast_started": "📣 Рассылка начата: {count} пользователей.",
+        "admin.broadcast_done": "📣 <b>Рассылка завершена</b>\n\nОтправлено: <b>{sent}</b> / {total}\nЗаблокировали: {blocked}\nДневной лимит: {limited}\nОшибки: {failed}",
+        "admin.broadcast_disabled": "❌ Реклама отключена в настройках.",
+        "admin.broadcast": "📣 Рассылка",
         "error.slot_taken": "❌ Этот слот занят в выбранный период.",
         "error.slot_out_of_range": "❌ Неверный номер слота (1..{maximum}).",
         "admin.sponsor_list": "🏢 <b>Спонсоры</b> ({count})",
@@ -257,6 +267,11 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "common.no": "❌ Нет",
     },
     "en": {
+        "admin.broadcast_usage": "Usage:\n<code>/reklama Message text</code>",
+        "admin.broadcast_started": "📣 Broadcast started: {count} users.",
+        "admin.broadcast_done": "📣 <b>Broadcast finished</b>\n\nSent: <b>{sent}</b> / {total}\nBlocked: {blocked}\nDaily cap: {limited}\nErrors: {failed}",
+        "admin.broadcast_disabled": "❌ Ads are disabled in settings.",
+        "admin.broadcast": "📣 Broadcast",
         "error.slot_taken": "❌ That slot is taken for the chosen period.",
         "error.slot_out_of_range": "❌ Invalid slot number (1..{maximum}).",
         "admin.sponsor_list": "🏢 <b>Sponsors</b> ({count})",

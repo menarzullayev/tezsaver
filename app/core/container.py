@@ -18,6 +18,7 @@ from app.config.settings import BootstrapSettings
 from app.core.db import make_engine, make_session_factory
 from app.core.redis import make_redis
 from app.i18n.translator import Translator
+from app.services.broadcast_service import BroadcastService
 from app.services.cache_service import CacheService
 from app.services.download_service import DownloadService
 from app.services.extractor import Extractor
@@ -52,6 +53,7 @@ class Container:
     payments: PaymentService
     queue: QueueService
     sponsors: SponsorService
+    broadcast: BroadcastService
     translator: Translator
 
     async def aclose(self) -> None:
@@ -113,5 +115,6 @@ def build_container(
         payments=PaymentService(session_factory, settings, users),
         queue=QueueService(bootstrap.REDIS_URL, settings, QUEUE_NAME),
         sponsors=SponsorService(session_factory, settings),
+        broadcast=BroadcastService(session_factory, settings, redis_client),
         translator=Translator(settings),
     )

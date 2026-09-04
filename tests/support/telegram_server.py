@@ -50,6 +50,8 @@ class TelegramState:
     sent: list[SentMessage] = field(default_factory=list)
     #: Sun'iy xatoliklar: `method -> (error_code, description)`.
     failures: dict[str, tuple[int, str]] = field(default_factory=dict)
+    #: Alohida chat uchun xatoliklar: `chat_id -> (error_code, description)`.
+    chat_failures: dict[int, tuple[int, str]] = field(default_factory=dict)
     #: `getChatMember` chaqiruvlari soni — keshning ishlashini o'lchash uchun.
     call_counts: dict[str, int] = field(default_factory=dict)
     bot_id: int = 424242
@@ -76,6 +78,14 @@ class TelegramState:
         """Sun'iy xatolikni o'chiradi."""
         self.failures.pop(method, None)
 
+    def block_bot(self, chat_id: int) -> None:
+        """Foydalanuvchi botni bloklaganini taqlid qiladi (403)."""
+        self.chat_failures[chat_id] = (403, "Forbidden: bot was blocked by the user")
+
+    def fail_chat(self, chat_id: int, code: int, description: str) -> None:
+        """Berilgan chat uchun xatolik qaytarishni yoqadi."""
+        self.chat_failures[chat_id] = (code, description)
+
     def messages_to(self, chat_id: int) -> list[SentMessage]:
         """Berilgan chatga yuborilgan xabarlar."""
         return [m for m in self.sent if m.chat_id == chat_id]
@@ -85,6 +95,7 @@ class TelegramState:
         self.memberships.clear()
         self.sent.clear()
         self.failures.clear()
+        self.chat_failures.clear()
         self.call_counts.clear()
 
 
@@ -132,6 +143,14 @@ async def _handle(request: web.Request) -> web.Response:
         )
 
     payload = await _read_payload(request)
+
+    chat_id = payload.get("chat_id")
+    if chat_id is not None and int(chat_id) in state.chat_failures:
+        code, description = state.chat_failures[int(chat_id)]
+        return web.json_response(
+            {"ok": False, "error_code": code, "description": description}, status=code
+        )
+
     result = _dispatch(state, method, payload)
     if result is None:
         return web.json_response(

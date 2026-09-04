@@ -1,0 +1,223 @@
+"""Reklama tarqatish: auditoriya, chegaralar va xatoliklar."""
+
+from __future__ import annotations
+
+import time
+
+import pytest
+from aiogram import Bot
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.models.user import User
+from app.services.broadcast_service import MESSAGES_PER_SECOND, BroadcastService
+from app.services.settings_service import SettingsService
+from app.services.user_service import UserService
+from tests.support.factories import grant_pro
+from tests.support.telegram_server import TelegramState
+
+pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
+
+
+async def _users(service: UserService, count: int, *, start: int = 20_000) -> list[int]:
+    """Bir nechta foydalanuvchi yaratadi va ularning `tg_id` larini qaytaradi."""
+    ids = []
+    for index in range(count):
+        user = await service.get_or_create(start + index)
+        ids.append(user.tg_id)
+    return ids
+
+
+class TestAudience:
+    async def test_includes_regular_users(
+        self, broadcast_service: BroadcastService, user_service: UserService
+    ) -> None:
+        await _users(user_service, 3)
+        assert len(await broadcast_service.audience()) == 3
+
+    async def test_excludes_pro_users(
+        self,
+        broadcast_service: BroadcastService,
+        user_service: UserService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """PRO — reklamasiz. Bu ular to'layotgan narsaning bir qismi."""
+        await _users(user_service, 3)
+        pro_user = await user_service.by_tg_id(20_000)
+        assert pro_user is not None
+        await grant_pro(session_factory, user_id=pro_user.id)
+
+        audience = await broadcast_service.audience()
+        assert len(audience) == 2
+        assert 20_000 not in {tg_id for _, tg_id in audience}
+
+    async def test_can_include_pro_for_announcements(
+        self,
+        broadcast_service: BroadcastService,
+        user_service: UserService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """Xizmat e'lonlari hammaga yetishi kerak."""
+        await _users(user_service, 2)
+        user = await user_service.by_tg_id(20_000)
+        assert user is not None
+        await grant_pro(session_factory, user_id=user.id)
+
+        assert len(await broadcast_service.audience(include_pro=True)) == 2
+
+    async def test_excludes_blocked_users(
+        self,
+        broadcast_service: BroadcastService,
+        user_service: UserService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        await _users(user_service, 2)
+        async with session_factory() as session:
+            user = (await session.execute(select(User).where(User.tg_id == 20_000))).scalar_one()
+            user.is_blocked = True
+            await session.commit()
+
+        assert len(await broadcast_service.audience()) == 1
+
+
+class TestSending:
+    async def test_message_reaches_every_user(
+        self,
+        broadcast_service: BroadcastService,
+        user_service: UserService,
+        bot: Bot,
+        telegram_state: TelegramState,
+    ) -> None:
+        await _users(user_service, 3)
+        result = await broadcast_service.send(bot, text="Yangilik!")
+
+        assert result.sent == 3
+        assert result.total == 3
+        assert result.delivery_rate == 1.0
+        assert len([m for m in telegram_state.sent if m.method == "sendMessage"]) == 3
+
+    async def test_disabled_ads_send_nothing(
+        self,
+        broadcast_service: BroadcastService,
+        settings_service: SettingsService,
+        user_service: UserService,
+        bot: Bot,
+        telegram_state: TelegramState,
+    ) -> None:
+        await settings_service.set("ads.enabled", False)
+        await _users(user_service, 3)
+
+        result = await broadcast_service.send(bot, text="Yangilik!")
+        assert result.total == 0
+        assert not telegram_state.sent
+
+    async def test_blocked_user_is_marked_and_skipped_next_time(
+        self,
+        broadcast_service: BroadcastService,
+        user_service: UserService,
+        bot: Bot,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Bloklagan foydalanuvchiga qayta urinish behuda trafik."""
+        await _users(user_service, 3)
+        telegram_state.block_bot(20_001)
+
+        first = await broadcast_service.send(bot, text="Birinchi")
+        assert first.blocked == 1
+        assert first.sent == 2
+
+        second = await broadcast_service.send(bot, text="Ikkinchi")
+        assert second.total == 2, "bloklagan foydalanuvchi auditoriyada qoldi"
+
+    async def test_failure_is_counted_not_raised(
+        self,
+        broadcast_service: BroadcastService,
+        user_service: UserService,
+        bot: Bot,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Bitta xatolik butun tarqatishni to'xtatmasligi kerak."""
+        await _users(user_service, 3)
+        telegram_state.fail_chat(20_001, 400, "Bad Request: chat not found")
+
+        result = await broadcast_service.send(bot, text="Yangilik")
+        assert result.failed == 1
+        assert result.sent == 2
+        assert result.errors
+
+
+class TestDailyCap:
+    async def test_cap_stops_further_ads(
+        self,
+        broadcast_service: BroadcastService,
+        settings_service: SettingsService,
+        user_service: UserService,
+        bot: Bot,
+    ) -> None:
+        await settings_service.set("ads.max_per_user_per_day", 2)
+        await _users(user_service, 1)
+
+        assert (await broadcast_service.send(bot, text="1")).sent == 1
+        assert (await broadcast_service.send(bot, text="2")).sent == 1
+
+        third = await broadcast_service.send(bot, text="3")
+        assert third.sent == 0
+        assert third.skipped_limit == 1
+
+    async def test_zero_cap_means_unlimited(
+        self,
+        broadcast_service: BroadcastService,
+        settings_service: SettingsService,
+        user_service: UserService,
+        bot: Bot,
+    ) -> None:
+        await settings_service.set("ads.max_per_user_per_day", 0)
+        await _users(user_service, 1)
+        for _ in range(5):
+            assert (await broadcast_service.send(bot, text="x")).sent == 1
+
+    async def test_cap_can_be_bypassed_for_announcements(
+        self,
+        broadcast_service: BroadcastService,
+        settings_service: SettingsService,
+        user_service: UserService,
+        bot: Bot,
+    ) -> None:
+        await settings_service.set("ads.max_per_user_per_day", 1)
+        await _users(user_service, 1)
+        await broadcast_service.send(bot, text="reklama")
+
+        urgent = await broadcast_service.send(bot, text="e'lon", respect_daily_cap=False)
+        assert urgent.sent == 1
+
+    async def test_cap_is_per_user(
+        self,
+        broadcast_service: BroadcastService,
+        settings_service: SettingsService,
+        user_service: UserService,
+        bot: Bot,
+    ) -> None:
+        await settings_service.set("ads.max_per_user_per_day", 1)
+        await _users(user_service, 2)
+        assert (await broadcast_service.send(bot, text="1")).sent == 2
+        assert (await broadcast_service.send(bot, text="2")).skipped_limit == 2
+
+
+@pytest.mark.slow
+class TestRateLimiting:
+    async def test_sending_is_throttled(
+        self, broadcast_service: BroadcastService, user_service: UserService, bot: Bot
+    ) -> None:
+        """Telegram soniyasiga ~30 xabarga ruxsat beradi; oshsa vaqtinchalik blok."""
+        count = 30
+        await _users(user_service, count)
+
+        started = time.perf_counter()
+        result = await broadcast_service.send(bot, text="tezlik sinovi")
+        elapsed = time.perf_counter() - started
+
+        assert result.sent == count
+        minimum = count / MESSAGES_PER_SECOND * 0.8
+        assert elapsed >= minimum, (
+            f"{count} xabar {elapsed:.2f}s da ketdi — chegara hisobga olinmagan"
+        )
