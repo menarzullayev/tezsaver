@@ -35,15 +35,18 @@ admin panelga tegish kerak emas (u reyestrdan quriladi).
 | --- | --- |
 | Dinamik sozlamalar — 42 ta, admin panel bilan | Tashqi to'lov sahifasi (Click/Payme callback) |
 | 10 ta ORM modeli + Alembic migratsiyalari | Lokal Bot API serveri uchun deploy skripti |
-| `file_id` keshi, limitlar, homiy gate | Instagram karusel (`media_group`) |
-| Havola tahlili (7 platforma), yt-dlp, ffmpeg trim | Yuklashlar tarixidan qayta yuklash tugmasi |
-| To'lovlar: Stars invoice + P2P chek va admin navbati | Mini App (v2 rejasida) |
-| Homiy boshqaruvi: kanal, slot ijarasi, hisobot | Mijoz self-service kabineti (v2) |
+| `file_id` keshi, limitlar, homiy gate | Mini App (v2 rejasida) |
+| Havola tahlili (7 platforma), yt-dlp, ffmpeg trim | Mijoz self-service kabineti (v2) |
+| Instagram karusel — barcha elementlar `media_group` | |
+| Tarixdan qayta yuklash (egalik tekshiruvi bilan) | |
+| Sifat tanlash: hajm bilan, yuklashdan oldin | |
+| To'lovlar: Stars invoice + P2P chek va admin navbati | |
+| Homiy boshqaruvi: kanal, slot ijarasi, hisobot | |
 | Reklama broadcast (tezlik chegarasi bilan) | |
 | arq worker (`service.use_worker` bilan yoqiladi) | |
 | Handler'lar: start/til/yuklash/gate/sozlama/tarix/PRO/admin | |
 | i18n: uz/ru/en (94 kalit) | |
-| 14 toifadagi 660 test | |
+| 15 toifadagi 742 test (qamrov 89%) | |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 
@@ -86,6 +89,14 @@ Sekin testlar (load/stress/spike/soak/migratsiya):
 pytest -m slow --override-ini="addopts="
 ```
 
+Haqiqiy tarmoqli yuklash (YouTube'dan chinakam yuklab, ffmpeg birlashtiruvini
+tekshiradi — kunlik smoke-test shu):
+
+```bash
+pytest -m network --override-ini="addopts="
+```
+
+`slow` va `network` standart ishga tushirishda o'tkazib yuboriladi.
 Bitta toifa: `pytest -m security -q`
 
 ## Testlar haqida — muhim qoida
@@ -98,7 +109,7 @@ Bitta toifa: `pytest -m security -q`
 | Redis | Haqiqiy Redis serveri (Docker konteyner) |
 | Telegram Bot API | Haqiqiy aiohttp server (`tests/support/telegram_server.py`) |
 | ffmpeg | Haqiqiy ffmpeg, haqiqiy video (`sample_video` fixture) |
-| yt-dlp tarmoq qismi | Parametr qurish tarmoqsiz sinaladi; tarmoq — smoke |
+| yt-dlp tarmoq qismi | Parametr qurish tarmoqsiz; haqiqiy yuklash — `network` toifasi |
 
 Bu qoida bejiz emas: `BigInteger` PK muammosi, `session.refresh` yo'qotgan
 yangilanish va gate'ning keng `except` bloki — uchalasi ham **faqat** haqiqiy
@@ -148,5 +159,5 @@ Model o'zgartirsangiz migratsiya yozing; `alembic check` buni tekshiradi va
 
 ## Git
 
-* Ish `master` da emas, feature branch'da olib boriladi.
+* Ish to'g'ridan-to'g'ri `master` da olib boriladi (yagona branch).
 * Commit'dan oldin to'rtta sifat darvozasi o'tishi shart.
