@@ -1,0 +1,157 @@
+"""arq worker — uzoq yuklashlarni bot jarayonidan tashqarida bajaradi.
+
+Ishga tushirish:
+
+    arq app.worker.WorkerSettings
+
+Nima uchun alohida jarayon (ADR-005, ADR-016):
+
+* yt-dlp va ffmpeg protsessorni uzoq band qiladi; bot jarayonida bajarilsa
+  boshqa foydalanuvchilarga javob kechikadi;
+* navbat Redis'da saqlanadi, shuning uchun bot qayta ishga tushsa ham
+  vazifalar yo'qolmaydi;
+* worker'ni alohida mashinada ko'paytirib, gorizontal kengaytirish mumkin.
+"""
+
+from __future__ import annotations
+
+from typing import Any, ClassVar
+
+from aiogram import Bot
+from arq.connections import RedisSettings
+from loguru import logger
+
+from app.config.settings import BootstrapSettings, get_settings
+from app.core.container import QUEUE_NAME, Container, build_container
+from app.core.errors import TezSaverError
+from app.main import make_bot
+from app.services.url_parser import ParsedUrl
+
+
+async def download_task(
+    ctx: dict[str, Any],
+    *,
+    user_db_id: int,
+    tg_id: int,
+    chat_id: int,
+    notice_message_id: int,
+    platform: str,
+    media_id: str,
+    canonical_url: str,
+    original_url: str,
+    quality: str,
+    is_pro: bool,
+    language: str,
+) -> str:
+    """Bitta yuklash vazifasi.
+
+    Natija foydalanuvchiga to'g'ridan-to'g'ri yuboriladi va kutish xabari
+    o'chiriladi.
+
+    Returns:
+        Qisqa holat satri (`arq` uni jurnalga yozadi).
+    """
+    container: Container = ctx["container"]
+    bot: Bot = ctx["bot"]
+
+    parsed = ParsedUrl(
+        platform=platform,
+        media_id=media_id,
+        canonical_url=canonical_url,
+        original_url=original_url,
+    )
+    translator = container.translator
+    t = await translator.for_user(user_language=language)
+
+    try:
+        result = await container.downloads.execute(
+            user_db_id=user_db_id,
+            tg_id=tg_id,
+            parsed=parsed,
+            quality=quality,
+            is_pro=is_pro,
+        )
+    except TezSaverError as exc:
+        await _edit(bot, chat_id, notice_message_id, t(exc.message_key, **exc.context))
+        return f"failed:{exc.message_key}"
+    except Exception:
+        logger.exception("Worker'da kutilmagan xatolik: {}", canonical_url)
+        await _edit(bot, chat_id, notice_message_id, t("error.unknown"))
+        return "failed:unknown"
+
+    from app.handlers.download import send_result
+
+    await send_result(
+        bot=bot,
+        chat_id=chat_id,
+        notice_message_id=notice_message_id,
+        container=container,
+        t=t,
+        result=result,
+        parsed=parsed,
+        quality=quality,
+    )
+    return "cached" if result.from_cache else "downloaded"
+
+
+async def _edit(bot: Bot, chat_id: int, message_id: int, text: str) -> None:
+    """Kutish xabarini yangilaydi; imkonsiz bo'lsa yangi xabar yuboradi."""
+    try:
+        await bot.edit_message_text(chat_id=chat_id, message_id=message_id, text=text)
+    except Exception:
+        try:
+            await bot.send_message(chat_id=chat_id, text=text)
+        except Exception as exc:  # pragma: no cover — foydalanuvchi botni bloklagan
+            logger.warning("Foydalanuvchiga xabar yetkazilmadi ({}): {}", chat_id, exc)
+
+
+async def startup(ctx: dict[str, Any]) -> None:
+    """Worker ishga tushganda xizmatlarni quradi."""
+    bootstrap: BootstrapSettings = get_settings()
+    bot = make_bot(bootstrap)
+    container = build_container(bootstrap, bot)
+    await container.settings.start_listener()
+
+    ctx["bootstrap"] = bootstrap
+    ctx["bot"] = bot
+    ctx["container"] = container
+    logger.info("Worker ishga tushdi (muhit: {})", bootstrap.APP_ENV)
+
+
+async def shutdown(ctx: dict[str, Any]) -> None:
+    """Worker to'xtaganda ulanishlarni yopadi."""
+    container: Container | None = ctx.get("container")
+    bot: Bot | None = ctx.get("bot")
+    if container is not None:
+        await container.aclose()
+    if bot is not None:
+        await bot.session.close()
+    logger.info("Worker to'xtatildi")
+
+
+class _LazyRedisSettings:
+    """`redis_settings` ni faqat murojaat qilinganda hisoblaydi.
+
+    Modul darajasida hisoblansa, `app.worker` ni import qilish uchun `.env`
+    kerak bo'lardi — bu testlarni va statik tahlilni imkonsiz qiladi.
+    """
+
+    def __get__(self, instance: object, owner: type | None = None) -> RedisSettings:
+        return RedisSettings.from_dsn(get_settings().REDIS_URL)
+
+
+class WorkerSettings:
+    """arq uchun konfiguratsiya."""
+
+    functions: ClassVar[list[Any]] = [download_task]
+    redis_settings = _LazyRedisSettings()
+    on_startup = startup
+    on_shutdown = shutdown
+    queue_name = QUEUE_NAME
+    #: Bir vaqtda bajariladigan vazifalar soni. Har biri yt-dlp va ffmpeg
+    #: ishga tushirishi mumkin, shuning uchun ehtiyotkor qiymat.
+    max_jobs = 4
+    #: Vazifa muddati — `limits.job_timeout_seconds` dan uzunroq, shunda
+    #: xizmat o'z xatoligini o'zi qaytara oladi.
+    job_timeout = 900
+    keep_result = 3600

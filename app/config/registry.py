@@ -564,6 +564,16 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         description="Texnik ishlar rejimi — adminlardan boshqa hamma bloklanadi.",
     ),
     _spec(
+        key="service.use_worker",
+        type=SettingType.BOOL,
+        default=False,
+        category="service",
+        description=(
+            "Yuklashlarni arq worker'ga yuborish. O'chirilganda yuklash bot "
+            "jarayonida bajariladi — worker ishga tushirilmagan bo'lsa shu kerak."
+        ),
+    ),
+    _spec(
         key="service.log_level",
         type=SettingType.STR,
         default="INFO",

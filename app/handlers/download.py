@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from aiogram import F, Router
+from aiogram import Bot, F, Router
 from aiogram.types import Audio, CallbackQuery, FSInputFile, Message, Video
 from loguru import logger
 
@@ -143,7 +143,29 @@ async def _run_download(
     parsed: ParsedUrl,
     quality: str,
 ) -> None:
-    """Yuklashni bajaradi va natijani yuboradi."""
+    """Yuklashni bajaradi va natijani yuboradi.
+
+    `service.use_worker` yoqilgan bo'lsa vazifa navbatga qo'yiladi va bu
+    yerda kutilmaydi — natijani worker yuboradi.
+    """
+    queued = await container.queue.enqueue(
+        "download_task",
+        user_db_id=user.id,
+        tg_id=user.tg_id,
+        chat_id=notice.chat.id,
+        notice_message_id=notice.message_id,
+        platform=parsed.platform,
+        media_id=parsed.media_id,
+        canonical_url=parsed.canonical_url,
+        original_url=parsed.original_url,
+        quality=quality,
+        is_pro=is_pro,
+        language=t.language,
+    )
+    if queued is not None:
+        await notice.edit_text(t("download.queued"))
+        return
+
     await notice.edit_text(t("download.working"))
 
     try:
@@ -163,8 +185,12 @@ async def _run_download(
         return
 
     await notice.edit_text(t("download.uploading"))
-    await _send_media(
-        notice=notice,
+    if notice.bot is None:  # pragma: no cover — aiogram har doim biriktiradi
+        return
+    await send_result(
+        bot=notice.bot,
+        chat_id=notice.chat.id,
+        notice_message_id=notice.message_id,
         container=container,
         t=t,
         result=result,
@@ -173,21 +199,31 @@ async def _run_download(
     )
 
 
-async def _send_media(
+async def send_result(
     *,
-    notice: Message,
+    bot: Bot,
+    chat_id: int,
+    notice_message_id: int | None,
     container: Container,
     t: BoundTranslator,
     result: DownloadResult,
     parsed: ParsedUrl,
     quality: str,
 ) -> None:
-    """Media faylni yuboradi va `file_id` ni keshga yozadi."""
+    """Media faylni yuboradi va `file_id` ni keshga yozadi.
+
+    `Message` obyektiga bog'liq emas, shuning uchun worker jarayonidan ham
+    chaqiriladi.
+    """
     caption = t("download.caption", bot_username=container.bootstrap.BOT_USERNAME)
-    chat_id = notice.chat.id
-    bot = notice.bot
-    if bot is None:  # pragma: no cover — aiogram har doim biriktiradi
-        return
+
+    async def drop_notice() -> None:
+        if notice_message_id is None:
+            return
+        try:
+            await bot.delete_message(chat_id=chat_id, message_id=notice_message_id)
+        except Exception as exc:  # pragma: no cover — xabar allaqachon o'chirilgan
+            logger.debug("Kutish xabari o'chirilmadi ({}): {}", chat_id, exc)
 
     if result.file_id is not None:
         # Kesh hit: fayl Telegram serverida, qayta yuklanmaydi.
@@ -195,11 +231,11 @@ async def _send_media(
             await bot.send_audio(chat_id=chat_id, audio=result.file_id, caption=caption)
         else:
             await bot.send_video(chat_id=chat_id, video=result.file_id, caption=caption)
-        await notice.delete()
+        await drop_notice()
         return
 
     if result.file_path is None:  # pragma: no cover — mantiqan yetib bo'lmaydi
-        await notice.edit_text(t("error.unknown"))
+        await bot.send_message(chat_id=chat_id, text=t("error.unknown"))
         return
 
     path = Path(result.file_path)
@@ -237,7 +273,7 @@ async def _send_media(
     # Diskdan o'chirish bloklovchi amal — hodisalar siklini to'xtatmaslik uchun
     # alohida oqimda bajariladi.
     await asyncio.to_thread(path.unlink, True)
-    await notice.delete()
+    await drop_notice()
 
 
 def _error_text(exc: TezSaverError, t: BoundTranslator) -> str:

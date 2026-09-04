@@ -24,9 +24,13 @@ from app.services.extractor import Extractor
 from app.services.gate_service import GateService
 from app.services.limit_service import LimitService
 from app.services.payment_service import PaymentService
+from app.services.queue_service import QueueService
 from app.services.settings_service import SettingsService
 from app.services.telegram_membership import BotMembershipChecker
 from app.services.user_service import UserService
+
+#: Navbat nomi. Bot va worker bir xil qiymatni ishlatishi shart.
+QUEUE_NAME = "tezsaver:downloads"
 
 
 @dataclass(slots=True)
@@ -45,11 +49,13 @@ class Container:
     extractor: Extractor
     downloads: DownloadService
     payments: PaymentService
+    queue: QueueService
     translator: Translator
 
     async def aclose(self) -> None:
         """Barcha ulanishlarni yopadi."""
         await self.settings.stop_listener()
+        await self.queue.aclose()
         await self.redis.aclose()
         await self.engine.dispose()
 
@@ -103,5 +109,6 @@ def build_container(
         extractor=extractor,
         downloads=downloads,
         payments=PaymentService(session_factory, settings, users),
+        queue=QueueService(bootstrap.REDIS_URL, settings, QUEUE_NAME),
         translator=Translator(settings),
     )

@@ -81,6 +81,21 @@ class TestImportSideEffects:
         )
         assert result.returncode == 0, result.stderr
 
+    @pytest.mark.parametrize(
+        "module", ["app.config.settings", "app.worker", "app.main", "app.core.container"]
+    )
+    def test_module_imports_without_env(self, module: str, tmp_path: Path) -> None:
+        """Modul darajasida `get_settings()` chaqirilsa import `.env` ni talab qilardi."""
+        result = subprocess.run(  # noqa: S603 — sobit argumentlar
+            [sys.executable, "-c", f"import {module}"],
+            cwd=tmp_path,
+            env={"PATH": "/usr/bin:/bin", "PYTHONPATH": str(BASE_DIR)},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert result.returncode == 0, result.stderr
+
     def test_no_module_calls_sys_exit_at_import(self) -> None:
         """Hech bir modul import paytida jarayonni to'xtatmasligi kerak."""
         from app.config import settings as settings_module

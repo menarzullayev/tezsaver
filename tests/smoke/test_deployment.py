@@ -59,7 +59,10 @@ class TestImports:
             "app.services.settings_service",
             "app.services.telegram_membership",
             "app.services.url_parser",
+            "app.services.payment_service",
+            "app.services.queue_service",
             "app.services.user_service",
+            "app.worker",
         ],
     )
     def test_module_imports(self, module: str) -> None:
