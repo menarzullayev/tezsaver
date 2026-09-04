@@ -1,0 +1,294 @@
+"""Regressiya: tuzatilgan xatoliklar qaytmasligi kerak.
+
+Har bir test — haqiqatan yuz bergan nosozlik. Sarlavhada muammo qanday
+namoyon bo'lgani yozilgan, shuning uchun test yiqilsa nima buzilgani darhol
+tushunarli bo'ladi.
+"""
+
+from __future__ import annotations
+
+import inspect
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.dialects import mysql, sqlite
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.schema import CreateTable
+
+from app.config.registry import get_spec
+from app.config.settings import BASE_DIR
+from app.core.container import Container
+from app.core.errors import UnsupportedUrlError
+from app.models import Base
+from app.models.user import User
+from app.services.settings_service import SettingsService
+from app.services.url_parser import parse
+from app.services.user_service import UserService
+
+pytestmark = pytest.mark.regression
+
+
+def _requirement_lines(name: str = "requirements.txt") -> list[str]:
+    """Faqat haqiqiy bog'liqlik qatorlari (izohlar tashlab yuboriladi)."""
+    text = (BASE_DIR / name).read_text(encoding="utf-8")
+    return [
+        line.strip()
+        for line in text.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+
+
+class TestDependencyInstall:
+    """`mysqlclient` C kompilyator talab qilgani uchun butun o'rnatish uzilardi."""
+
+    def test_mysqlclient_is_not_a_requirement(self) -> None:
+        """Izohda eslatilishi mumkin, lekin o'rnatiladigan paket bo'lmasligi kerak."""
+        installed = [line for line in _requirement_lines() if "mysqlclient" in line]
+        assert not installed, (
+            "mysqlclient C kompilyator va MySQL header fayllarini talab qiladi; "
+            f"toza konteynerda `pip install` butunlay uziladi: {installed}"
+        )
+
+    def test_pure_python_driver_is_pinned(self) -> None:
+        assert any(line.startswith("PyMySQL==") for line in _requirement_lines())
+
+    def test_curl_cffi_extra_is_requested(self) -> None:
+        """Usiz Instagram va TikTok ekstraktorlari ishlamaydi."""
+        assert any(line.startswith("yt-dlp[curl-cffi]==") for line in _requirement_lines())
+
+    def test_every_dependency_is_pinned(self) -> None:
+        """Qadalmagan versiya deploy natijasini oldindan aytib bo'lmas qiladi."""
+        for line in _requirement_lines():
+            if line.startswith("-r "):
+                continue
+            assert "==" in line, f"versiya qadalmagan: {line}"
+
+
+class TestImportSideEffects:
+    """Modul import qilinganda `exit(1)` chaqirilar edi."""
+
+    def test_importing_settings_does_not_exit(self, tmp_path: Path) -> None:
+        result = subprocess.run(
+            [sys.executable, "-c", "import app.config.settings"],
+            cwd=tmp_path,
+            env={"PATH": "/usr/bin:/bin", "PYTHONPATH": str(BASE_DIR)},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert result.returncode == 0, result.stderr
+
+    def test_no_module_calls_sys_exit_at_import(self) -> None:
+        """Hech bir modul import paytida jarayonni to'xtatmasligi kerak."""
+        from app.config import settings as settings_module
+
+        source = inspect.getsource(settings_module)
+        assert "exit(" not in source.replace("SystemExit", "")
+
+
+class TestYtdlpOutputTemplate:
+    """`outtmpl` klass tanasida qurilgani uchun `FieldInfo` repr'ini o'z ichiga olardi."""
+
+    async def test_template_contains_no_field_info(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        from app.services.extractor import Extractor
+
+        extractor = Extractor(settings_service, tmp_path)
+        options = await extractor.build_options(platform="youtube", quality="720p")
+        outtmpl = str(options["outtmpl"])
+        assert "FieldInfo" not in outtmpl
+        assert "annotation=" not in outtmpl
+        assert "description=" not in outtmpl
+
+
+class TestAudioPostprocessor:
+    """`FFmpegExtractAudio` standart bo'lgani uchun har video yuklashda ovoz ajratilardi."""
+
+    async def test_video_download_keeps_video(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        from app.services.extractor import Extractor
+
+        options = await Extractor(settings_service, tmp_path).build_options(
+            platform="youtube", quality="720p"
+        )
+        keys = [p.get("key") for p in options.get("postprocessors", [])]
+        assert "FFmpegExtractAudio" not in keys
+
+
+class TestLoggingSetup:
+    """Ikkita konsol handler qo'shilgani uchun har xabar ikki marta chiqardi."""
+
+    def test_setup_is_idempotent(self, tmp_path: Path) -> None:
+        from loguru import logger
+
+        from app.config.settings import setup_logging
+
+        log_file = tmp_path / "bot.log"
+        setup_logging("INFO", log_file)
+        setup_logging("INFO", log_file)
+        logger.info("takrorlanmasligi kerak")
+        logger.complete()
+
+        content = log_file.read_text(encoding="utf-8")
+        assert content.count("takrorlanmasligi kerak") == 1
+
+    def test_diagnose_off_keeps_secrets_out_of_logs(self, tmp_path: Path) -> None:
+        """`diagnose=True` traceback ichidagi tokenlarni log fayliga yozardi."""
+        from loguru import logger
+
+        from app.config.settings import setup_logging
+
+        log_file = tmp_path / "bot.log"
+        setup_logging("DEBUG", log_file, diagnose=False)
+
+        def leak() -> None:
+            maxfiy_token = "SUPER-MAXFIY-TOKEN"  # noqa: F841
+            raise ValueError("sinov")
+
+        try:
+            leak()
+        except ValueError:
+            logger.exception("xatolik")
+        logger.complete()
+
+        assert "SUPER-MAXFIY-TOKEN" not in log_file.read_text(encoding="utf-8")
+
+
+class TestMutableDefaults:
+    """Reyestrning standart ro'yxati chaqiruvchiga berilib, o'zgartirilardi."""
+
+    def test_default_list_is_copied(self) -> None:
+        spec = get_spec("platforms.enabled")
+        first = spec.copy_default()
+        first.append("myspace")
+        assert "myspace" not in spec.copy_default()
+
+    async def test_service_returns_isolated_list(self, settings_service: SettingsService) -> None:
+        first = await settings_service.get_list("platforms.enabled")
+        first.clear()
+        assert await settings_service.get_list("platforms.enabled")
+
+
+class TestMediaIdInjection:
+    """Qobiq metabelgilari `media_id` orqali fayl nomiga va ffmpeg'ga o'tardi."""
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://www.youtube.com/watch?v=$(rm -rf /)",
+            "https://www.youtube.com/watch?v=`id`",
+            "https://www.youtube.com/watch?v=a;rm -rf /",
+            "https://www.youtube.com/watch?v=a|whoami",
+            "https://www.youtube.com/watch?v=../../etc/passwd",
+        ],
+    )
+    def test_dangerous_identifiers_are_rejected(self, url: str) -> None:
+        with pytest.raises(UnsupportedUrlError):
+            parse(url)
+
+    def test_control_characters_are_rejected(self) -> None:
+        with pytest.raises(UnsupportedUrlError):
+            parse("https://www.youtube.com/watch?v=abc\x00evil")
+
+
+class TestPrimaryKeyPortability:
+    """`BigInteger` avtoinkrement SQLite'da har qanday `INSERT` ni yiqitardi."""
+
+    @pytest.mark.parametrize(
+        "table_name",
+        ["users", "downloads", "media_cache", "payments", "sponsors", "placements"],
+    )
+    def test_sqlite_pk_is_integer(self, table_name: str) -> None:
+        ddl = str(CreateTable(Base.metadata.tables[table_name]).compile(dialect=sqlite.dialect()))
+        pk_line = next(line for line in ddl.splitlines() if line.strip().startswith("id "))
+        assert "BIGINT" not in pk_line
+
+    @pytest.mark.parametrize("table_name", ["users", "downloads", "media_cache"])
+    def test_mysql_pk_stays_bigint(self, table_name: str) -> None:
+        ddl = str(CreateTable(Base.metadata.tables[table_name]).compile(dialect=mysql.dialect()))
+        pk_line = next(line for line in ddl.splitlines() if line.strip().startswith("id "))
+        assert "BIGINT" in pk_line
+
+
+class TestLostUpdate:
+    """`session.refresh()` commitdan oldin chaqirilib, yangilanishni yo'q qilardi."""
+
+    async def test_profile_update_is_persisted(
+        self,
+        user_service: UserService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        await user_service.get_or_create(555_001, username="eski")
+        await user_service.get_or_create(555_001, username="yangi")
+
+        async with session_factory() as session:
+            user = (await session.execute(select(User).where(User.tg_id == 555_001))).scalar_one()
+        assert user.username == "yangi"
+
+
+class TestGateFailureHandling:
+    """Keng `except Exception` gate'ni jimgina butunlay o'chirib qo'yardi."""
+
+    def test_only_transport_errors_fail_open(self) -> None:
+        from app.services import gate_service
+
+        source = inspect.getsource(gate_service.GateService._is_member_cached)
+        assert "TelegramAPIError" in source, "tarmoq xatosi aniq ko'rsatilishi kerak"
+        assert "raise" in source, "boshqa xatoliklar yutib yuborilmasligi kerak"
+
+
+class TestRouterReuse:
+    """Modul darajasidagi `Router` ikkinchi `Dispatcher` ga ulanmas edi."""
+
+    def test_each_call_returns_a_fresh_router(self) -> None:
+        from app.handlers import admin, common, download, user_settings
+
+        for module in (admin, common, download, user_settings):
+            first = module.build_router()
+            second = module.build_router()
+            assert first is not second
+
+    def test_two_dispatchers_can_be_built(self, container: Container) -> None:
+        from aiogram.fsm.storage.memory import MemoryStorage
+
+        from app.main import build_dispatcher
+
+        build_dispatcher(container, storage=MemoryStorage())
+        build_dispatcher(container, storage=MemoryStorage())
+
+
+class TestPlatformLabels:
+    """`capitalize()` "Youtube" va "Tiktok" ko'rinishida noto'g'ri yozardi."""
+
+    def test_brand_names_are_correct(self) -> None:
+        from app.config.registry import PLATFORM_LABELS
+
+        assert PLATFORM_LABELS["youtube"] == "YouTube"
+        assert PLATFORM_LABELS["tiktok"] == "TikTok"
+        assert PLATFORM_LABELS["vk"] == "VK"
+
+    def test_every_platform_has_a_label(self) -> None:
+        from app.config.registry import PLATFORM_CHOICES, PLATFORM_LABELS
+
+        assert set(PLATFORM_CHOICES) <= set(PLATFORM_LABELS)
+
+
+class TestTrimAccuracy:
+    """`-c copy` kesimni kalit kadrga tortib, so'ralgan oraliqni bermasdi."""
+
+    def test_accurate_mode_is_the_default(self) -> None:
+        assert get_spec("downloader.trim_accurate").default is True
+
+    async def test_accurate_trim_matches_request(self, sample_video: Path, tmp_path: Path) -> None:
+        from app.services.media_tools import TrimRequest, probe_duration, trim
+
+        result = await trim(
+            TrimRequest(sample_video, tmp_path / "out.mp4", 2.0, 6.0), accurate=True
+        )
+        duration = await probe_duration(result)
+        assert duration is not None and 3.7 <= duration <= 4.3

@@ -1,0 +1,143 @@
+"""Smoke: deploymentdan keyin asosiy narsalar tirikmi?
+
+Bu testlar tez ishlaydi va CI'dan tashqari ishlab chiqarish muhitida ham
+ishlatiladi (`docs/10-operations` dagi majburiy kunlik tekshiruv).
+"""
+
+from __future__ import annotations
+
+import importlib
+import shutil
+
+import pytest
+from aiogram import Bot, Dispatcher
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from app.config.registry import PLATFORM_CHOICES, REGISTRY
+from app.core.redis import ping
+from app.services.extractor import (
+    IMPERSONATE_PLATFORMS,
+    QUALITY_FORMATS,
+    available_impersonate_targets,
+)
+from app.services.settings_service import SettingsService
+from tests.support.telegram_server import TelegramState
+
+pytestmark = pytest.mark.smoke
+
+
+class TestImports:
+    """Har bir modul import bo'lishi kerak — sintaksis va sikl xatolari bo'lmasin."""
+
+    @pytest.mark.parametrize(
+        "module",
+        [
+            "app.config.registry",
+            "app.config.settings",
+            "app.core.container",
+            "app.core.db",
+            "app.core.errors",
+            "app.core.redis",
+            "app.handlers.admin",
+            "app.handlers.common",
+            "app.handlers.download",
+            "app.handlers.user_settings",
+            "app.i18n.catalog",
+            "app.i18n.translator",
+            "app.keyboards.common",
+            "app.main",
+            "app.middlewares.context",
+            "app.models",
+            "app.services.cache_service",
+            "app.services.download_service",
+            "app.services.extractor",
+            "app.services.gate_service",
+            "app.services.limit_service",
+            "app.services.media_tools",
+            "app.services.pending_store",
+            "app.services.settings_service",
+            "app.services.telegram_membership",
+            "app.services.url_parser",
+            "app.services.user_service",
+        ],
+    )
+    def test_module_imports(self, module: str) -> None:
+        assert importlib.import_module(module) is not None
+
+    def test_importing_does_not_require_env(self) -> None:
+        """Import paytida `.env` o'qilmasligi kerak — aks holda CI yiqiladi."""
+        module = importlib.import_module("app.config.settings")
+        assert hasattr(module, "get_settings")
+
+
+class TestExternalBinaries:
+    def test_ffmpeg_is_installed(self) -> None:
+        """Video kesish va format birlashtirish ffmpeg'siz ishlamaydi."""
+        assert shutil.which("ffmpeg") is not None, "ffmpeg o'rnatilmagan"
+
+    def test_ffprobe_is_installed(self) -> None:
+        assert shutil.which("ffprobe") is not None, "ffprobe o'rnatilmagan"
+
+
+class TestExtractorReadiness:
+    async def test_impersonation_is_available(self) -> None:
+        """ADR-006 talabi: nol bo'lsa Instagram va TikTok butunlay ishlamaydi."""
+        count = await available_impersonate_targets()
+        assert count > 0, (
+            "curl-cffi impersonate target'lari yo'q — `yt-dlp[curl-cffi]` o'rnatilganini tekshiring"
+        )
+
+    def test_every_promised_platform_has_a_rule(self) -> None:
+        """ADR-020: yettita platforma va'da qilingan, hammasi tanilishi kerak."""
+        from app.services.url_parser import _RULES
+
+        covered = {platform for platform, _, _ in _RULES}
+        assert set(PLATFORM_CHOICES) <= covered
+
+    def test_impersonation_platforms_are_known(self) -> None:
+        assert IMPERSONATE_PLATFORMS <= set(PLATFORM_CHOICES)
+
+    def test_every_quality_maps_to_a_format(self) -> None:
+        assert QUALITY_FORMATS
+
+
+class TestDatabaseReadiness:
+    async def test_schema_is_created(self, db_engine: AsyncEngine) -> None:
+        """Barcha jadvallar mavjudmi?"""
+        from app.models import Base
+
+        async with db_engine.connect() as conn:
+            names = await conn.run_sync(lambda sync: set(sync.dialect.get_table_names(sync)))
+        assert set(Base.metadata.tables) <= names
+
+    async def test_settings_are_readable(self, settings_service: SettingsService) -> None:
+        """Har bir e'lon qilingan sozlama xatosiz o'qilishi kerak."""
+        effective = await settings_service.all_effective()
+        assert set(effective) == set(REGISTRY)
+
+
+@pytest.mark.requires_redis
+class TestRedisReadiness:
+    async def test_redis_responds(self, redis_client: Redis) -> None:
+        assert await ping(redis_client) is True
+
+    async def test_redis_round_trip(self, redis_client: Redis) -> None:
+        await redis_client.set("smoke:key", "qiymat", ex=10)
+        assert await redis_client.get("smoke:key") == "qiymat"
+
+
+class TestBotReadiness:
+    async def test_bot_reaches_the_api(self, bot: Bot) -> None:
+        """`getMe` javob bersa — token va tarmoq joyida."""
+        me = await bot.get_me()
+        assert me.is_bot is True
+
+    async def test_dispatcher_builds(self, dispatcher: Dispatcher) -> None:
+        """Handler'lar konfliktsiz ulanadimi?"""
+        assert dispatcher is not None
+
+    async def test_bot_can_send(self, bot: Bot, telegram_state: TelegramState) -> None:
+        message = await bot.send_message(chat_id=1, text="smoke")
+        assert message.message_id > 0
+        assert telegram_state.messages_to(1)
