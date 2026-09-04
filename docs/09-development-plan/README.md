@@ -14,11 +14,11 @@ Ketma-ketlik ichki bog'liqlik bo'yicha, chiqarish esa bir marta.
 ### Blok A — Poydevor
 1. `app/` strukturasi: `handlers/`, `services/`, `models/`, `middlewares/`
 2. SQLAlchemy modellari (`05-domain-model` bo'yicha) + Alembic migratsiyalari
-3. Redis ulanishi: FSM storage + rate-limit middleware
+3. Redis ulanishi: FSM storage + rate-limit + kunlik limit (ADR-018)
 4. i18n skeleti (uz/ru/en), til tanlash oqimi
 
 ### Blok B — Yuklash yadrosi
-5. Havola aniqlash (Instagram / TikTok / YouTube)
+5. Havola aniqlash — 7 platforma (ADR-020)
 6. `arq` worker + navbat
 7. yt-dlp integratsiyasi (sifat ro'yxati, hajm hisoblash)
 8. `MediaCache` — yozish va o'qish
@@ -40,7 +40,7 @@ Ketma-ketlik ichki bog'liqlik bo'yicha, chiqarish esa bir marta.
 19. Reklama broadcast tizimi
 
 ### Blok E — Admin
-20. Admin panel: homiy, `Placement` slotlari (3 ta), P2P tasdiqlash navbati
+20. Admin panel **bot ichida** (ADR-019): homiy, `Placement` slotlari (3 ta), P2P navbati
 21. Homiy hisoboti: slot davomida nechta obunachi kelgani
 22. Metrikalar: kesh hit, gate konversiyasi, PRO konversiyasi
 

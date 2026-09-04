@@ -48,11 +48,31 @@ yana gate ko'radi — homiyga beriladigan hisobot shu tufayli haqiqiy bo'ladi.
 (`VERIFY:<platforma>:<media_id>`), obunadan yoki to'lovdan keyin media
 **avtomatik** keladi. `@YuklaydiBot` xatosi (`NULL`) takrorlanmasin.
 
+## Bepul va PRO (ADR-017, ADR-018)
+
+| | Bepul | PRO |
+|---|---|---|
+| Barcha feature'lar (tarix, trim, karusel, sifat eslash) | ✅ | ✅ |
+| Sifat | to'liq | to'liq |
+| Kunlik yuklash | **N ta** | limitsiz |
+| Parallel vazifa | **1 ta** | bir nechta |
+| Homiy gate | bor | **yo'q** |
+| Reklama | bor | **yo'q** |
+
+PRO'ning asosiy qiymati — **limitsiz yuklash**, gate va reklamaning yo'qligi
+esa qo'shimcha. Feature'lar bepul qolgani mahsulotning tavsiya qilinishini
+ta'minlaydi (v1 metrikasi — gate oqimi, ADR-011).
+
+## Platformalar (ADR-020)
+
+Rasmiy va'da va sinovga kiradi: **YouTube, Instagram, TikTok, VK, Twitter/X,
+Facebook, Pinterest**.
+
 ## Funksional talablar (v1.0 — hammasi birdan)
 
 ### Yuklash yadrosi
 * Instagram (reel, post, **karusel — barcha elementlar**), TikTok
-  (watermark'siz), YouTube (video + MP3)
+  (watermark'siz), YouTube (video + MP3), VK, Twitter/X, Facebook, Pinterest
 * Havoladan avtomatik aniqlash, `/start` shart emas
 * Sifat tanlash + **yuklashdan oldin hajm ko'rsatish**
 * `file_id` keshi

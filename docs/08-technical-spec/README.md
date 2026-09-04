@@ -79,9 +79,22 @@ disk /          88% band, 44 GB bo'sh
 
 Cloudflare tunnel orqali ichki xizmatga ulanadi.
 
+## Limitlar (ADR-018)
+
+Konfiguratsiyadan olinadi:
+
+```
+FREE_DAILY_LIMIT      = N          # kunlik yuklash
+FREE_CONCURRENT_JOBS  = 1          # parallel vazifa
+PRO_DAILY_LIMIT       = 0          # 0 = limitsiz
+```
+
+Hisoblash Redis'da (kunlik kalit, TTL 24s), bazaga yozilmaydi.
+
 ## Ochiq texnik savollar
 
 1. PRO narxi (Stars / so'm) — konfiguratsiyadan olinadi, ishga tushishdan
    oldin belgilanadi
 2. Homiy slot muddati `N` va narxi
-3. P2P chek surati qanday saqlanadi va qancha muddat turadi?
+3. Bepul kunlik limit `N` ning aniq qiymati
+4. P2P chek surati qanday saqlanadi va qancha muddat turadi?

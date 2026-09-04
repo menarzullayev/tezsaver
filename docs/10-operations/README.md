@@ -26,7 +26,7 @@ Fallback yo'qligi sababli ekstraktor buzilishi botni to'xtatadi. Shuning uchun:
 
 | # | Tekshiruv | Chastota | Harakat |
 |---|---|---|---|
-| 1 | Smoke-test: har platformadan 1 ta havola | kunlik | yiqilsa — darhol ogohlantirish |
+| 1 | Smoke-test: **7 platformadan** 1 tadan havola (ADR-020) | kunlik | yiqilsa — darhol ogohlantirish |
 | 2 | `yt-dlp` yangi versiyasi | kunlik | avtomatik yangilash + smoke-test |
 | 3 | `impersonate` target'lar soni > 0 | deploy'da | 0 bo'lsa — Instagram/TikTok o'lik |
 | 4 | Kesh hit nisbati | doimiy | keskin tushsa — kesh buzilgan |

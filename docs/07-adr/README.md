@@ -20,6 +20,10 @@ Qarorlar 2026-09-04 dagi sessiyada qabul qilindi.
 | 014 | Reklama cheklovsiz (A1 ongli qabul) | ✅ e'tiroz bildirildi, **bekor qilindi** |
 | 015 | P2P — qo'lda tasdiqlash | ✅ e'tiroz bildirildi, **bekor qilindi** |
 | 016 | Navbat: `arq` | ✅ qabul qilindi |
+| 017 | Barcha feature'lar bepul; PRO = gate/reklama/limit yo'q | ✅ qabul qilindi |
+| 018 | Bepulda kunlik limit + 1 parallel vazifa | ✅ qabul qilindi |
+| 019 | Admin: v1 Telegram bot, v2 web | ✅ qabul qilindi |
+| 020 | 7 platforma rasmiy va'da bilan | ✅ e'tiroz bildirildi, **bekor qilindi** |
 
 ---
 
@@ -186,3 +190,44 @@ tasdig'i bilan.
 
 **Qayd etilgan risk.** To'lov tasdig'i inson vaqtiga bog'liq bo'ladi;
 foydalanuvchi darhol kutadi. Kechikish PRO konversiyasini pasaytirishi mumkin.
+
+
+## ADR-017 / ADR-018 — Bepul feature'lar + kunlik limit
+
+**CTO e'tirozi (ADR-017 ga).** Agar barcha feature'lar bepul bo'lsa, PRO'ning
+yagona qiymati "bezovta qilmaslik" bo'lib qoladi — oylik to'lov uchun zaif
+sabab.
+
+**E'tiroz hal bo'ldi.** ADR-018 bilan birgalikda PRO aniq qiymat oladi:
+**limitsiz yuklash**. Bepul foydalanuvchida kuniga `N` ta yuklash va bir
+vaqtda 1 ta faol vazifa. Shunday qilib feature'lar bepul qoladi (mahsulot
+tavsiya qilinadi, hajm o'sadi — ADR-011 metrikasi), monetizatsiya esa hajmga
+bog'lanadi.
+
+**ADR-018 ning ikkinchi sababi — operatsion himoya.** `@download_it_bot` o'z
+e'lonida yozgan: foydalanuvchilarning 0.5% i umumiy yukning 20% ini bergan.
+Bizda fallback yo'q (ADR-006), bitta mashina va disk 88% band — limitsiz
+bepul yuklash birinchi abuzchida butun xizmatni to'xtatadi.
+
+## ADR-019 — Admin: v1 Telegram bot, v2 web
+
+**Qaror.** v1 da admin panel bot ichida (homiy qo'shish, slot boshqarish,
+P2P chek tasdiqlash). Web panel v2 da, Mini App va mijoz kabineti bilan birga.
+
+**Sabab.** Frontend loyihasi v1 dan chiqadi (ADR-004 bilan bir xil mantiq).
+P2P tasdiqlash telefondan bajarilishi kerak — Telegram buni tabiiy beradi.
+
+## ADR-020 — 7 platforma rasmiy va'da bilan
+
+**Qaror.** YouTube, Instagram, TikTok, VK, Twitter/X, Facebook, Pinterest —
+hammasi rasmiy ro'yxatda va sinaladi.
+
+**CTO e'tirozi.** ADR-006 bo'yicha ekstraktor fallback'i yo'q. Har qo'shimcha
+platforma kunlik smoke-test'ni kengaytiradi va buzilganda endi bu **va'da
+buzilishi** bo'ladi, "qo'llab-quvvatlanmaydi" emas. Yengilroq variant taklif
+qilingandi: uchtasini va'da qilib, qolganini "bonus, kafolatsiz" deb berish.
+
+**Natija.** E'tiroz **bekor qilindi**.
+
+**Qayd etilgan risk.** Smoke-test 7 platformani qamrashi shart
+(`10-operations`); bittasi buzilsa foydalanuvchi oldida javobgarlik bor.
