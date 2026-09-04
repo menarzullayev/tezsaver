@@ -1,0 +1,14 @@
+[Unit]
+Description=TezSaver — kunlik salomatlik tekshiruvi (ADR-006)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=nsn
+WorkingDirectory=/home/nsn/Telegram/tezsaver
+Environment=HOME=/home/nsn
+ExecStart=/home/nsn/Telegram/tezsaver/.venv/bin/python scripts/healthcheck.py
+# Tarmoq testlari 10 daqiqagacha cho'zilishi mumkin (skript ichida ham chegara bor).
+TimeoutStartSec=900
+NoNewPrivileges=true

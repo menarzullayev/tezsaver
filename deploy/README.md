@@ -35,6 +35,29 @@ ulanish xatosi bilan yiqiladi va systemd 10 soniyadan keyin qayta uradi
 (`Restart=always`, `RestartSec=10`) — bu ataylab, qo'shimcha kutish
 mexanizmi yozilmagan.
 
+## Kunlik salomatlik tekshiruvi
+
+```bash
+sudo cp deploy/tezsaver-healthcheck.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now tezsaver-healthcheck.timer
+```
+
+Kuniga bir marta `scripts/healthcheck.py` ni ishga tushiradi: haqiqiy yuklash
+testlari (`pytest -m network`), PyPI'dagi yt-dlp versiyasi va servis holati.
+**Muammo topilsagina** adminlarga Telegram orqali xabar yuboradi — har kungi
+"hammasi joyida" xabari bir haftada e'tibordan qolardi.
+
+yt-dlp **avtomatik yangilanmaydi**: versiya `==` bilan qadalgan, ko'tarish
+`requirements.txt` orqali, CI dan o'tib bo'ladi. Skript faqat xabar beradi.
+
+Qo'lda ishga tushirish:
+
+```bash
+sudo systemctl start tezsaver-healthcheck.service
+journalctl -u tezsaver-healthcheck -n 20
+```
+
 ## Tekshirish
 
 ```bash
