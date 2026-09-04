@@ -188,3 +188,29 @@ class TestScope:
             "LOG_LEVEL",
         }
         assert set(BootstrapSettings.model_fields) == allowed
+
+
+class TestEnvExample:
+    """`.env.example` va model bir-biridan uzoqlashib ketmasligi kerak."""
+
+    @staticmethod
+    def _documented_keys() -> set[str]:
+        import re
+
+        text = (BASE_DIR / ".env.example").read_text(encoding="utf-8")
+        return {match.group(1) for match in re.finditer(r"^([A-Z_]+)=", text, re.MULTILINE)}
+
+    def test_every_field_is_documented(self) -> None:
+        missing = set(BootstrapSettings.model_fields) - self._documented_keys()
+        assert not missing, f".env.example da yo'q: {sorted(missing)}"
+
+    def test_no_stale_keys(self) -> None:
+        extra = self._documented_keys() - set(BootstrapSettings.model_fields)
+        assert not extra, f".env.example da ortiqcha: {sorted(extra)}"
+
+    def test_secrets_are_left_empty(self) -> None:
+        """Namunada haqiqiy token bo'lmasligi kerak."""
+        text = (BASE_DIR / ".env.example").read_text(encoding="utf-8")
+        for line in text.splitlines():
+            if line.startswith("BOT_TOKEN="):
+                assert line.strip() == "BOT_TOKEN=", "namunada token qoldirilgan"

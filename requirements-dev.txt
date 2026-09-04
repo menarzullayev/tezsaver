@@ -10,3 +10,7 @@ pytest-cov==7.1.0
 # Kod sifati
 ruff==0.16.6
 mypy==2.3.1
+
+# Konfiguratsiya fayllarini (CI YAML) sinash uchun
+pyyaml==6.0.3
+types-PyYAML==6.0.12.20260815

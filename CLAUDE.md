@@ -1,114 +1,139 @@
 # TezSaver_Bot — Claude uchun yo'riqnoma
 
-Telegram bot: YouTube, Instagram va boshqa platformalardan video/audio yuklab beradi.
-Stek: **Python 3.11+**, aiogram 3, SQLAlchemy 2 (async) + MySQL, yt-dlp + FFmpeg,
-pydantic-settings, loguru.
+Telegram bot: YouTube, Instagram, TikTok, VK, X, Facebook va Pinterest'dan
+video/audio yuklab beradi. Daromad modeli — homiy kanal slotlarini sotish
+(ADR-002) va PRO obuna.
 
-## Loyihaning hozirgi holati — DIQQAT
+Stek: **Python 3.11+**, aiogram 3, SQLAlchemy 2 (async) + MySQL, Redis + arq,
+yt-dlp[curl-cffi] + FFmpeg, pydantic-settings, loguru.
 
-Loyiha **erta bosqichda**. Hozircha faqat konfiguratsiya qatlami yozilgan:
+## Eng muhim tamoyil: sozlamalar kodda emas
 
-| Mavjud | Hali yo'q |
+`.env` da **faqat** bazaga va Redis'ga yetib borish uchun kerak bo'lgan 14 ta
+qiymat bor. Qolgan **barcha** tunable qiymatlar `app/config/registry.py` da
+e'lon qilinadi, `settings` jadvalida saqlanadi va admin panel orqali ish
+vaqtida o'zgartiriladi — botni qayta ishga tushirmasdan.
+
+```python
+# ✅ To'g'ri
+limit = await settings.get_int("limits.free_daily_downloads")
+
+# ❌ Noto'g'ri — qiymat kodda qattiq yozilgan
+limit = 10
+```
+
+**Yangi tunable qo'shganda:** `registry.py` ga `SettingSpec` qo'shing va
+tamom. Migratsiya kerak emas (jadvalda faqat o'zgartirilganlar saqlanadi),
+admin panelga tegish kerak emas (u reyestrdan quriladi).
+
+`.env` ga yangi maydon qo'shsangiz — `.env.example` ga ham qo'shing,
+`tests/unit/test_bootstrap_settings.py::TestEnvExample` buni tekshiradi.
+
+## Loyihaning holati
+
+| Tayyor | Hali yo'q |
 | --- | --- |
-| `app/config/settings.py` — sozlamalar | Bot entrypoint (`app/main.py`) |
-| `tests/` — konfiguratsiya testlari | aiogram handler'lari, middleware |
-| Tooling (ruff/mypy/pytest/CI) | DB modellari, Alembic migratsiyalari |
-| | yt-dlp yuklovchi servisi, to'lov integratsiyalari |
+| Dinamik sozlamalar (40 ta, admin panel bilan) | arq worker (navbat kodi yozilgan, worker jarayoni yo'q) |
+| 10 ta ORM modeli + Alembic migratsiyalari | To'lov integratsiyalari (Stars invoice, Click/Payme callback) |
+| `file_id` keshi, limitlar, homiy gate | Tashqi to'lov sahifasi |
+| Havola tahlili (7 platforma), yt-dlp, ffmpeg trim | Reklama broadcast tizimi |
+| Handler'lar: start/help/til/yuklash/gate/sozlama/tarix/PRO | Homiy admin bo'limi (slot boshqaruvi) |
+| i18n: uz/ru/en | Mini App (v2 rejasida) |
+| 14 toifadagi 550+ test | |
 
-**Mavjud bo'lmagan modullarni mavjud deb hisoblamang.** Yangi qatlam yozishdan oldin
-haqiqatan ham fayl borligini tekshiring.
+**Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 
-## Rejalashtirish uchun asosiy manba
+## Rejalashtirish uchun manbalar
 
-Yangi qatlam (handler, servis, to'lov, yuklovchi) loyihalashdan **oldin**
-[`docs/professional-bot-arxitekturasi.md`](docs/professional-bot-arxitekturasi.md)
-ni o'qing. Unda dunyo amaliyoti bo'yicha tadqiqot va loyihamizning aniqlangan
-bo'shliqlari ro'yxati bor. Ayniqsa muhim:
-
-* Telegram raqamli tovarlar uchun **faqat Stars** ga ruxsat beradi — hozirgi
-  Click/Payme rejasi qayta ko'rib chiqilishi kerak;
-* Instagram/TikTok uchun `yt-dlp[curl-cffi]` shart (hozir o'rnatilmagan);
-* `file_id` keshi — eng katta samara beradigan optimizatsiya;
-* uzoq yuklashlar handler ichida emas, navbat (queue) orqali bajarilishi kerak.
+* [`docs/`](docs/) — 10 bosqichli hujjatlar (`01-vision` … `10-operations`)
+* [`docs/07-adr/`](docs/07-adr/) — **20 ta qaror**, ularning beshtasida qayd
+  etilgan risk bor. Yangi qatlam yozishdan oldin o'qing.
+* [`docs/research/`](docs/research/) — 17 ta raqobatchi botning o'lchangan
+  tahlili. Dizayn qarorlarining ko'pi shundan kelib chiqqan.
 
 ## Muhitni sozlash
 
-Remote (Claude Code on the web) sessiyalarida `.claude/hooks/session-start.sh`
-avtomatik ishlaydi: `.venv` yaratadi va `requirements-dev.txt` ni o'rnatadi.
-`PATH` ga `.venv/bin` qo'shiladi, shuning uchun `pytest`/`ruff`/`mypy` to'g'ridan-to'g'ri ishlaydi.
-
-Lokalda qo'lda:
+Lokalda:
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env    # keyin BOT_TOKEN ni to'ldiring
+cp .env.example .env    # BOT_TOKEN va BOOTSTRAP_ADMIN_IDS ni to'ldiring
+docker run -d --name tezsaver-redis -p 6399:6379 redis:7-alpine
+alembic upgrade head
 ```
 
-## Sifat darvozalari — commit'dan OLDIN majburiy
+Testlar **haqiqiy** Redis'ga muhtoj (`TEST_REDIS_URL`, standart
+`redis://localhost:6399/15`). Server bo'lmasa tegishli testlar o'tkazib
+yuboriladi — soxta Redis ishlatilmaydi.
 
-Har bir o'zgarishdan keyin to'rttasini ham ishga tushiring. Barchasi toza bo'lishi shart:
+## Sifat darvozalari — commit'dan OLDIN majburiy
 
 ```bash
 ruff format .        # formatlash
 ruff check --fix .   # linting
 mypy                 # tip tekshiruvi (qat'iy: disallow_untyped_defs)
-pytest -q            # testlar
+pytest -q            # testlar (sekinlari o'tkazib yuboriladi)
 ```
 
-Bitta test: `pytest tests/test_settings.py::TestAdminIds -q`
+Sekin testlar (load/stress/spike/soak/migratsiya):
+
+```bash
+pytest -m slow --override-ini="addopts="
+```
+
+Bitta toifa: `pytest -m security -q`
+
+## Testlar haqida — muhim qoida
+
+**Mock va stub ishlatilmaydi.** Buning o'rniga:
+
+| Chegara | Testda nima ishlatiladi |
+| --- | --- |
+| Ma'lumotlar bazasi | Haqiqiy SQLite fayl bazasi (`db_engine` fixture) |
+| Redis | Haqiqiy Redis serveri (Docker konteyner) |
+| Telegram Bot API | Haqiqiy aiohttp server (`tests/support/telegram_server.py`) |
+| ffmpeg | Haqiqiy ffmpeg, haqiqiy video (`sample_video` fixture) |
+| yt-dlp tarmoq qismi | Parametr qurish tarmoqsiz sinaladi; tarmoq — smoke |
+
+Bu qoida bejiz emas: `BigInteger` PK muammosi, `session.refresh` yo'qotgan
+yangilanish va gate'ning keng `except` bloki — uchalasi ham **faqat** haqiqiy
+komponent bilan sinalgani uchun topilgan.
+
+Test toifalari `pyproject.toml` da e'lon qilingan (`--strict-markers`).
 
 ## Kod konvensiyalari
 
-* **Izohlar va docstring'lar — o'zbek tilida.** Mavjud kod shunday; buni saqlang.
-* Kod izohlarida `NEW-101`, `UPD-102`, `INFO-103` kabi teglar ishlatiladi — yangi
-  qo'shganda shu uslubga rioya qiling.
-* **Barcha funksiyalarda tip annotatsiyasi bo'lishi shart** (`disallow_untyped_defs = true`).
-* Satr uzunligi 100 belgi (`ruff format` avtomatik boshqaradi).
-* Async-first: DB va tarmoq bilan ishlash `async def` orqali.
-
-## Konfiguratsiya bilan ishlash
-
-```python
-from app.config.settings import get_settings
-
-settings = get_settings()  # keshlanadi, loglashni sozlaydi
-```
-
-* `from app.config.settings import settings` ham ishlaydi (dangasa yuklash), lekin
-  yangi kodda `get_settings()` ni afzal ko'ring.
-* Modulni import qilish **yon ta'sirsiz** — bu holatni buzmang. Import paytida
-  `.env` o'qish yoki `exit()` chaqirish taqiqlanadi.
-* Yangi sozlama qo'shsangiz: `Settings` ga maydon **va** `.env.example` ga qator qo'shing.
-* Maxfiy qiymatlar uchun har doim `SecretStr` ishlating.
-* Testlarda sozlama kerak bo'lsa — `make_settings` fixture'idan foydalaning
-  (`tests/conftest.py`), u vaqtinchalik papkalar bilan ishlaydi va haqiqiy `.env` ni o'qimaydi.
+* **Izohlar va docstring'lar — o'zbek tilida.**
+* **Barcha funksiyalarda tip annotatsiyasi** (`disallow_untyped_defs = true`).
+* Satr uzunligi 100 belgi.
+* Async-first: baza va tarmoq bilan ishlash `async def` orqali.
+* Xatoliklar `app/core/errors.py` ierarxiyasidan; har birida `message_key`
+  bo'lishi va u i18n katalogida mavjud bo'lishi shart (test buni tekshiradi).
+* Handler modullari `build_router()` fabrikasini chiqaradi — modul darajasidagi
+  `Router` ikkinchi `Dispatcher` ga ulanmaydi.
 
 ## Ma'lumotlar bazasi
 
-Ikkita URL bor va ular chalkashtirilmasligi kerak:
+* `DB_URL` → `mysql+aiomysql://...` — bot va worker (async).
+* `DB_SYNC_URL` → `mysql+pymysql://...` — faqat Alembic.
+* Birlamchi kalitlar `BigIntPk` turidan: MySQL'da `BIGINT`, SQLite'da
+  `INTEGER` (aks holda avtoinkrement ishlamaydi).
+* `mysqlclient` **ataylab ishlatilmaydi** — C kompilyator talab qiladi va
+  toza konteynerda butun `pip install` ni uzadi. Qayta qo'shmang.
 
-* `DB_URL` → `mysql+aiomysql://...` — bot runtime'i (async SQLAlchemy).
-* `DB_SYNC_URL` → `mysql+pymysql://...` — faqat Alembic migratsiyalari.
-
-`mysqlclient` **ataylab ishlatilmaydi**: u C kompilyator va MySQL header fayllarini
-talab qiladi, CI va konteynerlarda o'rnatilmaydi. Uni qayta qo'shmang.
-
-## Bilib qo'yish kerak bo'lgan cheklovlar
-
-* **FFmpeg web sessiyalarida o'rnatilmagan.** yt-dlp postprocessing'ini uchdan-uchgacha
-  sinab bo'lmaydi — bunday kodni unit test bilan (mock orqali) qoplang.
-* **MySQL serveri yo'q.** Haqiqiy DB ulanishini talab qiladigan testlar yozmang;
-  repozitoriy qatlamini mock qiling yoki SQLite bilan sinang.
-* `analysis_reports/` — `test.py` tomonidan generatsiya qilingan ~460 KB matn.
-  **Bu papkani o'qimang va grep qilmang** — u kod emas, kontekstni behuda to'ldiradi.
+Model o'zgartirsangiz migratsiya yozing; `alembic check` buni tekshiradi va
+`tests/integration/test_migrations.py` CI'da yiqiladi.
 
 ## Xavfsizlik qoidalari
 
 * `.env` faylini hech qachon o'qimang, ko'rsatmang yoki commit qilmang.
-* Loglarda token/parol chiqmasligi kerak: `SecretStr` ishlating,
-  `setup_logging(..., diagnose=True)` ni ishlab chiqarishda yoqmang.
-* Yangi bog'liqlik qo'shsangiz, versiyani qat'iy qadab (`==`) qo'ying.
+* `setup_logging(..., diagnose=True)` ni ishlab chiqarishda yoqmang — u
+  traceback ichidagi tokenlarni log fayliga yozadi.
+* Foydalanuvchidan kelgan qiymatlar (ayniqsa `media_id`) fayl nomiga yoki
+  jarayon argumentiga tushishidan oldin qat'iy tekshiriladi.
+* ffmpeg qobiqsiz chaqiriladi (`create_subprocess_exec`, argumentlar ro'yxati).
+* Yangi bog'liqlik versiyasini qat'iy qadang (`==`).
 
 ## Git
 

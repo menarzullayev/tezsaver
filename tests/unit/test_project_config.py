@@ -1,0 +1,146 @@
+"""Loyiha konfiguratsiya fayllari izchilmi?
+
+CI, `pyproject.toml` va `.gitignore` — bular buzilganda muammo kech
+aniqlanadi, shuning uchun ular ham sinovdan o'tkaziladi.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from app.config.settings import BASE_DIR
+
+pytestmark = pytest.mark.unit
+
+CI_PATH = BASE_DIR / ".github" / "workflows" / "ci.yml"
+
+
+def _ci() -> dict[str, Any]:
+    return dict(yaml.safe_load(CI_PATH.read_text(encoding="utf-8")))
+
+
+def _pyproject() -> dict[str, Any]:
+    return tomllib.loads((BASE_DIR / "pyproject.toml").read_text(encoding="utf-8"))
+
+
+class TestContinuousIntegration:
+    def test_workflow_is_valid_yaml(self) -> None:
+        assert _ci()["jobs"]
+
+    def test_quality_job_runs_all_four_gates(self) -> None:
+        steps = _ci()["jobs"]["quality"]["steps"]
+        commands = " ".join(str(step.get("run", "")) for step in steps)
+        for gate in ("ruff format --check", "ruff check", "mypy", "pytest"):
+            assert gate in commands, f"CI'da '{gate}' darvozasi yo'q"
+
+    def test_redis_service_is_provided(self) -> None:
+        """Testlarda soxta Redis ishlatilmaydi — CI haqiqiy serverni ko'tarishi kerak."""
+        for job_name in ("quality", "slow-tests"):
+            services = _ci()["jobs"][job_name].get("services", {})
+            assert "redis" in services, f"{job_name}: Redis xizmati yo'q"
+
+    def test_ffmpeg_is_installed_in_ci(self) -> None:
+        """Kesish testlari ffmpeg'siz o'tkazib yuboriladi — bu yashirin bo'shliq."""
+        for job_name in ("quality", "slow-tests"):
+            steps = _ci()["jobs"][job_name]["steps"]
+            commands = " ".join(str(step.get("run", "")) for step in steps)
+            assert "ffmpeg" in commands, f"{job_name}: ffmpeg o'rnatilmaydi"
+
+    def test_slow_tests_have_their_own_job(self) -> None:
+        """Yuklama testlari har push'da emas, alohida ishda bajarilishi kerak."""
+        steps = _ci()["jobs"]["slow-tests"]["steps"]
+        commands = " ".join(str(step.get("run", "")) for step in steps)
+        assert "-m slow" in commands
+
+    def test_secret_leak_check_exists(self) -> None:
+        commands = " ".join(str(step.get("run", "")) for step in _ci()["jobs"]["secrets"]["steps"])
+        assert ".env" in commands
+
+    def test_matrix_covers_supported_python_versions(self) -> None:
+        versions = _ci()["jobs"]["quality"]["strategy"]["matrix"]["python-version"]
+        assert "3.11" in versions and "3.12" in versions
+
+    def test_actions_are_not_on_deprecated_node_versions(self) -> None:
+        """Node 20 ga tayangan action'lar ogohlantirish beradi."""
+        text = CI_PATH.read_text(encoding="utf-8")
+        assert "actions/checkout@v4" not in text
+        assert "actions/setup-python@v5" not in text
+
+
+class TestPytestConfiguration:
+    def test_every_marker_is_declared(self) -> None:
+        """`--strict-markers` yoqilgan — e'lon qilinmagan marker testni yiqitadi."""
+        declared = {
+            line.split(":", 1)[0].strip()
+            for line in _pyproject()["tool"]["pytest"]["ini_options"]["markers"]
+        }
+        expected = {
+            "unit",
+            "integration",
+            "e2e",
+            "smoke",
+            "regression",
+            "load",
+            "stress",
+            "spike",
+            "soak",
+            "security",
+            "abuse",
+            "recovery",
+            "chaos",
+            "compatibility",
+        }
+        assert expected <= declared, f"e'lon qilinmagan: {sorted(expected - declared)}"
+
+    def test_strict_mode_is_enabled(self) -> None:
+        addopts = _pyproject()["tool"]["pytest"]["ini_options"]["addopts"]
+        assert "--strict-markers" in addopts
+        assert "--strict-config" in addopts
+
+    def test_slow_tests_are_excluded_by_default(self) -> None:
+        addopts = _pyproject()["tool"]["pytest"]["ini_options"]["addopts"]
+        assert "not slow" in addopts
+
+
+class TestMypyConfiguration:
+    def test_untyped_definitions_are_rejected(self) -> None:
+        assert _pyproject()["tool"]["mypy"]["disallow_untyped_defs"] is True
+
+    def test_both_app_and_tests_are_checked(self) -> None:
+        files = _pyproject()["tool"]["mypy"]["files"]
+        assert "app" in files and "tests" in files
+
+
+class TestGitIgnore:
+    @pytest.mark.parametrize("pattern", [".venv", "data/", "logs/", ".env", "__pycache__"])
+    def test_generated_paths_are_ignored(self, pattern: str) -> None:
+        text = (BASE_DIR / ".gitignore").read_text(encoding="utf-8")
+        assert any(pattern in line for line in text.splitlines())
+
+    def test_env_example_is_not_ignored(self) -> None:
+        """Namuna fayl repozitoriyda qolishi kerak."""
+        text = (BASE_DIR / ".gitignore").read_text(encoding="utf-8")
+        assert "!.env.example" in text
+
+
+class TestPaths:
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "app/main.py",
+            "alembic.ini",
+            "migrations/env.py",
+            "requirements.txt",
+            "requirements-dev.txt",
+            ".env.example",
+            "CLAUDE.md",
+            "README.md",
+        ],
+    )
+    def test_expected_file_exists(self, path: str) -> None:
+        assert (BASE_DIR / Path(path)).exists(), f"{path} topilmadi"

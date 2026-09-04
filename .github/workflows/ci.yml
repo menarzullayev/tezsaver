@@ -18,6 +18,21 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12"]
 
+    services:
+      # Testlarda soxta Redis ishlatilmaydi — haqiqiy server ko'tariladi.
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6399:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      TEST_REDIS_URL: redis://localhost:6399/15
+
     steps:
       - uses: actions/checkout@v7
 
@@ -29,6 +44,9 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             requirements-dev.txt
+
+      - name: ffmpeg o'rnatish
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Bog'liqliklarni o'rnatish
         run: |
@@ -44,8 +62,53 @@ jobs:
       - name: Tip tekshiruvi (mypy)
         run: mypy
 
-      - name: Testlar (pytest)
+      - name: Testlar (tez)
         run: pytest -q --cov=app --cov-report=term-missing
+
+      - name: Smoke tekshiruvi
+        run: pytest -q -m smoke --override-ini="addopts="
+
+  slow-tests:
+    name: Yuklama va chidamlilik testlari
+    runs-on: ubuntu-latest
+    # Sekin testlar har push'da emas, faqat master'da ishlaydi.
+    if: github.ref == 'refs/heads/master'
+
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6399:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      TEST_REDIS_URL: redis://localhost:6399/15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: ffmpeg o'rnatish
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Bog'liqliklarni o'rnatish
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Load, stress, spike, soak va migratsiya testlari
+        run: pytest -q -m slow --override-ini="addopts="
 
   secrets:
     name: Maxfiy ma'lumot sizib chiqmaganini tekshirish
@@ -60,3 +123,11 @@ jobs:
             exit 1
           fi
           echo "OK: .env repozitoriyda yo'q."
+
+      - name: "Ma'lumotlar bazasi fayllari commit qilinmaganini tekshirish"
+        run: |
+          if git ls-files '*.db' '*.sqlite' '*.sqlite3' | grep -q .; then
+            echo "::error::Baza fayllari repozitoriyga qo'shilgan."
+            exit 1
+          fi
+          echo "OK: baza fayllari yo'q."

@@ -1,26 +1,40 @@
 # TezSaver_Bot
 
-Telegram bot — YouTube, Instagram va boshqa platformalardan video hamda audio yuklab beradi.
+Telegram bot: YouTube, Instagram, TikTok, VK, X (Twitter), Facebook va
+Pinterest'dan video va musiqa yuklab beradi.
 
-> **Holat:** erta bosqich. Hozircha konfiguratsiya qatlami, testlar va ishlab chiqish
-> infratuzilmasi tayyor. Bot mantig'i (handler'lar, DB modellari, yuklovchi servis)
-> hali yozilmagan.
+## Nima bilan ajralib turadi
 
-## Texnologiyalar
+Bozordagi 17 ta raqobatchi bot o'lchab chiqilgan
+([`docs/research/`](docs/research/)). Quyidagilar ularning **birortasida ham
+yo'q** yoki faqat bittasida bor:
 
-| Soha | Kutubxona |
-| --- | --- |
-| Telegram API | `aiogram` 3 |
-| Ma'lumotlar bazasi | `SQLAlchemy` 2 (async) + MySQL (`aiomysql`), migratsiyalar — `alembic` |
-| Media | `yt-dlp`, `ffmpeg-python`, `Pillow` |
-| Konfiguratsiya | `pydantic-settings`, `python-dotenv` |
-| Loglash | `loguru`, `rich` |
+* **Yuklashlar tarixi** — nima yuklaganingizni ko'rasiz va bir bosishda
+  qaytadan olasiz (keshdan, ya'ni bir zumda)
+* **Instagram karusel** — barcha elementlar, faqat birinchisi emas
+* **Sifat eslab qolinishi** — bir marta tanlaysiz, keyin so'ralmaydi
+* **Video kesish** — `00:30 – 01:15`, aniq oraliq bilan
+
+## Barcha sozlamalar admin ixtiyorida
+
+`.env` da faqat 14 ta qiymat bor — bazaga va Redis'ga ulanish uchun.
+Qolgan **40 ta sozlama** bazada saqlanadi va Telegram admin paneli orqali
+ish vaqtida o'zgartiriladi: limitlar, narxlar, gate slotlari, sifatlar,
+platformalar ro'yxati, reklama siyosati, til va boshqalar. Botni qayta ishga
+tushirish shart emas.
+
+```
+/admin → ⚙️ Sozlamalar → limits → free_daily_downloads → ✏️ → 25
+```
 
 ## Talablar
 
-* Python **3.11+**
-* MySQL 8 serveri
-* FFmpeg (`ffmpeg` `PATH` da bo'lishi yoki `FFMPEG_BINARY_PATH` ko'rsatilishi kerak)
+* Python 3.11+
+* MySQL 8+
+* Redis 7+
+* FFmpeg (kesish va format birlashtirish uchun)
+* Ixtiyoriy: lokal [`telegram-bot-api`](https://github.com/tdlib/telegram-bot-api)
+  — 50 MB o'rniga 2 GB gacha fayl yuborish uchun
 
 ## O'rnatish
 
@@ -28,65 +42,65 @@ Telegram bot — YouTube, Instagram va boshqa platformalardan video hamda audio 
 git clone https://github.com/menarzullayev/tezsaver.git
 cd tezsaver
 
-python3 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-
-pip install -r requirements-dev.txt   # ishlab chiqish uchun
-# yoki faqat ishlatish uchun:  pip install -r requirements.txt
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
 
 cp .env.example .env
+# BOT_TOKEN va BOOTSTRAP_ADMIN_IDS ni to'ldiring
+
+alembic upgrade head
+python -m app.main
 ```
-
-So'ng `.env` faylida kamida `BOT_TOKEN` ni to'ldiring (BotFather'dan olinadi) va
-ma'lumotlar bazasi URL'larini o'zingizning serveringizga moslang.
-
-## Konfiguratsiya
-
-Barcha sozlamalar `.env` orqali beriladi — to'liq ro'yxat va izohlar
-[`.env.example`](.env.example) faylida. Kod ichida:
-
-```python
-from app.config.settings import get_settings
-
-settings = get_settings()
-print(settings.MEDIA_DOWNLOAD_DIR)
-```
-
-Ikkita ma'lumotlar bazasi URL'i bor:
-
-* `DB_URL` — `mysql+aiomysql://…`, bot runtime'i uchun (asinxron).
-* `DB_SYNC_URL` — `mysql+pymysql://…`, faqat Alembic migratsiyalari uchun.
 
 ## Ishlab chiqish
 
 ```bash
-ruff format .        # formatlash
-ruff check --fix .   # linting
-mypy                 # tip tekshiruvi
-pytest -q            # testlar
+pip install -r requirements-dev.txt
+docker run -d --name tezsaver-redis -p 6399:6379 redis:7-alpine
+
+ruff format . && ruff check --fix . && mypy && pytest -q
 ```
 
-To'rttasi ham CI'da tekshiriladi — commit'dan oldin lokalda ishga tushiring.
+### Testlar
 
-## Loyiha tuzilmasi
+Testlarda **mock va stub ishlatilmaydi**: haqiqiy SQLite bazasi, haqiqiy
+Redis serveri, haqiqiy ffmpeg va Bot API ni amalga oshiruvchi haqiqiy HTTP
+server ishlatiladi.
 
-```
-app/
-  config/settings.py     # pydantic-settings asosidagi konfiguratsiya
-tests/                   # pytest testlari
-docs/                    # tahliliy hujjatlar
-analysis_reports/        # test.py generatsiya qilgan kutubxona tahlillari (kod emas)
-test.py                  # yordamchi skript: kutubxona API'sini tahlil qiladi
-.claude/                 # Claude Code sozlamalari va SessionStart hook'i
+| Toifa | Nimani tekshiradi |
+| --- | --- |
+| `unit` | Bitta funksiya to'g'ri ishlaydimi |
+| `integration` | Komponentlar birga ishlaydimi |
+| `e2e` | Foydalanuvchi oqimi boshidan oxirigacha |
+| `smoke` | Deploymentdan keyin asosiy narsalar tirikmi |
+| `regression` | Tuzatilgan xatolik qaytmadimi |
+| `load` / `stress` / `spike` / `soak` | Yuklama ostida va uzoq ishlashda |
+| `security` | Hujumlarga chidamlilik |
+| `abuse` | Spam va suiiste'molga qarshi himoya |
+| `recovery` / `chaos` | Uzilish va tiklanish |
+| `compatibility` | Turli baza dialektlari va muhitlar |
+
+```bash
+pytest -q                                    # tez testlar
+pytest -m security -q                        # bitta toifa
+pytest -m slow --override-ini="addopts="     # yuklama testlari
 ```
 
 ## Hujjatlar
 
-* [**Professional Telegram botlar qanday qurilyapti**](docs/professional-bot-arxitekturasi.md) —
-  dunyo amaliyoti bo'yicha tadqiqot: Telegram platformasi cheklovlari, arxitektura
-  naqshlari, yt-dlp bilan ishlashning nozik joylari, to'lov siyosati, huquqiy xavflar
-  va loyihamiz uchun bosqichma-bosqich yo'l xaritasi.
+* [`docs/`](docs/) — 10 bosqichli loyiha hujjatlari (vision → operations)
+* [`docs/07-adr/`](docs/07-adr/) — 20 ta arxitektura qarori
+* [`docs/research/`](docs/research/) — raqobatchilar tahlili
 
-## Litsenziya
+## Loyiha tuzilishi
 
-Litsenziya hali belgilanmagan.
+```
+app/
+├── config/     registry.py — 40 ta dinamik sozlama; settings.py — 14 ta bootstrap
+├── core/       baza, Redis, xatoliklar, xizmatlar konteyneri
+├── models/     10 ta ORM modeli
+├── services/   sozlamalar, kesh, limitlar, gate, yuklovchi, ffmpeg
+├── handlers/   start, yuklash, gate, sozlamalar, tarix, PRO, admin
+├── i18n/       uz / ru / en
+└── main.py     entrypoint
+```
