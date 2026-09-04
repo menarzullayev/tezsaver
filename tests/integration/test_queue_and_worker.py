@@ -13,6 +13,7 @@ import pytest
 from aiogram import Bot
 from redis.asyncio import Redis
 
+from app.config.settings import BootstrapSettings
 from app.core.container import QUEUE_NAME, Container
 from app.services.queue_service import QueueService
 from app.services.settings_service import SettingsService
@@ -224,3 +225,55 @@ class TestWorkerSettings:
         from app.worker import WorkerSettings
 
         assert WorkerSettings.job_timeout > get_spec("limits.job_timeout_seconds").default
+
+
+class TestWorkerLifecycle:
+    """Worker startup/shutdown va Redis sozlamalari."""
+
+    async def test_startup_builds_container(
+        self, bootstrap_settings: BootstrapSettings, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """startup xizmatlar konteynerini quradi va ctx ga joylaydi."""
+        import app.worker as worker_module
+
+        # get_settings va make_bot ni test bootstrap'iga yo'naltiramiz.
+        monkeypatch.setattr(worker_module, "get_settings", lambda: bootstrap_settings)
+
+        ctx: dict[str, object] = {}
+        await worker_module.startup(ctx)
+        try:
+            assert "container" in ctx
+            assert "bot" in ctx
+            assert "bootstrap" in ctx
+        finally:
+            await worker_module.shutdown(ctx)
+
+    async def test_shutdown_is_safe_without_startup(self) -> None:
+        """shutdown bo'sh ctx bilan ham xatosiz ishlashi kerak."""
+        import app.worker as worker_module
+
+        await worker_module.shutdown({})
+
+    async def test_redis_settings_come_from_env(
+        self, bootstrap_settings: BootstrapSettings, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import app.worker as worker_module
+
+        monkeypatch.setattr(worker_module, "get_settings", lambda: bootstrap_settings)
+        settings = worker_module.WorkerSettings.redis_settings
+        assert settings.host in ("localhost", "127.0.0.1")
+
+
+class TestWorkerEdit:
+    """Kutish xabarini yangilash — Telegram xatosida yangi xabar yuboradi."""
+
+    async def test_edit_falls_back_to_send(
+        self, container: Container, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        """editMessageText yiqilsa, sendMessage bilan xabar yetkaziladi."""
+        from app.worker import _edit
+
+        telegram_state.fail("editMessageText", 400, "message to edit not found")
+        await _edit(bot, chat_id=555, message_id=999, text="xabar")
+
+        assert [m for m in telegram_state.sent if m.method == "sendMessage"]
