@@ -21,7 +21,12 @@ pytestmark = [pytest.mark.e2e, pytest.mark.requires_redis]
 
 USER = 960_007
 OTHER = 960_008
-REEL = "https://www.instagram.com/reel/DcyToM_IdCv/"
+#: Ataylab mavjud bo'lmagan reel. Kesh testlari uni to'g'ridan-to'g'ri
+#: `cache.store` bilan urug'lantiradi, ya'ni tarmoq kerak emas. Kesh bo'sh
+#: holatni sinaydigan test esa yt-dlp'ning muvaffaqiyatsizligiga tayanadi —
+#: haqiqiy havola bo'lsa u chinakam yuklab olardi va tez testlar tarmoqqa
+#: chiqib ketardi.
+REEL = "https://www.instagram.com/reel/Cxxxxxxxxxx/"
 
 
 def _texts(state: TelegramState, chat_id: int) -> list[str]:
@@ -54,7 +59,7 @@ async def _make_history(dispatcher: Dispatcher, bot: Bot, container: Container, 
     """
     await container.cache.store(
         platform="instagram",
-        media_id="DcyToM_IdCv",
+        media_id="Cxxxxxxxxxx",
         quality="720p",
         file_id="HISTORY-VIDEO",
         title="Sinov",

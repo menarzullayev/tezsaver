@@ -469,6 +469,16 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         ),
     ),
     _spec(
+        key="downloader.impersonate_target",
+        type=SettingType.STR,
+        default="chrome",
+        category="downloader",
+        description=(
+            "curl-cffi taqlid qiladigan brauzer (Instagram/TikTok uchun). "
+            "Masalan: chrome, chrome-110, safari, edge."
+        ),
+    ),
+    _spec(
         key="downloader.impersonate_required",
         type=SettingType.BOOL,
         default=True,

@@ -188,6 +188,25 @@ class Extractor:
             "outtmpl": outtmpl or str(self._download_dir / "%(id)s.%(ext)s"),
         }
 
+        if platform in IMPERSONATE_PLATFORMS and await self._settings.get_bool(
+            "downloader.impersonate_required"
+        ):
+            # curl-cffi orqali brauzer TLS imzosini taqlid qilish. Usiz
+            # Instagram va TikTok ekstraktorlari ishlamaydi.
+            #
+            # `for_probe` tekshiruvidan OLDIN turishi shart: probe har
+            # havola uchun birinchi tarmoq so'rovi va TikTok uni
+            # taqlidsiz TLS darajasida uzadi.
+            #
+            # Qiymat `ImpersonateTarget` bo'lishi SHART: yt-dlp uni
+            # `is_supported_target` ichida `assert isinstance(...)` bilan
+            # tekshiradi va satr berilsa `AssertionError` bilan yiqiladi.
+            from yt_dlp.networking.impersonate import ImpersonateTarget
+
+            options["impersonate"] = ImpersonateTarget.from_str(
+                await self._settings.get_str("downloader.impersonate_target")
+            )
+
         if for_probe:
             options["skip_download"] = True
             return options
@@ -203,13 +222,6 @@ class Extractor:
             ]
         else:
             options["merge_output_format"] = "mp4"
-
-        if platform in IMPERSONATE_PLATFORMS and await self._settings.get_bool(
-            "downloader.impersonate_required"
-        ):
-            # curl-cffi orqali brauzer TLS imzosini taqlid qilish. Usiz
-            # Instagram va TikTok ekstraktorlari ishlamaydi.
-            options["impersonate"] = "chrome"
 
         return options
 

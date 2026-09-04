@@ -82,7 +82,10 @@ class TestImpersonation:
         self, extractor: Extractor, platform: str
     ) -> None:
         options = await extractor.build_options(platform=platform, quality="720p")
-        assert options.get("impersonate") == "chrome"
+        # Satr bilan solishtirish yaroqsiz edi: yt-dlp `ImpersonateTarget`
+        # kutadi va satr berilsa `AssertionError` bilan yiqiladi. Bu test
+        # aynan o'sha nuqsonni qadab qo'ygan edi.
+        assert options["impersonate"].client == "chrome"
 
     @pytest.mark.parametrize("platform", ["youtube", "vk", "twitter", "facebook", "pinterest"])
     async def test_not_used_where_unnecessary(self, extractor: Extractor, platform: str) -> None:
@@ -330,3 +333,63 @@ class TestSizeMatchesWhatYtDlpPicks:
             ),
         )
         assert estimate_quality_sizes(info, ["720p"])["720p"] == "11.0 MB"
+
+
+class TestImpersonationOptions:
+    """Instagram/TikTok uchun brauzer taqlidi to'g'ri berilishi kerak.
+
+    Ikkala nuqson ham 2026-09-04 da, birinchi jonli Instagram yuklashida
+    topildi — 796 test ularni ko'rmagan edi, chunki testlar `impersonate`
+    qiymatining faqat borligini tekshirardi, tipini va qayerda qo'yilishini
+    emas.
+    """
+
+    async def test_target_is_an_object_not_a_string(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        """yt-dlp `assert isinstance(target, ImpersonateTarget)` qiladi.
+
+        Satr berilsa butun yuklash `AssertionError` bilan yiqilardi.
+        """
+        from yt_dlp.networking.impersonate import ImpersonateTarget
+
+        extractor = Extractor(settings_service, tmp_path)
+        options = await extractor.build_options(platform="instagram", quality="720p")
+        assert isinstance(options["impersonate"], ImpersonateTarget)
+
+    async def test_probe_also_impersonates(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        """Probe har havola uchun birinchi tarmoq so'rovi.
+
+        Ilgari `for_probe` bloki `impersonate` dan oldin qaytardi, ya'ni probe
+        taqlidsiz ketardi va TikTok uni TLS darajasida uzardi.
+        """
+        extractor = Extractor(settings_service, tmp_path)
+        options = await extractor.build_options(platform="tiktok", quality="720p", for_probe=True)
+        assert "impersonate" in options, "probe taqlidsiz ketyapti"
+
+    async def test_target_comes_from_settings(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        """Taqlid qilinadigan brauzer reyestrdan olinadi, kodda emas."""
+        await settings_service.set("downloader.impersonate_target", "safari")
+        extractor = Extractor(settings_service, tmp_path)
+        options = await extractor.build_options(platform="instagram", quality="720p")
+        assert options["impersonate"].client == "safari"
+
+    async def test_youtube_does_not_impersonate(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        """YouTube taqlid talab qilmaydi — bekorga qo'shilmasin."""
+        extractor = Extractor(settings_service, tmp_path)
+        options = await extractor.build_options(platform="youtube", quality="720p")
+        assert "impersonate" not in options
+
+    async def test_can_be_disabled_from_settings(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        await settings_service.set("downloader.impersonate_required", False)
+        extractor = Extractor(settings_service, tmp_path)
+        options = await extractor.build_options(platform="instagram", quality="720p")
+        assert "impersonate" not in options

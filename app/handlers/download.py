@@ -124,7 +124,8 @@ async def _offer_quality(
     sizes: dict[str, str] = {}
 
     try:
-        info = await container.extractor.probe(parsed.canonical_url, platform=parsed.platform)
+        # canonical emas, original: qisqa havolalar uchun canonical mavjud emas.
+        info = await container.extractor.probe(parsed.original_url, platform=parsed.platform)
         title = info.title or title
         sizes = estimate_quality_sizes(info, offered)
     except TezSaverError:

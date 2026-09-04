@@ -220,8 +220,13 @@ class DownloadService:
 
         async with self._limits.job_slot(tg_id, is_pro=is_pro):
             try:
+                # Foydalanuvchi yuborgan URL beriladi, canonical emas: canonical
+                # faqat identifikatsiya uchun quriladi va qisqa havolalarda
+                # mavjud bo'lmagan manzilga aylanadi (`vt.tiktok.com/ABC` →
+                # `tiktok.com/video/ABC`). yt-dlp barcha haqiqiy shakllarni
+                # o'zi taniydi va yo'naltirishlarni kuzatadi.
                 downloaded = await self._extractor.download_all(
-                    parsed.canonical_url, platform=parsed.platform, quality=quality
+                    parsed.original_url, platform=parsed.platform, quality=quality
                 )
             except Exception as exc:
                 await self._record_finish(
