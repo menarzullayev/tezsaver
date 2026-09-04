@@ -108,7 +108,13 @@ jobs:
           pip install -r requirements-dev.txt
 
       - name: Load, stress, spike, soak va migratsiya testlari
-        run: pytest -q -m slow --override-ini="addopts="
+        run: pytest -q -m "slow and not network" --override-ini="addopts="
+
+      - name: Haqiqiy tarmoqli yuklash testlari (yiqilsa ogohlantiradi, bloklamaydi)
+        # Tarmoqli testlar tashqi platformalarga bog'liq (havola eskirishi mumkin),
+        # shuning uchun ular CI'ni bloklamaydi — faqat ogohlantiradi.
+        continue-on-error: true
+        run: pytest -q -m network --override-ini="addopts="
 
   secrets:
     name: Maxfiy ma'lumot sizib chiqmaganini tekshirish

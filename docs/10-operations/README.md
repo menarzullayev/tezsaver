@@ -33,7 +33,26 @@ Fallback yo'qligi sababli ekstraktor buzilishi botni to'xtatadi. Shuning uchun:
 | 5 | Navbat uzunligi | doimiy | o'ssa — worker qo'shish |
 | 6 | Disk (yuklab olingan fayllar) | doimiy | tozalash siyosati kerak |
 
-### 3-band uchun tayyor tekshiruv
+### Kunlik smoke-test — tayyor buyruq
+
+Asosiy oqim (yt-dlp bilan haqiqiy yuklash + ffmpeg birlashtiruvi) `network`
+toifasidagi testlar bilan qoplangan. Kunlik cron shuni ishga tushiradi:
+
+```bash
+pytest -m network --override-ini="addopts="
+```
+
+Bu testlar tekshiradi:
+* impersonate target'lar soni > 0 **va** curl-cffi haqiqiy TLS so'rov yubora oladi
+  (faqat ro'yxatni emas — Instagram/TikTok aynan shunga tayanadi);
+* YouTube'dan haqiqiy yuklash: fayl hajmi, davomiyligi, formati;
+* ffmpeg bestvideo+bestaudio ni birlashtirib, natijada audio oqimi borligi;
+* mavjud bo'lmagan media aniq `MediaNotFoundError` berishi.
+
+TikTok/Instagram testlari havola eskirsa o'tkazib yuboriladi (skip), yiqilmaydi
+— bu tarmoq holati, kod xatosi emas.
+
+### 3-band uchun tez tekshiruv (deploy'da)
 
 ```python
 from yt_dlp import YoutubeDL
@@ -43,7 +62,8 @@ with YoutubeDL({"quiet": True}) as ydl:
 assert n > 0, "curl-cffi yo'q — Instagram/TikTok ishlamaydi"
 ```
 
-2026-09-04 holatiga: **31 ta target** mavjud.
+2026-09-04 holatiga: **31 ta target** mavjud va impersonation TLS so'rovi
+tasdiqlandi (example.com → 200).
 
 ## Tashqi to'lov sahifasi
 

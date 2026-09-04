@@ -55,7 +55,14 @@ class TestContinuousIntegration:
         """Yuklama testlari har push'da emas, alohida ishda bajarilishi kerak."""
         steps = _ci()["jobs"]["slow-tests"]["steps"]
         commands = " ".join(str(step.get("run", "")) for step in steps)
-        assert "-m slow" in commands
+        assert "slow" in commands
+
+    def test_network_tests_run_but_do_not_block(self) -> None:
+        """Tarmoqli testlar CI'da bor, lekin yiqilsa bloklamaydi (havola eskiradi)."""
+        steps = _ci()["jobs"]["slow-tests"]["steps"]
+        network_step = next((s for s in steps if "-m network" in str(s.get("run", ""))), None)
+        assert network_step is not None, "CI'da network testlari yo'q"
+        assert network_step.get("continue-on-error") is True
 
     def test_secret_leak_check_exists(self) -> None:
         commands = " ".join(str(step.get("run", "")) for step in _ci()["jobs"]["secrets"]["steps"])
@@ -94,6 +101,7 @@ class TestPytestConfiguration:
             "recovery",
             "chaos",
             "compatibility",
+            "network",
         }
         assert expected <= declared, f"e'lon qilinmagan: {sorted(expected - declared)}"
 

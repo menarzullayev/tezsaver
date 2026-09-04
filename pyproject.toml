@@ -72,7 +72,7 @@ minversion = "8.0"
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
-addopts = "-ra --strict-markers --strict-config -m 'not slow'"
+addopts = "-ra --strict-markers --strict-config -m 'not slow and not network'"
 markers = [
     "unit: bitta funksiya yoki sinfning izolyatsiyalangan sinovi",
     "integration: bir nechta komponentning birgalikda ishlashi",
@@ -88,6 +88,7 @@ markers = [
     "recovery: bog'liqlik qaytganda tiklanish",
     "chaos: kutilmagan uzilishlarga javob",
     "compatibility: turli muhit va mijozlarda ishlash",
+    "network: haqiqiy tashqi tarmoq (yt-dlp bilan haqiqiy yuklash) talab qiladi",
     "slow: sekin test (standart ishga tushirishda o'tkazib yuboriladi)",
     "requires_redis: haqiqiy Redis serveri talab qilinadi",
 ]
