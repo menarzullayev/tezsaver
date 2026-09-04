@@ -434,16 +434,17 @@ async def available_impersonate_targets() -> int:
 def estimate_quality_sizes(info: MediaInfo, offered: list[str]) -> dict[str, str]:
     """Har bir taklif qilingan sifat uchun taxminiy hajmni matn ko'rinishida qaytaradi.
 
-    Video sifat uchun: shu balandlikdagi eng katta video formati + eng katta
-    audio (ular birlashtiriladi). Faqat taxmin — `@Gozilla_bot` kabi
-    foydalanuvchiga tanlashdan oldin fikr berish uchun.
+    Hajm `QUALITY_FORMATS` dagi `bestvideo[height<=N]+bestaudio` selektori
+    aslida qaysi formatni oladi — o'shanga qarab hisoblanadi. yt-dlp formatlarni
+    yomondan yaxshiga qarab tartiblaydi va `best*` **oxirgi mos** formatni
+    tanlaydi, eng kattasini emas. Ilgari bu yerda `max(filesize)` ishlatilardi
+    va u H.264 nusxasini olardi, holbuki yt-dlp samaraliroq VP9/AV1 ni yuklaydi
+    — natijada 1080p uchun 80.5 MB ko'rsatilib, haqiqatda 32.3 MB tushardi.
 
     Hajmi noma'lum sifatlar natijaga kiritilmaydi — tugmada hajm ko'rsatilmaydi.
     """
-    audio_size = max(
-        (f.filesize for f in info.formats if f.is_audio_only and f.filesize),
-        default=0,
-    )
+    audio_formats = [f for f in info.formats if f.is_audio_only and f.filesize]
+    audio_size = audio_formats[-1].filesize or 0 if audio_formats else 0
 
     sizes: dict[str, str] = {}
     for quality in offered:
@@ -458,12 +459,12 @@ def estimate_quality_sizes(info: MediaInfo, offered: list[str]) -> dict[str, str
             continue
 
         candidates = [
-            f.filesize
+            f
             for f in info.formats
             if not f.is_audio_only and f.height and f.height <= height and f.filesize
         ]
         if candidates:
-            sizes[quality] = _format_size(max(candidates) + audio_size)
+            sizes[quality] = _format_size((candidates[-1].filesize or 0) + audio_size)
     return sizes
 
 

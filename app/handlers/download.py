@@ -6,6 +6,7 @@ import asyncio
 from pathlib import Path
 
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import Audio, CallbackQuery, FSInputFile, Message, Video
 from aiogram.utils.media_group import MediaGroupBuilder
 from loguru import logger
@@ -181,7 +182,6 @@ async def handle_quality_choice(
         original_url=pending.url,
     )
     await callback.answer()
-    await callback.message.edit_text(t("download.working"))
     await _run_download(
         notice=callback.message,
         container=container,
@@ -238,7 +238,6 @@ async def handle_gate_check(
         )
         return
 
-    await callback.message.edit_text(t("download.working"))
     await _run_download(
         notice=callback.message,
         container=container,
@@ -293,6 +292,22 @@ async def handle_redownload(
     )
 
 
+async def _set_notice(notice: Message, text: str) -> None:
+    """Kutish xabarini yangilaydi.
+
+    Telegram matn va klaviatura aynan bir xil bo'lsa `edit_text` ni xato bilan
+    rad etadi. Bu yerda holat o'tishlari bir necha yo'ldan kelgani uchun ayni
+    matn ikki marta yozilishi mumkin — bunday takror xatolik emas, shunchaki
+    o'zgarish yo'q.
+    """
+    try:
+        await notice.edit_text(text)
+    except TelegramBadRequest as exc:
+        if "message is not modified" not in str(exc):
+            raise
+        logger.debug("Kutish xabari o'zgarmadi: {}", text)
+
+
 async def _run_download(
     *,
     notice: Message,
@@ -323,10 +338,10 @@ async def _run_download(
         language=t.language,
     )
     if queued is not None:
-        await notice.edit_text(t("download.queued"))
+        await _set_notice(notice, t("download.queued"))
         return
 
-    await notice.edit_text(t("download.working"))
+    await _set_notice(notice, t("download.working"))
 
     try:
         result = await container.downloads.execute(

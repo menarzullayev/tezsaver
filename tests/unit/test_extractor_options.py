@@ -264,3 +264,69 @@ class TestUploadLimitGuard:
         await container.settings.set("limits.max_file_size_mb", 2000)
         options = await container.extractor.build_options(platform="youtube", quality="720p")
         assert options["max_filesize"] == 50 * 1_048_576
+
+
+class TestSizeMatchesWhatYtDlpPicks:
+    """Ko'rsatilgan hajm haqiqatan yuklanadigan fayl hajmi bo'lishi kerak.
+
+    Topilgan sana: 2026-09-04, birinchi jonli yuklashda. Picker 1080p uchun
+    80.5 MB deb ko'rsatgan, haqiqatda 32.3 MB tushgan. Sabab: bu yerda
+    `max(filesize)` olinardi (H.264 nusxasi), yt-dlp esa `bestvideo` bilan
+    ro'yxatdagi **oxirgi** — samaraliroq VP9/AV1 — formatni yuklaydi.
+
+    yt-dlp formatlarni yomondan yaxshiga qarab tartiblaydi, shuning uchun
+    to'g'ri javob "eng katta" emas, "oxirgi mos".
+    """
+
+    @staticmethod
+    def _info() -> MediaInfo:
+        """Bir balandlikda ikki kodek: katta H.264, keyin kichik VP9."""
+        from app.services.extractor import MediaFormat, MediaInfo
+
+        return MediaInfo(
+            media_id="x",
+            title="Sinov",
+            duration_s=213,
+            thumbnail=None,
+            uploader="A",
+            view_count=100,
+            is_live=False,
+            formats=(
+                MediaFormat("140", "audio-katta", "m4a", 5_000_000, None, True),
+                MediaFormat("251", "audio-yaxshi", "webm", 3_000_000, None, True),
+                MediaFormat("137", "1080p h264", "mp4", 90_000_000, 1080, False),
+                MediaFormat("248", "1080p vp9", "webm", 30_000_000, 1080, False),
+            ),
+        )
+
+    def test_picks_last_format_not_largest(self) -> None:
+        from app.services.extractor import estimate_quality_sizes
+
+        sizes = estimate_quality_sizes(self._info(), ["1080p"])
+        # 30 MB video + 3 MB audio = 33 MB; "max" mantiqi 95 MB berardi.
+        assert sizes["1080p"] == "31.5 MB"
+
+    def test_audio_also_uses_last_not_largest(self) -> None:
+        from app.services.extractor import estimate_quality_sizes
+
+        sizes = estimate_quality_sizes(self._info(), ["audio"])
+        assert sizes["audio"] == "2.9 MB"
+
+    def test_single_format_per_height_is_unchanged(self) -> None:
+        """Bitta format bo'lsa eski va yangi mantiq bir xil natija beradi."""
+        from app.services.extractor import MediaFormat, MediaInfo, estimate_quality_sizes
+
+        info = MediaInfo(
+            media_id="x",
+            title="T",
+            duration_s=10,
+            thumbnail=None,
+            uploader=None,
+            view_count=None,
+            is_live=False,
+            formats=(
+                MediaFormat("140", "audio", "m4a", 1_048_576, None, True),
+                MediaFormat("136", "720p", "mp4", 10_485_760, 720, False),
+            ),
+        )
+        assert estimate_quality_sizes(info, ["720p"])["720p"] == "11.0 MB"

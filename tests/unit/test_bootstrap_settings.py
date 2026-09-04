@@ -44,8 +44,13 @@ class TestImportSafety:
     def test_get_settings_wraps_validation_error(self, tmp_path: Path) -> None:
         """`get_settings()` xom pydantic xatosini `ConfigurationError` ga o'raydi.
 
-        Alohida jarayonda ishga tushiriladi, chunki `.env` yo'qligi va
-        `lru_cache` holati izolyatsiya talab qiladi.
+        Alohida jarayonda ishga tushiriladi, chunki `lru_cache` holati
+        izolyatsiya talab qiladi.
+
+        `BOT_TOKEN` ataylab yaroqsiz qilib beriladi. Ilgari test shunchaki
+        `.env` da token yo'qligiga tayanardi va shu sababli ishlaydigan
+        deploy'da yiqilardi — muhit o'zgaruvchisi `.env` dan ustun turadi,
+        shuning uchun natija endi mashinaga bog'liq emas.
         """
         script = "\n".join(
             [
@@ -60,7 +65,14 @@ class TestImportSafety:
         result = subprocess.run(  # noqa: S603 — sobit argumentlar, foydalanuvchi kiritmasi yo'q
             [sys.executable, "-c", script],
             cwd=tmp_path,
-            env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "PYTHONPATH": str(BASE_DIR)},
+            env={
+                "PATH": "/usr/bin:/bin",
+                "HOME": str(tmp_path),
+                "PYTHONPATH": str(BASE_DIR),
+                "BOT_TOKEN": "ikki-nuqtasiz-yaroqsiz-token",
+                "DATA_DIR": str(tmp_path / "data"),
+                "LOG_FILE_PATH": str(tmp_path / "logs" / "bot.log"),
+            },
             capture_output=True,
             text=True,
             timeout=60,
