@@ -25,6 +25,12 @@ allaqachon paritet. Quyidagilar esa **birortasida ham yo'q**:
 > yuklaganingizni eslab qoladi, to'liq qaytaradi va ustida ishlash imkonini
 > beradi.
 
+## Ketma-ketlik (ADR-011)
+
+Chuqurlik — pozitsiya, lekin **v1 ning asosiy metrikasi gate oqimi**.
+Daromad homiylardan keladi va ular hajm uchun to'laydi. Shuning uchun
+chuqurlik feature'lari quriladi, lekin prioritet va o'lchov gate halqasida.
+
 ## Muvaffaqiyat mezonlari
 
 * Kesh hit nisbati > 60% (birinchi oy oxiriga)

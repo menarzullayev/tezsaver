@@ -8,18 +8,19 @@
 | Baza | MySQL + SQLAlchemy 2 (async) + Alembic | ✅ sozlangan |
 | Async drayver | `aiomysql` | ✅ |
 | Sync drayver (Alembic) | `PyMySQL` | ✅ |
-| Navbat / FSM / rate-limit | **Redis** + `arq` (yoki Celery) | ⬜ qo'shilishi kerak |
+| Navbat / FSM / rate-limit | **Redis** + **`arq`** (ADR-016) | ⬜ qo'shilishi kerak |
 | Ekstraktor | `yt-dlp[curl-cffi]` | ✅ o'rnatilgan, 31 impersonate target |
 | Media | `ffmpeg` (trim, mux) | ⬜ tizimda tekshirilishi kerak |
 | Log | `loguru` + `rich` | ✅ |
 | i18n | `aiogram.utils.i18n` + gettext (uz/ru/en) | ⬜ |
-| Mini App | (aniqlanmagan — v1 da hal qilinadi) | ⬜ |
+| Katta fayl | **`telegram-bot-api`** (docker, lokal) | ⬜ ADR-004 |
+| Mini App | v2 (tarix UI, mijoz kabineti) | ⬜ kechiktirildi |
 
 ## Qo'shilishi kerak bo'lgan bog'liqliklar
 
 ```
 redis
-arq            # yoki celery[redis]
+arq            # ADR-016
 babel          # i18n uchun
 ```
 
@@ -56,9 +57,31 @@ Tashqi sahifada:   Click / Payme / P2P karta
 * `outtmpl` validatsiyadan keyin hisoblanadi
 * `impersonate` target'lari mavjud (31 ta) — Instagram/TikTok ishlaydi
 
+## Muhit holati (2026-09-04, nsn-pc da tekshirildi)
+
+```
+ffmpeg          6.1.1        ✅ mavjud
+mysql client                 ✅ mavjud
+redis-server                 ❌ O'RNATILMAGAN
+telegram-bot-api             ❌ o'rnatilmagan (docker)
+disk /          88% band, 44 GB bo'sh
+```
+
+## Tashqi to'lov sahifasi
+
+`bugvector.uz` zonasida, **ikki darajali** subdomen — masalan
+`tezsaver-pay.bugvector.uz`.
+
+> **Cheklov:** Cloudflare Universal SSL faqat `*.bugvector.uz` ni qoplaydi.
+> `pay.tezsaver.bugvector.uz` kabi uch darajali nom sertifikatsiz qoladi
+> (Advanced Certificate Manager talab qilinadi). Shuning uchun nom bitta
+> darajada bo'lishi shart.
+
+Cloudflare tunnel orqali ichki xizmatga ulanadi.
+
 ## Ochiq texnik savollar
 
-1. Mini App qaysi stekda? (Next.js / vanilla / boshqa)
-2. Tashqi to'lov sahifasi qayerda hostlanadi va qaysi domenda?
-3. `arq` yoki Celery — birini tanlash kerak
-4. P2P karta o'tkazmasi qanday tasdiqlanadi? (chek surati + qo'lda? SMS parsing?)
+1. PRO narxi (Stars / so'm) — konfiguratsiyadan olinadi, ishga tushishdan
+   oldin belgilanadi
+2. Homiy slot muddati `N` va narxi
+3. P2P chek surati qanday saqlanadi va qancha muddat turadi?

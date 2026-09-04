@@ -22,7 +22,7 @@ Ketma-ketlik ichki bog'liqlik bo'yicha, chiqarish esa bir marta.
 6. `arq` worker + navbat
 7. yt-dlp integratsiyasi (sifat ro'yxati, hajm hisoblash)
 8. `MediaCache` — yozish va o'qish
-9. Yuborish: ≤50 MB bot orqali, >50 MB Mini App orqali
+9. **Lokal `telegram-bot-api`** (docker) → 2 GB gacha yuborish
 
 ### Blok C — Chuqurlik feature'lari
 10. Instagram karusel → `media_group`
@@ -31,21 +31,26 @@ Ketma-ketlik ichki bog'liqlik bo'yicha, chiqarish esa bir marta.
 13. Video trim (ffmpeg, alohida navbat)
 
 ### Blok D — Gate va monetizatsiya
-14. Homiy kanal gate'i, **kontekst saqlash** (`VERIFY:<platform>:<id>`)
-15. Obuna tekshiruvi + `SubEvent` yozish + mijoz balansidan yechish
-16. Stars invoice (bir martalik skip + PRO)
-17. Tashqi to'lov sahifasi (Click / Payme / P2P) + callback
-18. Reklama broadcast tizimi
+14. Gate: **3 ta homiy kanal**, **kontekst saqlash** (`VERIFY:<platform>:<id>`)
+15. Obuna tekshiruvi (`getChatMember` + Redis 10 daq kesh) + `SubEvent`
+    yozish (**faqat hisobot uchun**)
+16. Stars invoice — **PRO obunasi** (bir martalik skip yo'q, ADR-013)
+17. Tashqi to'lov sahifasi `tezsaver-pay.bugvector.uz` (Click / Payme / P2P)
+18. P2P qo'lda tasdiqlash navbati (chek surati → admin)
+19. Reklama broadcast tizimi
 
-### Blok E — Admin va Mini App
-19. Admin panel: homiy, kampaniya, balans, statistika
-20. Mini App: katta fayllar + yuklashlar tarixi
-21. Metrikalar: kesh hit, gate konversiyasi, PRO konversiyasi
+### Blok E — Admin
+20. Admin panel: homiy, `Placement` slotlari (3 ta), P2P tasdiqlash navbati
+21. Homiy hisoboti: slot davomida nechta obunachi kelgani
+22. Metrikalar: kesh hit, gate konversiyasi, PRO konversiyasi
 
 ### Blok F — Sifat
-22. Testlar (hozir 27 ta, `app/` qamrovi 96% — kengaytirish)
-23. CI kengaytirish (integratsiya testlari)
-24. Kunlik smoke-test (ADR-006 talabi)
+23. Testlar (hozir 27 ta, `app/` qamrovi 96% — kengaytirish)
+24. CI kengaytirish (integratsiya testlari)
+25. Kunlik smoke-test (ADR-006 talabi)
+
+> Mini App v1 dan chiqarildi (ADR-004) — v2 da tarix UI va mijoz kabineti
+> uchun qaytadi.
 
 ## Hozirgi holat
 

@@ -18,6 +18,9 @@ To'liq tadqiqot alohida fayllarda:
    ixtiyoriy emas.
 2. **Majburiy obuna — biznes, xarajat emas.** 17 botdan 6 tasi gate qo'yadi.
    Bu obunachi sotish xizmati.
-3. **50 MB muammosining eng arzon yechimi — Mini App.**
+3. **50 MB muammosi bozorda Mini App bilan hal qilingan.**
    `@SaveYoutubeBot` (866k) kichik sifatlarni bot orqali, 1080p ni
    `?startapp=p_v_1080p__<id>` orqali beradi.
+   Biz bu naqshni **rad etdik** — u faylni baribir o'z serveringizdan HTTP
+   orqali berishni talab qiladi va ustiga frontend loyihasi qo'shadi.
+   Qaror: lokal Bot API server (ADR-004).

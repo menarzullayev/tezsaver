@@ -17,7 +17,6 @@ baza qayta yozilmaydi.
 | `Download` | Bitta yuklash so'rovi | `user_id`, `platform`, `media_id`, `quality`, `status`, `file_id` |
 | `MediaCache` | `file_id` keshi | `platform`, `media_id`, `quality`, `file_id`, `size`, `hits` |
 | `Subscription` | PRO obuna | `user_id`, `plan`, `starts_at`, `expires_at`, `payment_id` |
-| `SkipPass` | Bir martalik skip | `user_id`, `download_id`, `payment_id`, `used_at` |
 
 `MediaCache` — loyihaning yuragi. Kalit: `(platform, media_id, quality)`.
 
@@ -25,13 +24,20 @@ baza qayta yozilmaydi.
 
 | Entiti | Vazifasi | Muhim maydonlar |
 |---|---|---|
-| `Sponsor` | To'lovchi mijoz | `name`, `contact`, `balance` |
-| `SponsorChannel` | Targ'ib qilinadigan kanal | `sponsor_id`, `chat_id`, `title`, `is_active` |
-| `Campaign` | Kampaniya | `channel_id`, `budget`, `price_per_sub`, `spent`, `status` |
-| `SubEvent` | Obuna hodisasi (billing) | `campaign_id`, `user_id`, `verified_at`, `charged` |
+| `Sponsor` | To'lovchi mijoz | `name`, `contact` |
+| `SponsorChannel` | Targ'ib qilinadigan kanal | `sponsor_id`, `chat_id`, `title`, `invite_link` |
+| `Placement` | **Slot ijarasi** | `channel_id`, `starts_at`, `ends_at`, `fee`, `slot_no`, `status` |
+| `SubEvent` | Obuna hodisasi — **faqat hisobot** | `placement_id`, `user_id`, `first_seen_at` |
 
-`SubEvent` — hisob-kitobning asosi: foydalanuvchi kanalga obuna bo'lgani
-tasdiqlanganda yoziladi va mijoz balansidan `price_per_sub` yechiladi.
+**Hisob-kitob modeli (ADR-002).** Homiy `N` kunlik slot uchun **bir marta**
+to'laydi. Nechta obunachi kelgani narxga ta'sir qilmaydi — `SubEvent` faqat
+**hisobot** uchun yoziladi.
+
+> Obunani baribir hisoblash shart: *"30 kunda 1 247 obunachi oldingiz"* —
+> bu slotni uzaytirishga ko'ndiradigan yagona argument. Homiy nima olganini
+> bilmasa, ikkinchi marta sotib olmaydi.
+
+Bir vaqtda faol `Placement` soni — **3 ta** (`slot_no` 1..3, ADR-012).
 
 ### To'lov
 
@@ -45,6 +51,8 @@ tasdiqlanganda yoziladi va mijoz balansidan `price_per_sub` yechiladi.
 
 1. Kesh yozuvi **hech qachon o'chirilmaydi** — `file_id` abadiy (agar
    Telegram faylni o'chirmasa). Yaroqsiz `file_id` da qayta yuklanadi.
-2. `SubEvent` bir foydalanuvchi + bir kampaniya uchun **bir marta** yoziladi
-   (takroriy hisob yo'q).
-3. PRO obunasi faol bo'lsa, gate mantiqi umuman ishga tushmaydi.
+2. `SubEvent` bir foydalanuvchi + bir `Placement` uchun **bir marta** yoziladi
+   (hisobotda takror bo'lmasin).
+3. Obuna holati Redis'da 10 daqiqa keshlanadi — bazada saqlanmaydi, chunki
+   u tez eskiradi.
+4. PRO obunasi faol bo'lsa, gate mantiqi umuman ishga tushmaydi.

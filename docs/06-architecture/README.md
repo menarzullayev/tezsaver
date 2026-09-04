@@ -20,24 +20,29 @@
                            ▼
                     ┌──────────────┐
                     │    MySQL     │  User, Download, MediaCache,
-                    │  (SQLAlchemy)│  Sponsor, Campaign, Payment
+                    │  (SQLAlchemy)│  Sponsor, Placement, Payment
                     └──────────────┘
 
-   Mini App (TMA) ──▶ katta fayllar (>50 MB), tarix, mijoz kabineti (v2)
+   telegram-bot-api (lokal, docker) ──▶ 2 GB gacha fayl
+   Mini App (TMA) ──▶ v2: tarix UI, mijoz kabineti
 ```
 
 ## Qarorlar
 
-### 50 MB chegarasi → Bot + Mini App
+### 50 MB chegarasi → lokal Bot API server (ADR-004, qayta ko'rildi)
 
-| Sifat / holat | Yo'l |
+`telegram-bot-api` o'zimiz hostlanadi → **2 GB gacha** fayl, hamma narsa
+Telegram ichida qoladi.
+
+| Holat | Yo'l |
 |---|---|
-| Kesh hit | `file_id` bilan darhol yuboriladi |
-| ≤ 50 MB (360p–720p, reel, TikTok) | bot orqali |
-| > 50 MB (1080p va h.k.) | **Mini App**: `t.me/<bot>/main?startapp=p_v_1080p__<id>` |
+| Kesh hit | `file_id` bilan darhol |
+| Har qanday hajm (2 GB gacha) | lokal Bot API server orqali `send_video` |
 
-Manba: `@SaveYoutubeBot` (866k foydalanuvchi) aynan shu naqshni ishlatadi.
-Lokal Bot API server kerak emas — infratuzilma xarajati tejaladi.
+`@SaveYoutubeBot` Mini App naqshi ko'rib chiqildi va **rad etildi**: u faylni
+baribir o'z serveringizdan HTTP orqali berishni talab qiladi, ustiga frontend
+loyihasi, `initData` auth, domen va SSL qo'shadi. Mini App v2 da — tarix UI
+va mijoz kabineti uchun.
 
 ### Navbat → Redis + worker
 

@@ -4,14 +4,18 @@
 
 | # | Oqim | Kimdan | Mexanizm |
 |---|---|---|---|
-| 1 | **Homiy kanal obunasi** | kanal egalari | asosiy daromad: obunachi sotiladi |
+| 1 | **Homiy slot ijarasi** | kanal egalari | N kunlik slot uchun **bir marta** to'lov (ADR-002) |
 | 2 | **PRO obuna** | foydalanuvchi | oylik, gate + reklama yo'q, to'liq funksiya |
-| 3 | **Bir martalik skip** | foydalanuvchi | Stars, bitta yuklash uchun |
-| 4 | **Reklama** | reklama beruvchi | broadcast |
+| 3 | **Reklama** | reklama beruvchi | broadcast, cheklovsiz (ADR-014) |
+
+> **Bir martalik skip olib tashlandi** (2026-09-04). Gate'ni chetlab o'tishning
+> yagona yo'li — PRO obunasi.
 
 ### To'lov usullari
 
 Stars, Click, Payme va P2P karta o'tkazmasi — barchasi.
+P2P **qo'lda tasdiqlanadi** (ADR-015): foydalanuvchi chek suratini yuboradi,
+admin ko'rib tasdiqlaydi.
 
 > **⚠️ Telegram siyosati riski.** Bot ichida raqamli xizmat faqat Stars
 > orqali sotilishi kerak. Aks holda bot mobil (iOS/Android) foydalanuvchilarga
@@ -22,15 +26,23 @@ Stars, Click, Payme va P2P karta o'tkazmasi — barchasi.
 > Shunda ikkala kanal ham ishlaydi, siyosat buzilmaydi.
 > Batafsil: `../professional-bot-arxitekturasi.md`
 
-## Gate ekrani — uchta yo'l
+## Gate ekrani
+
+Bir vaqtda **3 ta homiy kanal** ko'rsatiladi (ADR-012).
 
 ```
-⚠️ Yuklash uchun quyidagilardan birini tanlang:
+⚠️ Yuklash uchun obuna bo'ling:
 
-  [ ➕ Kanalga obuna bo'lish ]      — bepul
-  [ ⭐ 5 Stars — bir marta skip ]   — shu yuklash uchun
-  [ 💎 PRO 30 kun ]                  — gate + reklama yo'q
+  [ ➕ Kanal 1 ]
+  [ ➕ Kanal 2 ]
+  [ ➕ Kanal 3 ]
+  [ ✅ Tasdiqlash ]
+  [ 💎 PRO — gate va reklamasiz ]
 ```
+
+**Obuna tekshiruvi:** har yuklashda `getChatMember`, natija Redis'da
+**10 daqiqa** keshlanadi. Chiqib ketgan foydalanuvchi keyingi yuklashda
+yana gate ko'radi — homiyga beriladigan hisobot shu tufayli haqiqiy bo'ladi.
 
 **Majburiy talab:** so'rov callback'da saqlanadi
 (`VERIFY:<platforma>:<media_id>`), obunadan yoki to'lovdan keyin media
