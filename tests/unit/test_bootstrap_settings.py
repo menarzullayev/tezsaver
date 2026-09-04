@@ -214,3 +214,53 @@ class TestEnvExample:
         for line in text.splitlines():
             if line.startswith("BOT_TOKEN="):
                 assert line.strip() == "BOT_TOKEN=", "namunada token qoldirilgan"
+
+
+class TestTokenValidation:
+    """Bo'sh yoki shaklsiz token ishga tushishda rad etiladi.
+
+    Topilgan sana: 2026-09-04, birinchi deploy'da. `.env` ichida `BOT_TOKEN=`
+    bo'sh qoldirilganda ilova muammosiz ishga tushardi va faqat birinchi
+    Telegram so'rovida 401 bilan yiqilardi — sabab noaniq.
+    """
+
+    def test_empty_token_is_rejected(self, make_settings: SettingsFactory) -> None:
+        with pytest.raises(ValidationError, match="BOT_TOKEN"):
+            make_settings(BOT_TOKEN="")
+
+    def test_whitespace_token_is_rejected(self, make_settings: SettingsFactory) -> None:
+        with pytest.raises(ValidationError, match="BOT_TOKEN"):
+            make_settings(BOT_TOKEN="   ")
+
+    def test_token_without_colon_is_rejected(self, make_settings: SettingsFactory) -> None:
+        with pytest.raises(ValidationError, match="BOT_TOKEN"):
+            make_settings(BOT_TOKEN="faqat-harflar")
+
+    def test_valid_token_passes(self, make_settings: SettingsFactory) -> None:
+        settings = make_settings(BOT_TOKEN="123456:ABC-DEF")
+        assert settings.BOT_TOKEN.get_secret_value() == "123456:ABC-DEF"
+
+    def test_startup_error_does_not_leak_the_token(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """`get_settings()` xatosida token qiymati ko'rinmasligi kerak.
+
+        Pydantic har bir xatoga `input_value=...` ni qo'shadi. Bu xabar
+        `main.py` da stderr'ga chiqadi va log fayliga tushadi, ya'ni noto'g'ri
+        yozilgan token o'sha yerda qolib ketardi. CLAUDE.md xavfsizlik qoidasi
+        buni taqiqlaydi.
+        """
+        from app.config.settings import ConfigurationError, get_settings
+
+        secret = "MAXFIY-QIYMAT-KORINMASIN"
+        monkeypatch.setenv("BOT_TOKEN", secret)
+        monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+        monkeypatch.setenv("LOG_FILE_PATH", str(tmp_path / "logs" / "bot.log"))
+        get_settings.cache_clear()
+
+        with pytest.raises(ConfigurationError) as caught:
+            get_settings()
+        get_settings.cache_clear()
+
+        assert "BOT_TOKEN" in str(caught.value)
+        assert secret not in str(caught.value)

@@ -18,11 +18,11 @@ import json
 import sys
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from loguru import logger
 from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.core.errors import ConfigurationError
 
@@ -51,7 +51,11 @@ class BootstrapSettings(BaseSettings):
 
     # Birinchi admin — usiz admin panelga kirib, qolgan sozlamalarni
     # (jumladan boshqa adminlarni) o'zgartirib bo'lmaydi.
-    BOOTSTRAP_ADMIN_IDS: list[int] = Field(
+    #
+    # `NoDecode` shart: usiz pydantic-settings muhit o'zgaruvchisini avval
+    # JSON sifatida o'qishga urinadi va `123,456` ni JSONDecodeError bilan
+    # rad etadi — quyidagi validatorga yetib ham bormaydi.
+    BOOTSTRAP_ADMIN_IDS: Annotated[list[int], NoDecode] = Field(
         default_factory=list, description="Boshlang'ich adminlarning Telegram ID'lari."
     )
 
@@ -103,10 +107,35 @@ class BootstrapSettings(BaseSettings):
         """Vaqtinchalik ish fayllari papkasi."""
         return self.DATA_DIR / "cache"
 
+    @field_validator("BOT_TOKEN")
+    @classmethod
+    def _require_real_token(cls, v: SecretStr) -> SecretStr:
+        """Bo'sh yoki shaklsiz tokenni ishga tushishdayoq rad etadi.
+
+        Bo'sh token qabul qilinsa bot muammosiz ishga tushadi va faqat birinchi
+        Telegram so'rovida tushunarsiz 401 bilan yiqiladi. Xatoni shu yerda,
+        aniq nom bilan berish arzonroq.
+        """
+        raw = v.get_secret_value().strip()
+        if not raw:
+            raise ValueError("BOT_TOKEN bo'sh — BotFather'dan olingan tokenni kiriting.")
+        if ":" not in raw:
+            raise ValueError("BOT_TOKEN shakli noto'g'ri, `123456:ABC-DEF` ko'rinishida bo'ladi.")
+        return v
+
     @field_validator("BOOTSTRAP_ADMIN_IDS", mode="before")
     @classmethod
-    def _parse_admin_ids(cls, v: str | list[int]) -> list[int]:
-        """`[1,2]` (JSON) va `1,2` (vergul) formatlarini qo'llab-quvvatlaydi."""
+    def _parse_admin_ids(cls, v: str | int | list[int]) -> list[int]:
+        """`[1,2]` (JSON), `1,2` (vergul) va yagona `123` formatlarini qabul qiladi.
+
+        pydantic-settings murakkab tipdagi muhit o'zgaruvchisini avval JSON
+        sifatida o'qiydi. Shuning uchun `BOOTSTRAP_ADMIN_IDS=123` bu yerga
+        satr emas, `int` bo'lib keladi — uni ro'yxatga o'rash kerak.
+        """
+        if isinstance(v, bool):
+            raise ValueError("BOOTSTRAP_ADMIN_IDS mantiqiy qiymat bo'la olmaydi.")
+        if isinstance(v, int):
+            return [v]
         if not isinstance(v, str):
             return v
 
@@ -190,8 +219,15 @@ def get_settings() -> BootstrapSettings:
     try:
         settings = BootstrapSettings()
     except ValidationError as exc:
+        # `str(exc)` har bir xatoga `input_value=...` ni qo'shadi — noto'g'ri
+        # yozilgan BOT_TOKEN shu yo'l bilan konsolga va log fayliga tushardi.
+        # Shuning uchun xabar faqat maydon nomi va sababdan quriladi.
+        details = "\n".join(
+            f"  {'.'.join(str(part) for part in err['loc']) or 'model'}: {err['msg']}"
+            for err in exc.errors()
+        )
         raise ConfigurationError(
-            f"Konfiguratsiya xatosi:\n{exc}\n"
+            f"Konfiguratsiya xatosi:\n{details}\n"
             "Iltimos, `.env` faylini `.env.example` asosida to'ldiring."
         ) from exc
 

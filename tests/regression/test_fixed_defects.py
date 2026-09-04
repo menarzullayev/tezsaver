@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.schema import CreateTable
 
 from app.config.registry import get_spec
-from app.config.settings import BASE_DIR
+from app.config.settings import BASE_DIR, BootstrapSettings
 from app.core.container import Container
 from app.core.errors import UnsupportedUrlError
 from app.models import Base
@@ -353,3 +353,48 @@ class TestRequirementsCompleteness:
             if not line.startswith("-r ")
         }
         assert "greenlet" in prod, "greenlet requirements.txt da bo'lishi kerak (dev emas)"
+
+
+class TestBootstrapAdminIdsFromEnvironment:
+    """Yagona admin ID muhit o'zgaruvchisi orqali berilganda ishlashi kerak.
+
+    Topilgan sana: 2026-09-04, birinchi haqiqiy deploy'da. `.env` ichida
+    `BOOTSTRAP_ADMIN_IDS=1808327630` yozilganda `alembic upgrade` yiqildi:
+    pydantic-settings murakkab tipni avval JSON sifatida o'qiydi, shuning uchun
+    qiymat validatorga satr emas, `int` bo'lib yetib keladi.
+
+    Mavjud testlar buni ko'rmagan edi, chunki ular qiymatni **kwarg** sifatida
+    uzatadi — kwarg esa JSON bosqichini chetlab o'tadi. Shuning uchun bu yerda
+    ataylab haqiqiy muhit o'zgaruvchisi ishlatiladi.
+    """
+
+    @staticmethod
+    def _settings(monkeypatch: pytest.MonkeyPatch, raw: str) -> BootstrapSettings:
+        monkeypatch.setenv("BOT_TOKEN", "1:TEST")
+        monkeypatch.setenv("BOOTSTRAP_ADMIN_IDS", raw)
+        # `.env` fayli mavjud bo'lsa ham muhit o'zgaruvchisi ustun turadi.
+        return BootstrapSettings()
+
+    def test_single_id_as_bare_number(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """`.env.example` da hujjatlashtirilgan format: 123456789."""
+        settings = self._settings(monkeypatch, "1808327630")
+        assert settings.BOOTSTRAP_ADMIN_IDS == [1808327630]
+
+    def test_comma_separated(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        settings = self._settings(monkeypatch, "123,456")
+        assert settings.BOOTSTRAP_ADMIN_IDS == [123, 456]
+
+    def test_json_list(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        settings = self._settings(monkeypatch, "[123, 456]")
+        assert settings.BOOTSTRAP_ADMIN_IDS == [123, 456]
+
+    def test_empty_stays_empty(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        settings = self._settings(monkeypatch, "")
+        assert settings.BOOTSTRAP_ADMIN_IDS == []
+
+    def test_all_documented_formats_agree(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """`.env.example` uchta formatni va'da qiladi — uchalasi ham ishlasin."""
+        promised = ["123456789", "123,456", "[123,456]"]
+        for raw in promised:
+            settings = self._settings(monkeypatch, raw)
+            assert settings.BOOTSTRAP_ADMIN_IDS, f"format ishlamadi: {raw}"
