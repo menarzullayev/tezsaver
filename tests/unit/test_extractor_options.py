@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.extractor import QUALITY_FORMATS, Extractor
+from app.services.extractor import QUALITY_FORMATS, Extractor, MediaInfo
 from app.services.settings_service import SettingsService
 
 pytestmark = [pytest.mark.unit, pytest.mark.integration]
@@ -134,3 +134,87 @@ class TestProbeMode:
         """Ma'lumot olishda hajm cheklovi keraksiz — u faqat yuklashda."""
         options = await extractor.build_options(platform="youtube", quality="720p", for_probe=True)
         assert "max_filesize" not in options
+
+
+class TestQualitySizeEstimation:
+    """Hajm hisoblash — tarmoqsiz, sun'iy MediaInfo bilan."""
+
+    @staticmethod
+    def _info() -> MediaInfo:
+        from app.services.extractor import MediaFormat, MediaInfo
+
+        return MediaInfo(
+            media_id="x",
+            title="Sinov",
+            duration_s=213,
+            thumbnail=None,
+            uploader="A",
+            view_count=100,
+            is_live=False,
+            formats=(
+                MediaFormat("140", "audio", "m4a", 3_400_000, None, True),
+                MediaFormat("134", "360p", "mp4", 8_800_000, 360, False),
+                MediaFormat("136", "720p", "mp4", 19_800_000, 720, False),
+                MediaFormat("137", "1080p", "mp4", 92_900_000, 1080, False),
+            ),
+        )
+
+    def test_video_size_includes_audio(self) -> None:
+        from app.services.extractor import estimate_quality_sizes
+
+        sizes = estimate_quality_sizes(self._info(), ["720p"])
+        # 19.8 MB video + 3.4 MB audio ≈ 22.1 MB
+        assert "720p" in sizes
+        assert "MB" in sizes["720p"]
+
+    def test_audio_size_is_reported(self) -> None:
+        from app.services.extractor import estimate_quality_sizes
+
+        sizes = estimate_quality_sizes(self._info(), ["audio"])
+        assert sizes["audio"] == "3.2 MB"
+
+    def test_missing_size_is_omitted(self) -> None:
+        """Hajmi noma'lum format tugmada hajmsiz qolishi kerak."""
+        from app.services.extractor import MediaFormat, MediaInfo, estimate_quality_sizes
+
+        info = MediaInfo(
+            media_id="x",
+            title="t",
+            duration_s=None,
+            thumbnail=None,
+            uploader=None,
+            view_count=None,
+            is_live=False,
+            formats=(MediaFormat("18", "720p", "mp4", None, 720, False),),
+        )
+        assert estimate_quality_sizes(info, ["720p", "1080p"]) == {}
+
+    def test_large_size_uses_gigabytes(self) -> None:
+        from app.services.extractor import MediaFormat, MediaInfo, estimate_quality_sizes
+
+        info = MediaInfo(
+            media_id="x",
+            title="t",
+            duration_s=None,
+            thumbnail=None,
+            uploader=None,
+            view_count=None,
+            is_live=False,
+            formats=(MediaFormat("h", "2160p", "mp4", 3_000_000_000, 2160, False),),
+        )
+        result = estimate_quality_sizes(info, ["2160p"])
+        assert "GB" in result["2160p"]
+
+    def test_empty_formats_yield_empty(self) -> None:
+        from app.services.extractor import MediaInfo, estimate_quality_sizes
+
+        info = MediaInfo(
+            media_id="x",
+            title="t",
+            duration_s=None,
+            thumbnail=None,
+            uploader=None,
+            view_count=None,
+            is_live=False,
+        )
+        assert estimate_quality_sizes(info, ["360p", "720p", "audio"]) == {}

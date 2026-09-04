@@ -13,10 +13,11 @@ from app.core.container import Container
 from app.core.errors import TezSaverError
 from app.handlers.common import _platform_labels
 from app.i18n.translator import BoundTranslator
-from app.keyboards.common import gate_keyboard
+from app.keyboards.common import gate_keyboard, quality_keyboard
 from app.models.user import User
 from app.services import url_parser
 from app.services.download_service import DownloadResult, Outcome
+from app.services.extractor import estimate_quality_sizes
 from app.services.pending_store import PendingRequest, PendingStore
 from app.services.url_parser import ParsedUrl
 
@@ -66,8 +67,9 @@ async def handle_link(
                     url=urls[0],
                     platform=prepared.parsed.platform,
                     media_id=prepared.parsed.media_id,
-                    quality=quality
-                    or await container.settings.get_str("downloader.default_quality"),
+                    # Bo'sh sifat = gate'dan keyin picker ko'rsatiladi; preferred
+                    # bo'lsa o'sha ishlatiladi. Link va gate oqimlari izchil.
+                    quality=quality or "",
                 )
             )
             await notice.edit_text(
@@ -77,14 +79,113 @@ async def handle_link(
             return
 
     assert prepared.parsed is not None
+
+    # Sifat tanlash ziddiyati hal qilinishi:
+    #   * `preferred_quality` o'rnatilgan bo'lsa — picker o'tkazib yuboriladi va
+    #     to'g'ridan-to'g'ri yuklanadi ("sifat eslab qolinishi" feature'i).
+    #   * o'rnatilmagan bo'lsa — hajm bilan picker ko'rsatiladi (standart tajriba).
+    # Ikkalasi ziddiyatsiz: picker standart, eslab qolish esa ixtiyoriy qisqartma.
+    if user.preferred_quality:
+        await _run_download(
+            notice=notice,
+            container=container,
+            user=user,
+            is_pro=is_pro,
+            t=t,
+            parsed=prepared.parsed,
+            quality=prepared.quality,
+        )
+        return
+
+    await _offer_quality(notice=notice, container=container, user=user, t=t, parsed=prepared.parsed)
+
+
+async def _offer_quality(
+    *,
+    notice: Message,
+    container: Container,
+    user: User,
+    t: BoundTranslator,
+    parsed: ParsedUrl,
+) -> None:
+    """Media haqida ma'lumot olib, hajm bilan sifat tanlash ko'rsatadi.
+
+    probe — qo'shimcha tarmoq so'rovi; u faqat shu yerda, ya'ni rate/gate/daily
+    tekshiruvlaridan keyin bajariladi (`prepare()` ularni allaqachon o'tkazgan).
+    probe yiqilsa, picker hajmsiz ko'rsatiladi — oqim to'xtamaydi.
+    """
+    offered = [str(q) for q in await container.settings.get_list("downloader.offered_qualities")]
+    title = parsed.media_id
+    sizes: dict[str, str] = {}
+
+    try:
+        info = await container.extractor.probe(parsed.canonical_url, platform=parsed.platform)
+        title = info.title or title
+        sizes = estimate_quality_sizes(info, offered)
+    except TezSaverError:
+        pass  # probe yiqildi — hajmsiz picker
+    except Exception:
+        logger.exception("probe kutilmagan xatolik: {}", parsed.canonical_url)
+
+    store = PendingStore(container.redis)
+    token = await store.save(
+        PendingRequest(
+            tg_id=user.tg_id,
+            url=parsed.original_url,
+            platform=parsed.platform,
+            media_id=parsed.media_id,
+            quality="",  # sifat hali tanlanmagan
+        )
+    )
+    await notice.edit_text(
+        t("download.choose_quality", title=title),
+        parse_mode="HTML",
+        reply_markup=quality_keyboard(offered, t, token=token, sizes=sizes),
+    )
+
+
+async def handle_quality_choice(
+    callback: CallbackQuery,
+    container: Container,
+    user: User,
+    is_pro: bool,
+    t: BoundTranslator,
+) -> None:
+    """`dl:{token}:{quality}` — foydalanuvchi sifatni tanladi."""
+    parts = (callback.data or "").split(":", 2)
+    if len(parts) != 3:
+        await callback.answer()
+        return
+    _, token, quality = parts
+
+    offered = [str(q) for q in await container.settings.get_list("downloader.offered_qualities")]
+    if quality not in offered:
+        await callback.answer()
+        return
+
+    store = PendingStore(container.redis)
+    pending = await store.load(token)
+    if pending is None or not isinstance(callback.message, Message):
+        await callback.answer(t("error.unknown"), show_alert=True)
+        return
+    await store.discard(token)
+
+    parsed = ParsedUrl(
+        platform=pending.platform,
+        media_id=pending.media_id,
+        canonical_url=url_parser.parse(pending.url).canonical_url,
+        original_url=pending.url,
+    )
+    await callback.answer()
+    await callback.message.edit_text(t("download.working"))
     await _run_download(
-        notice=notice,
+        notice=callback.message,
         container=container,
         user=user,
         is_pro=is_pro,
         t=t,
-        parsed=prepared.parsed,
-        quality=prepared.quality,
+        parsed=parsed,
+        quality=quality,
     )
 
 
@@ -120,7 +221,19 @@ async def handle_gate_check(
     if not isinstance(callback.message, Message):
         return
 
-    parsed = url_parser.parse(pending.url)
+    parsed = ParsedUrl(
+        platform=pending.platform,
+        media_id=pending.media_id,
+        canonical_url=url_parser.parse(pending.url).canonical_url,
+        original_url=pending.url,
+    )
+    if not pending.quality:
+        # Preferred sifat yo'q — obunadan keyin picker ko'rsatiladi.
+        await _offer_quality(
+            notice=callback.message, container=container, user=user, t=t, parsed=parsed
+        )
+        return
+
     await callback.message.edit_text(t("download.working"))
     await _run_download(
         notice=callback.message,
@@ -342,4 +455,5 @@ def build_router() -> Router:
     router.message.register(handle_link, F.text.regexp(r"https?://"))
     router.callback_query.register(handle_gate_check, F.data.startswith("gate:check:"))
     router.callback_query.register(handle_redownload, F.data.startswith("re:"))
+    router.callback_query.register(handle_quality_choice, F.data.startswith("dl:"))
     return router

@@ -355,6 +355,9 @@ class TestLiveEffect:
             platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="X"
         )
         reel = "https://www.instagram.com/reel/DcyToM_IdCv/"
+        # Preferred sifat — picker o'tkazib yuboriladi, video darhol keladi.
+        await container.users.get_or_create(USER)
+        await container.users.set_quality(USER, "720p")
 
         await dispatcher.feed_update(bot, make_message(reel, tg_id=USER))
         assert [m for m in telegram_state.messages_to(USER) if m.method == "sendVideo"]

@@ -47,7 +47,11 @@ def _redownload_token(state: TelegramState, chat_id: int) -> str:
 
 
 async def _make_history(dispatcher: Dispatcher, bot: Bot, container: Container, tg_id: int) -> None:
-    """Foydalanuvchi uchun bitta muvaffaqiyatli yuklash yaratadi."""
+    """Foydalanuvchi uchun bitta muvaffaqiyatli yuklash yaratadi.
+
+    Preferred sifat qo'yiladi — shunda havola picker'siz yuklanadi va tarix
+    yozuvi hosil bo'ladi.
+    """
     await container.cache.store(
         platform="instagram",
         media_id="DcyToM_IdCv",
@@ -55,6 +59,8 @@ async def _make_history(dispatcher: Dispatcher, bot: Bot, container: Container, 
         file_id="HISTORY-VIDEO",
         title="Sinov",
     )
+    await container.users.get_or_create(tg_id)
+    await container.users.set_quality(tg_id, "720p")
     await dispatcher.feed_update(bot, make_message(REEL, tg_id=tg_id))
 
 

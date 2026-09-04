@@ -299,3 +299,47 @@ async def available_impersonate_targets() -> int:
             return 0
 
     return await asyncio.to_thread(_count)
+
+
+def estimate_quality_sizes(info: MediaInfo, offered: list[str]) -> dict[str, str]:
+    """Har bir taklif qilingan sifat uchun taxminiy hajmni matn ko'rinishida qaytaradi.
+
+    Video sifat uchun: shu balandlikdagi eng katta video formati + eng katta
+    audio (ular birlashtiriladi). Faqat taxmin — `@Gozilla_bot` kabi
+    foydalanuvchiga tanlashdan oldin fikr berish uchun.
+
+    Hajmi noma'lum sifatlar natijaga kiritilmaydi — tugmada hajm ko'rsatilmaydi.
+    """
+    audio_size = max(
+        (f.filesize for f in info.formats if f.is_audio_only and f.filesize),
+        default=0,
+    )
+
+    sizes: dict[str, str] = {}
+    for quality in offered:
+        if quality == "audio":
+            if audio_size:
+                sizes[quality] = _format_size(audio_size)
+            continue
+
+        try:
+            height = int(quality.rstrip("p"))
+        except ValueError:
+            continue
+
+        candidates = [
+            f.filesize
+            for f in info.formats
+            if not f.is_audio_only and f.height and f.height <= height and f.filesize
+        ]
+        if candidates:
+            sizes[quality] = _format_size(max(candidates) + audio_size)
+    return sizes
+
+
+def _format_size(size_bytes: int) -> str:
+    """Baytlarni o'qiladigan hajmga aylantiradi."""
+    mb = size_bytes / 1_048_576
+    if mb >= 1024:
+        return f"{mb / 1024:.1f} GB"
+    return f"{mb:.1f} MB"

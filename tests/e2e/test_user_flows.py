@@ -36,6 +36,16 @@ def _texts(state: TelegramState, chat_id: int) -> list[str]:
     ]
 
 
+async def _prefer_quality(container: Container, tg_id: int, quality: str = "720p") -> None:
+    """Picker'ni o'tkazib yuborish uchun foydalanuvchiga standart sifat qo'yadi.
+
+    Yuklash/gate/limit oqimlarini tekshiradigan testlar sifat tanlash bilan
+    chalg'imasligi kerak — bu testlar aynan yetkazilishni sinaydi.
+    """
+    await container.users.get_or_create(tg_id)
+    await container.users.set_quality(tg_id, quality)
+
+
 class TestOnboarding:
     async def test_start_asks_for_language_first(
         self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
@@ -107,6 +117,7 @@ class TestDownloadFromCache:
             title="Sinov",
             duration_s=44,
         )
+        await _prefer_quality(container, USER)
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
 
         videos = [m for m in telegram_state.messages_to(USER) if m.method == "sendVideo"]
@@ -123,6 +134,7 @@ class TestDownloadFromCache:
         await container.cache.store(
             platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="X"
         )
+        await _prefer_quality(container, USER)
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
         videos = [m for m in telegram_state.messages_to(USER) if m.method == "sendVideo"]
         assert "TezSaverTestBot" in str(videos[-1].payload.get("caption", ""))
@@ -196,7 +208,11 @@ class TestGateFlow:
         session_factory: async_sessionmaker[AsyncSession],
         telegram_state: TelegramState,
     ) -> None:
-        """Eng muhim talab: foydalanuvchi havolani QAYTA yubormasligi kerak."""
+        """Eng muhim talab: foydalanuvchi havolani QAYTA yubormasligi kerak.
+
+        Preferred sifat o'rnatilgan — obunadan keyin video to'g'ridan-to'g'ri
+        keladi, picker'siz.
+        """
         await create_placement(session_factory, chat_id=CHANNEL, slot_no=1)
         await container.cache.store(
             platform="instagram",
@@ -204,6 +220,7 @@ class TestGateFlow:
             quality="720p",
             file_id="RESUMED-VIDEO",
         )
+        await _prefer_quality(container, USER)
 
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
         token = _gate_token(telegram_state, USER)
@@ -254,6 +271,7 @@ class TestGateFlow:
         )
         user = await container.users.get_or_create(USER)
         await container.users.grant_pro(user.id)
+        await container.users.set_quality(USER, "720p")
 
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
         videos = [m for m in telegram_state.messages_to(USER) if m.method == "sendVideo"]
@@ -273,6 +291,7 @@ class TestLimits:
         await container.cache.store(
             platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="X"
         )
+        await _prefer_quality(container, USER)
 
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
         telegram_state.sent.clear()
@@ -291,6 +310,7 @@ class TestLimits:
         await container.cache.store(
             platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="X"
         )
+        await _prefer_quality(container, USER)
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
         telegram_state.sent.clear()
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
@@ -330,6 +350,7 @@ class TestSettingsAndHistory:
         await container.cache.store(
             platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="X"
         )
+        await _prefer_quality(container, USER)
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
         telegram_state.sent.clear()
 
