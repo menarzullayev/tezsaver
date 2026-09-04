@@ -410,3 +410,54 @@ def _gate_token(state: TelegramState, chat_id: int) -> str:
                 if callback.startswith("gate:check:"):
                     return callback.rsplit(":", 1)[-1]
     raise AssertionError("gate tokeni topilmadi")
+
+
+def _button_texts(state: TelegramState, chat_id: int) -> list[str]:
+    """Oxirgi klaviaturali xabardan tugma matnlari."""
+    import json as _json
+
+    for message in reversed(state.messages_to(chat_id)):
+        markup = message.payload.get("reply_markup")
+        if not markup:
+            continue
+        data = _json.loads(markup) if isinstance(markup, str) else markup
+        return [b.get("text", "") for row in data.get("inline_keyboard", []) for b in row]
+    return []
+
+
+class TestSettingsReflectActualBehaviour:
+    """Sozlamalar ekrani haqiqiy xatti-harakatni ko'rsatishi kerak.
+
+    Topilgan sana: 2026-09-05, jonli sinovda. `preferred_quality` NULL
+    bo'lganda ekran "Sifat: 720p" derdi (reyestr sukuti), holbuki bot har
+    safar picker chiqarardi. Foydalanuvchi tanlagan deb o'ylardi.
+    """
+
+    async def test_unset_quality_says_it_will_ask(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.users.get_or_create(999_301)
+        await dispatcher.feed_update(bot, make_message("/sozlamalar", tg_id=999_301))
+
+        buttons = _button_texts(telegram_state, 999_301)
+        joined = " ".join(buttons)
+        assert "so'raladi" in joined, f"tugmalar: {buttons}"
+        assert "720p" not in joined
+
+    async def test_chosen_quality_is_shown(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.users.get_or_create(999_302)
+        await container.users.set_quality(999_302, "480p")
+        await dispatcher.feed_update(bot, make_message("/sozlamalar", tg_id=999_302))
+
+        buttons = _button_texts(telegram_state, 999_302)
+        assert any("480p" in b for b in buttons)

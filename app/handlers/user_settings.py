@@ -23,9 +23,10 @@ async def open_settings(
     message: Message, container: Container, user: User, t: BoundTranslator
 ) -> None:
     """Sozlamalar menyusi."""
-    quality = user.preferred_quality or await container.settings.get_str(
-        "downloader.default_quality"
-    )
+    # Sifat tanlanmagan bo'lsa reyestr sukutini ko'rsatish noto'g'ri bo'lardi:
+    # bu holatda bot har safar picker chiqaradi, ya'ni ekran xatti-harakatga
+    # zid ma'lumot berardi.
+    quality = user.preferred_quality or t("settings.quality_unset")
     language = CATALOG.get(t.language, {}).get("lang.name", t.language)
     await message.answer(
         t("settings.title"),
@@ -79,10 +80,13 @@ async def show_history(
         await message.answer(t("history.empty"))
         return
 
+    # Sarlavhalar keshda saqlanadi; kesh tozalangan bo'lsa `media_id` qoladi.
+    titles = await container.downloads.history_titles(rows)
+
     lines = [t("history.title"), ""]
     entries: list[tuple[int, str]] = []
     for index, row in enumerate(rows, start=1):
-        title = row.media_id
+        title = titles.get(row.media_id) or row.media_id
         lines.append(t("history.item", index=index, title=title, quality=row.quality))
         entries.append((int(row.id), title))
 

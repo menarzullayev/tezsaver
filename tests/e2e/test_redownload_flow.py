@@ -164,3 +164,65 @@ class TestRedownload:
         # Video kelmaydi, lekin handler yiqilmasligi kerak.
         assert not [m for m in telegram_state.messages_to(USER) if m.method == "sendVideo"]
         assert _texts(telegram_state, USER), "foydalanuvchiga hech qanday javob kelmadi"
+
+
+class TestHistoryShowsTitles:
+    """Tarixda media ID emas, sarlavha ko'rinishi kerak.
+
+    Topilgan sana: 2026-09-05, jonli sinovda. `/tarix` shunday ko'rsatardi:
+    "1. BQ0eAlwhDrw · 720p" — foydalanuvchi uchun ma'nosiz. Sarlavha keshda
+    bor edi, shunchaki o'qilmagan.
+    """
+
+    async def test_cached_title_is_shown(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await _make_history(dispatcher, bot, container, USER)
+        # `_make_history` o'z sarlavhasini qo'yadi — uni almashtiramiz.
+        await container.cache.store(
+            platform="instagram",
+            media_id="Cxxxxxxxxxx",
+            quality="720p",
+            file_id="X",
+            title="Mushuk pianino chalyapti",
+        )
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_message("/tarix", tg_id=USER))
+        texts = " ".join(_texts(telegram_state, USER))
+        assert "Mushuk pianino chalyapti" in texts
+        assert "Cxxxxxxxxxx" not in texts
+
+    async def test_media_id_is_used_when_cache_was_cleared(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Kesh tozalangan bo'lsa tarix baribir ko'rsatilishi kerak."""
+        await _make_history(dispatcher, bot, container, USER)
+        await container.cache.invalidate("instagram", "Cxxxxxxxxxx")
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_message("/tarix", tg_id=USER))
+        texts = " ".join(_texts(telegram_state, USER))
+        assert "Cxxxxxxxxxx" in texts
+
+    async def test_reading_history_does_not_count_as_a_cache_hit(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Sarlavha o'qish kesh statistikasini buzmasligi kerak."""
+        await _make_history(dispatcher, bot, container, USER)
+        before = (await container.cache.stats()).hits
+
+        await dispatcher.feed_update(bot, make_message("/tarix", tg_id=USER))
+        assert (await container.cache.stats()).hits == before

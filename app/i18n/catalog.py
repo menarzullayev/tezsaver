@@ -115,6 +115,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         # --- Sozlamalar ---
         "settings.title": "⚙️ <b>Sozlamalar</b>",
         "settings.quality": "Sifat: {quality}",
+        "settings.quality_unset": "Har safar so'raladi",
         "settings.language": "Til: {language}",
         "settings.saved": "✅ Saqlandi.",
         "settings.ask_quality": "Standart sifatni tanlang:",
@@ -242,6 +243,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "history.redownload": "♻️ Скачать снова",
         "settings.title": "⚙️ <b>Настройки</b>",
         "settings.quality": "Качество: {quality}",
+        "settings.quality_unset": "Спрашивать каждый раз",
         "settings.language": "Язык: {language}",
         "settings.saved": "✅ Сохранено.",
         "settings.ask_quality": "Выберите качество по умолчанию:",
@@ -367,6 +369,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "history.redownload": "♻️ Download again",
         "settings.title": "⚙️ <b>Settings</b>",
         "settings.quality": "Quality: {quality}",
+        "settings.quality_unset": "Ask every time",
         "settings.language": "Language: {language}",
         "settings.saved": "✅ Saved.",
         "settings.ask_quality": "Choose your default quality:",

@@ -15,18 +15,19 @@ ish vaqtida o'zgartira oladi.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 
 from loguru import logger
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import session_scope
 from app.core.errors import UnsupportedUrlError
-from app.models.media import Download, DownloadStatus
+from app.models.media import Download, DownloadStatus, MediaCache
 from app.services import url_parser
 from app.services.cache_service import CacheService
 from app.services.extractor import Extractor
@@ -302,6 +303,35 @@ class DownloadService:
                 row = await session.get(Download, download_id)
                 if row is not None:
                     row.file_id = file_id
+
+    async def history_titles(self, rows: Sequence[Download]) -> dict[str, str]:
+        """Tarix yozuvlari uchun sarlavhalar.
+
+        `downloads` jadvalida sarlavha yo'q — u keshda. Bu yerda keshdan
+        o'qiladi, lekin `lookup()` orqali emas: u hit hisoblagichini oshiradi
+        va tarixni ochish sun'iy ravishda kesh statistikasini buzardi.
+
+        Kesh tozalangan bo'lsa yozuv qaytmaydi va chaqiruvchi `media_id` ga
+        qaytadi — tarix baribir ko'rsatiladi.
+        """
+        if not rows:
+            return {}
+
+        keys = {(row.platform, row.media_id) for row in rows}
+        async with self._session_factory() as session:
+            found = (
+                (
+                    await session.execute(
+                        select(MediaCache.media_id, MediaCache.title).where(
+                            MediaCache.item_index == 0,
+                            tuple_(MediaCache.platform, MediaCache.media_id).in_(keys),
+                        )
+                    )
+                )
+                .tuples()
+                .all()
+            )
+        return {media_id: title for media_id, title in found if title}
 
     async def history(self, user_db_id: int, *, limit: int | None = None) -> list[Download]:
         """Foydalanuvchining muvaffaqiyatli yuklashlari (eng yangisi birinchi)."""
