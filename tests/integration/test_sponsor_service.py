@@ -182,7 +182,7 @@ class TestReporting:
 
         channels = await gate_service.active_channels()
         for tg_id in (101, 102, 103):
-            user = await create_user(sponsor_service._session_factory, tg_id=tg_id)  # noqa: SLF001
+            user = await create_user(sponsor_service._session_factory, tg_id=tg_id)
             await gate_service.record_subscriptions(user.id, channels)
 
         report = await sponsor_service.report(placement.id)
