@@ -42,6 +42,25 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     get_settings.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def no_outbound_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`network` belgisi yo'q testlar tashqi tarmoqqa chiqa olmasin.
+
+    Bugun uch marta shu bo'ldi: test kodning yiqilishiga tayanib yozilgan,
+    keyin kod tuzatilgan va o'sha test chinakam Instagram'dan video yuklab
+    ola boshlagan — sekin va tashqi platformaga bog'liq.
+
+    Bu mock emas: yt-dlp'ga haqiqiy, lekin hech kim tinglamaydigan proxy
+    beriladi va so'rov darhol yiqiladi. `localhost` chetlab o'tiladi, ya'ni
+    Redis, MySQL va soxta Telegram serveri ta'sirlanmaydi.
+    """
+    if request.node.get_closest_marker("network"):
+        return
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:1")
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+    monkeypatch.setenv("NO_PROXY", "localhost,127.0.0.1,::1")
+
+
 @pytest.fixture
 def make_settings(tmp_path: Path) -> SettingsFactory:
     """`BootstrapSettings` obyektini vaqtinchalik papkalar bilan quradi.

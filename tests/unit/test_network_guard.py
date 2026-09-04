@@ -1,0 +1,54 @@
+"""Tez testlar tashqi tarmoqqa chiqa olmasligini tekshiradi.
+
+Qo'riqchining o'zi ishlamasa, u faqat qog'ozda qoladi — shuning uchun bu yerda
+haqiqatan tashqariga chiqishga urinib ko'riladi.
+"""
+
+from __future__ import annotations
+
+import os
+import time
+
+import pytest
+
+pytestmark = pytest.mark.unit
+
+
+class TestOutboundIsBlocked:
+    def test_proxy_variables_are_set(self) -> None:
+        assert os.environ.get("HTTPS_PROXY") == "http://127.0.0.1:1"
+        assert os.environ.get("HTTP_PROXY") == "http://127.0.0.1:1"
+
+    def test_localhost_is_exempt(self) -> None:
+        """Redis, MySQL va soxta Telegram serveri chetlab o'tilishi shart."""
+        no_proxy = os.environ.get("NO_PROXY", "")
+        assert "127.0.0.1" in no_proxy
+        assert "localhost" in no_proxy
+
+    def test_real_request_fails_fast(self) -> None:
+        """Tashqi manzilga so'rov sekin emas, darhol yiqilishi kerak."""
+        import urllib.error
+        import urllib.request
+
+        started = time.perf_counter()
+        with pytest.raises((urllib.error.URLError, OSError)):
+            urllib.request.urlopen("https://www.youtube.com/", timeout=10)
+        assert time.perf_counter() - started < 5, "tarmoq bloklanmadi, kutish uzoq"
+
+    async def test_extractor_probe_cannot_reach_youtube(self, tmp_path) -> None:  # type: ignore[no-untyped-def]
+        """Ekstraktor ham chiqa olmasligi kerak — asosiy xavf shu yerda."""
+        from app.core.db import create_all, make_engine, make_session_factory
+        from app.core.errors import TezSaverError
+        from app.services.extractor import Extractor
+        from app.services.settings_service import SettingsService
+
+        engine = make_engine("sqlite+aiosqlite:///:memory:")
+        await create_all(engine)
+        extractor = Extractor(SettingsService(make_session_factory(engine)), tmp_path)
+        try:
+            with pytest.raises(TezSaverError):
+                await extractor.probe(
+                    "https://www.youtube.com/watch?v=dQw4w9WgXcQ", platform="youtube"
+                )
+        finally:
+            await engine.dispose()
