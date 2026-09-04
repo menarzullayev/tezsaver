@@ -1,0 +1,54 @@
+# 09 — Development Plan
+
+## Yondashuv
+
+**v1.0 — hammasi birdan** (ADR-009). Bosqichma-bosqich chiqarish rad etildi.
+
+> ⚠️ Bu qarorning riski: uzoq muddat, oraliqda foydalanuvchi fikri yo'q,
+> narxlash va gate konversiyasi real ma'lumotsiz taxmin qilinadi.
+
+## Ish bloklari
+
+Ketma-ketlik ichki bog'liqlik bo'yicha, chiqarish esa bir marta.
+
+### Blok A — Poydevor
+1. `app/` strukturasi: `handlers/`, `services/`, `models/`, `middlewares/`
+2. SQLAlchemy modellari (`05-domain-model` bo'yicha) + Alembic migratsiyalari
+3. Redis ulanishi: FSM storage + rate-limit middleware
+4. i18n skeleti (uz/ru/en), til tanlash oqimi
+
+### Blok B — Yuklash yadrosi
+5. Havola aniqlash (Instagram / TikTok / YouTube)
+6. `arq` worker + navbat
+7. yt-dlp integratsiyasi (sifat ro'yxati, hajm hisoblash)
+8. `MediaCache` — yozish va o'qish
+9. Yuborish: ≤50 MB bot orqali, >50 MB Mini App orqali
+
+### Blok C — Chuqurlik feature'lari
+10. Instagram karusel → `media_group`
+11. Sifat eslab qolinishi + `/sozlamalar`
+12. Yuklashlar tarixi (bot + Mini App)
+13. Video trim (ffmpeg, alohida navbat)
+
+### Blok D — Gate va monetizatsiya
+14. Homiy kanal gate'i, **kontekst saqlash** (`VERIFY:<platform>:<id>`)
+15. Obuna tekshiruvi + `SubEvent` yozish + mijoz balansidan yechish
+16. Stars invoice (bir martalik skip + PRO)
+17. Tashqi to'lov sahifasi (Click / Payme / P2P) + callback
+18. Reklama broadcast tizimi
+
+### Blok E — Admin va Mini App
+19. Admin panel: homiy, kampaniya, balans, statistika
+20. Mini App: katta fayllar + yuklashlar tarixi
+21. Metrikalar: kesh hit, gate konversiyasi, PRO konversiyasi
+
+### Blok F — Sifat
+22. Testlar (hozir 27 ta, `app/` qamrovi 96% — kengaytirish)
+23. CI kengaytirish (integratsiya testlari)
+24. Kunlik smoke-test (ADR-006 talabi)
+
+## Hozirgi holat
+
+`master` da mavjud: konfiguratsiya (`app/config/settings.py`), testlar,
+CI, agent infratuzilmasi. **Handler, model va migratsiya hali yo'q** —
+Blok A birinchi ish.
