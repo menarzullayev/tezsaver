@@ -321,9 +321,9 @@ Agar bot raqamli xizmatni boshqa valyuta yoki tashqi provayder orqali sotsa,
 Hozirgi `settings.py` da:
 
 ```python
-CLICK_SECRET_KEY: Optional[SecretStr]   # ⚠️ raqamli xizmat uchun ishlatilmaydi
-PAYME_SECRET_KEY: Optional[SecretStr]   # ⚠️
-PRO_ACCOUNT_PRICE: float = 2.99         # USD — Stars'da bo'lishi kerak
+CLICK_SECRET_KEY: Optional[SecretStr]  # ⚠️ raqamli xizmat uchun ishlatilmaydi
+PAYME_SECRET_KEY: Optional[SecretStr]  # ⚠️
+PRO_ACCOUNT_PRICE: float = 2.99  # USD — Stars'da bo'lishi kerak
 ```
 
 PRO obuna — **raqamli xizmat**. Uni Click/Payme orqali bot ichida sotish Telegram

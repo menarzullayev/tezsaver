@@ -3,10 +3,10 @@
 -r requirements.txt
 
 # Testlash
-pytest==8.4.1
-pytest-asyncio==1.1.0
-pytest-cov==6.2.1
+pytest==9.1.1
+pytest-asyncio==1.4.0
+pytest-cov==7.1.0
 
 # Kod sifati
-ruff==0.12.9
-mypy==1.17.1
+ruff==0.16.6
+mypy==2.3.1

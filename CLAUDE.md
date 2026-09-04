@@ -72,7 +72,7 @@ Bitta test: `pytest tests/test_settings.py::TestAdminIds -q`
 ```python
 from app.config.settings import get_settings
 
-settings = get_settings()   # keshlanadi, loglashni sozlaydi
+settings = get_settings()  # keshlanadi, loglashni sozlaydi
 ```
 
 * `from app.config.settings import settings` ham ishlaydi (dangasa yuklash), lekin

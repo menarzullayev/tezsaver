@@ -1,6 +1,6 @@
 # Core Telegram Bot Library and Asynchronous Framework
 # aiogram: Telegram Bot API bilan asinxron ishlash uchun asosiy kutubxona.
-aiogram==3.22.0
+aiogram==3.31.0
 
 # Database and ORM
 # SQLAlchemy: Ma'lumotlar bazasi bilan ishlash uchun ORM (Object Relational Mapper).
@@ -10,36 +10,39 @@ aiogram==3.22.0
 #   header fayllarini talab qilmaydi (CI va konteynerlarda muammosiz o'rnatiladi).
 # cryptography: MySQL 8 ning standart `caching_sha2_password` autentifikatsiyasi uchun.
 # Alembic: Ma'lumotlar bazasi migratsiyalarini boshqarish uchun.
-SQLAlchemy==2.0.43
-aiomysql==0.2.0
-PyMySQL==1.1.1
-cryptography==45.0.6
-alembic==1.16.4
+SQLAlchemy==2.0.52
+aiomysql==0.3.2
+PyMySQL==1.2.0
+cryptography==50.0.1
+alembic==1.19.1
 
 # Media Downloading and Processing
 # yt-dlp: YouTube, Instagram va boshqa platformalardan video/audio yuklash.
+#   `[curl-cffi]` extra'si brauzer TLS imzosini taqlid qilish (impersonation)
+#   imkonini beradi. Usiz Instagram va TikTok ekstraktorlari ishlamaydi —
+#   mavjud impersonate target'lar soni nolga teng bo'lib qoladi.
 # ffmpeg-python: Python orqali FFmpeg ni boshqarish.
-yt-dlp==2025.8.20
+yt-dlp[curl-cffi]==2026.8.19
 ffmpeg-python==0.2.0
 
 # Configuration and Environment Variables
 # python-dotenv: .env faylidan o'zgaruvchilarni yuklash.
 # pydantic: Ma'lumotlarni tekshirish va sozlamalarni boshqarish.
 # pydantic-settings: .env fayllari uchun Pydantic bazasida sozlamalarni o'qish.
-python-dotenv==1.1.1
-pydantic==2.11.7
-pydantic-settings==2.10.1
+python-dotenv==1.2.3
+pydantic==2.13.5
+pydantic-settings==2.15.0
 
 # Logging and Console Output
 # loguru: Oson va kuchli logging kutubxonasi.
 # rich: Konsol chiqishini yaxshilash (ranglar, jadvallar va hokazo).
 loguru==0.7.3
-rich==14.1.0
+rich==15.0.0
 
 # Asynchronous HTTP Requests
 # aiohttp: Asinxron HTTP so'rovlar yuborish uchun (agar zarur bo'lsa).
-aiohttp==3.12.15
+aiohttp==3.14.3
 
 # Additional Utilities
 # pillow: Rasmlarni qayta ishlash uchun (masalan, videolarning kichik rasmini olish).
-Pillow==11.3.0
+Pillow==12.3.0
