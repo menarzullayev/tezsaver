@@ -65,6 +65,36 @@ assert n > 0, "curl-cffi yo'q — Instagram/TikTok ishlamaydi"
 2026-09-04 holatiga: **31 ta target** mavjud va impersonation TLS so'rovi
 tasdiqlandi (example.com → 200).
 
+## TikTok O'zbekistonda bloklangan
+
+TikTok O'zbekistonda 2021-yil iyulidan beri bloklangan. 2026-09-04 da
+nsn-pc'da o'lchandi:
+
+| Manzil | Natija |
+| --- | --- |
+| `tiktok.com` | DNS ✅, TCP 443 ✅, HTTPS **timeout** → SNI bo'yicha DPI |
+| `tiktokcdn-us.com` (video CDN) | bloklangan |
+| `tikwm.com` API | ishlaydi, lekin faqat metadata |
+| tikwm `/video/media/play/…` | `302` → o'sha bloklangan CDN |
+
+Oddiy `curl` ham yiqiladi, ya'ni bu curl-cffi yoki impersonation muammosi
+**emas**. Uchinchi tomon API'lari ham yordam bermaydi: video baytlari baribir
+bloklangan CDN'dan keladi.
+
+**Joriy yechim:** `platforms.enabled` dan `tiktok` olib tashlangan —
+foydalanuvchi bir zumda aniq xabar oladi. Reyestrdagi **sukut o'zgartirilmagan**:
+blokirovka joyga xos, chet eldagi serverda TikTok ishlashi kerak.
+
+Serverga ko'chganda `tiktok` ni qaytarib qo'ying:
+
+```
+/admin → sozlamalar → platforms.enabled
+```
+
+**Ogohlantirish:** chet eldagi serverga ko'chish YouTube'ni buzishi mumkin —
+YouTube data-markaz IP'larini bloklaydi ("Sign in to confirm you're not a
+bot"). Ko'chgandan keyin `pytest -m network` ni albatta ishga tushiring.
+
 ## Tashqi to'lov sahifasi
 
 `tezsaver-pay.bugvector.uz` (ikki darajali subdomen — Cloudflare Universal

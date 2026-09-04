@@ -1,0 +1,93 @@
+"""O'chirilgan platformaga aniq javob.
+
+2026-09-04: TikTok O'zbekistonda tarmoq darajasida bloklangan, shuning uchun
+u reyestrda o'chirib qo'yildi. O'sha paytda bot "Bu havolani tanimadim"
+deb javob berardi — bu noto'g'ri, chunki havola tanilgan edi.
+"""
+
+from __future__ import annotations
+
+import pytest
+from aiogram import Bot, Dispatcher
+
+from app.core.container import Container
+from tests.support.telegram_server import TelegramState
+from tests.support.updates import make_message
+
+pytestmark = [pytest.mark.e2e, pytest.mark.requires_redis]
+
+USER = 970_050
+TIKTOK = "https://vt.tiktok.com/ZSXWQSdUQ/"
+
+
+def _texts(state: TelegramState, chat_id: int) -> list[str]:
+    return [str(m.payload.get("text") or "") for m in state.messages_to(chat_id)]
+
+
+class TestDisabledPlatform:
+    async def test_names_the_platform(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("platforms.enabled", ["youtube", "instagram"])
+        await dispatcher.feed_update(bot, make_message(TIKTOK, tg_id=USER))
+
+        texts = " ".join(_texts(telegram_state, USER))
+        assert "Tiktok" in texts, "qaysi platforma o'chirilgani aytilmadi"
+        assert "tanimadim" not in texts, "havola tanilgan, 'tanimadim' noto'g'ri"
+
+    async def test_lists_what_still_works(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("platforms.enabled", ["youtube", "instagram"])
+        await dispatcher.feed_update(bot, make_message(TIKTOK, tg_id=USER))
+
+        texts = " ".join(_texts(telegram_state, USER)).lower()
+        assert "youtube" in texts
+        assert "instagram" in texts
+
+    async def test_no_download_is_attempted(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Javob tarmoqqa chiqmasdan, darhol berilishi kerak."""
+        await container.settings.set("platforms.enabled", ["youtube"])
+        await dispatcher.feed_update(bot, make_message(TIKTOK, tg_id=USER))
+
+        assert not [m for m in telegram_state.sent if m.method == "sendVideo"]
+
+    async def test_enabled_platform_is_unaffected(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Yoqilgan platforma bu xabarni ko'rmasligi kerak."""
+        await container.settings.set("platforms.enabled", ["youtube", "instagram"])
+        await container.users.get_or_create(USER)
+        await dispatcher.feed_update(bot, make_message("https://youtu.be/dQw4w9WgXcQ", tg_id=USER))
+
+        texts = " ".join(_texts(telegram_state, USER))
+        assert "o'chirib qo'yilgan" not in texts
+
+    async def test_unknown_link_still_says_unrecognised(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Haqiqatan tanilmagan havola uchun eski xabar qolishi kerak."""
+        await dispatcher.feed_update(bot, make_message("https://example.com/video/1", tg_id=USER))
+        texts = " ".join(_texts(telegram_state, USER))
+        assert "tanimadim" in texts

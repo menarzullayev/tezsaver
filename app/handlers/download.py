@@ -60,8 +60,17 @@ async def handle_link(
             await notice.edit_text(t("error.maintenance"))
             return
         case Outcome.PLATFORM_DISABLED:
+            # Havola tanildi, lekin platforma o'chirilgan — "tanimadim" deyish
+            # noto'g'ri bo'lardi. Foydalanuvchi nima bo'lganini bilishi kerak.
+            assert prepared.parsed is not None
             platforms = await _platform_labels(container)
-            await notice.edit_text(t("error.unsupported_url", platforms=platforms))
+            await notice.edit_text(
+                t(
+                    "error.platform_disabled",
+                    platform=prepared.parsed.platform.capitalize(),
+                    platforms=platforms,
+                )
+            )
             return
         case Outcome.GATE_REQUIRED:
             assert prepared.parsed is not None

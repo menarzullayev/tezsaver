@@ -100,6 +100,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.subscription_required": "⚠️ Avval homiy kanallarga obuna bo'ling.",
         "error.payment_failed": "❌ To'lov amalga oshmadi.",
         "error.maintenance": "🛠 Texnik ishlar olib borilmoqda. Birozdan so'ng qayting.",
+        "error.platform_disabled": (
+            "⏸ {platform} hozircha o'chirib qo'yilgan.\n\nHozir ishlaydi: {platforms}"
+        ),
         "error.media_tool_failed": "❌ Videoni qayta ishlab bo'lmadi.",
         "error.ffmpeg_missing": "❌ Server sozlanmagan (ffmpeg yo'q).",
         "error.setting_unknown": "❌ Bunday sozlama yo'q.",
@@ -226,6 +229,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.subscription_required": "⚠️ Сначала подпишитесь на каналы спонсоров.",
         "error.payment_failed": "❌ Платёж не прошёл.",
         "error.maintenance": "🛠 Ведутся технические работы. Зайдите позже.",
+        "error.platform_disabled": (
+            "⏸ {platform} временно отключён.\n\nСейчас доступны: {platforms}"
+        ),
         "error.media_tool_failed": "❌ Не удалось обработать видео.",
         "error.ffmpeg_missing": "❌ Сервер не настроен (нет ffmpeg).",
         "error.setting_unknown": "❌ Такой настройки нет.",
@@ -348,6 +354,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.subscription_required": "⚠️ Please subscribe to the sponsor channels first.",
         "error.payment_failed": "❌ Payment failed.",
         "error.maintenance": "🛠 Maintenance in progress. Please come back later.",
+        "error.platform_disabled": (
+            "⏸ {platform} is currently disabled.\n\nAvailable now: {platforms}"
+        ),
         "error.media_tool_failed": "❌ Could not process the video.",
         "error.ffmpeg_missing": "❌ Server is not configured (ffmpeg missing).",
         "error.setting_unknown": "❌ No such setting.",
