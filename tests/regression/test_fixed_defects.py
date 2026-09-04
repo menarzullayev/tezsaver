@@ -307,3 +307,49 @@ class TestTrimAccuracy:
         )
         duration = await probe_duration(result)
         assert duration is not None and 3.7 <= duration <= 4.3
+
+
+class TestRequirementsCompleteness:
+    """CI muntazam yiqilardi: paket faqat lokal venv'da bo'lib, requirements'da yo'q edi."""
+
+    @staticmethod
+    def _pinned() -> set[str]:
+        """requirements + requirements-dev dagi barcha qadalgan paket nomlari."""
+        names: set[str] = set()
+        for name in ("requirements.txt", "requirements-dev.txt"):
+            for line in _requirement_lines(name):
+                if line.startswith("-r "):
+                    continue
+                # `paket==1.2.3` yoki `paket[extra]==1.2.3`
+                pkg = line.split("==")[0].split("[")[0].strip().lower()
+                names.add(pkg)
+        return names
+
+    def test_test_time_imports_are_declared(self) -> None:
+        """Testlar import qiladigan tashqi paketlar requirements'da bo'lishi shart.
+
+        Bu ro'yxat CI xatoliklaridan kelib chiqqan: `aiosqlite` faqat venv'da
+        bor edi, natijada har push'da uchala test job yiqilardi.
+        """
+        required = {
+            "aiogram",
+            "aiosqlite",
+            "sqlalchemy",
+            "redis",
+            "arq",
+            "pytest",
+            "pytest-asyncio",
+            "pyyaml",
+            "aiohttp",
+        }
+        missing = required - self._pinned()
+        assert not missing, f"requirements'da yo'q, lekin testlar ishlatadi: {sorted(missing)}"
+
+    def test_runtime_async_db_needs_greenlet(self) -> None:
+        """SQLAlchemy async greenlet'siz runtime'da yiqiladi — u prod paketi."""
+        prod = {
+            line.split("==")[0].split("[")[0].strip().lower()
+            for line in _requirement_lines("requirements.txt")
+            if not line.startswith("-r ")
+        }
+        assert "greenlet" in prod, "greenlet requirements.txt da bo'lishi kerak (dev emas)"

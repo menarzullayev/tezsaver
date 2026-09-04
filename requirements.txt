@@ -11,6 +11,8 @@ aiogram==3.31.0
 # cryptography: MySQL 8 ning standart `caching_sha2_password` autentifikatsiyasi uchun.
 # Alembic: Ma'lumotlar bazasi migratsiyalarini boshqarish uchun.
 SQLAlchemy==2.0.52
+# greenlet: SQLAlchemy async ishlashi uchun shart (runtime).
+greenlet==3.5.5
 aiomysql==0.3.2
 PyMySQL==1.2.0
 cryptography==50.0.1
