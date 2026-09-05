@@ -34,10 +34,11 @@ admin panelga tegish kerak emas (u reyestrdan quriladi).
 | Tayyor | Hali yo'q |
 | --- | --- |
 | Dinamik sozlamalar — 42 ta, admin panel bilan | Tashqi to'lov sahifasi (Click/Payme callback) |
-| 10 ta ORM modeli + Alembic migratsiyalari | Lokal Bot API serveri uchun deploy skripti |
-| `file_id` keshi, limitlar, homiy gate | Mini App (v2 rejasida) |
-| Havola tahlili (7 platforma), yt-dlp, ffmpeg trim | Mijoz self-service kabineti (v2) |
+| 10 ta ORM modeli + Alembic migratsiyalari | Mini App (v2 rejasida) |
+| `file_id` keshi, limitlar, homiy gate | Mijoz self-service kabineti (v2) |
+| Havola tahlili (7 platforma), yt-dlp, ffmpeg trim | |
 | Instagram karusel — barcha elementlar `media_group` | |
+| Lokal Bot API serveri — 2000 MB (o'lchandi: 206 MB) | |
 | Tarixdan qayta yuklash (egalik tekshiruvi bilan) | |
 | Sifat tanlash: hajm bilan, yuklashdan oldin | |
 | To'lovlar: Stars invoice + P2P chek va admin navbati | |

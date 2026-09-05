@@ -12,8 +12,8 @@ alohida serverda ishlashi shart.
 /       366G, 88% band (44G bo'sh)   ← fayl staging + Bot API server shu yerda
 /data    98G, 70% band (29G bo'sh)
 ffmpeg  6.1.1              ✅
-redis-server               ❌ o'rnatilishi kerak
-telegram-bot-api           ❌ o'rnatilishi kerak (docker)
+redis-server  7-alpine     ✅ docker (tezsaver-redis, port 6399)
+telegram-bot-api           ✅ docker (tezsaver-botapi, 127.0.0.1:8082)
 ```
 
 Ko'chish variantlari: `hsm.sammu.uz` (vectorguard yonida) yoki media uchun
