@@ -23,6 +23,7 @@ from aiogram.types import (
     PreCheckoutQuery,
     SuccessfulPayment,
     Update,
+    Video,
 )
 from aiogram.types import User as TgUser
 
@@ -50,6 +51,29 @@ def make_message(text: str, *, tg_id: int, language_code: str | None = None) -> 
         chat=Chat(id=tg_id, type="private"),
         from_user=user,
         text=text,
+    )
+    return Update(update_id=next(_ids), message=message)
+
+
+def make_forwarded_media(caption: str, *, tg_id: int) -> Update:
+    """Boshqa chatdan forward qilingan video — havola caption'da.
+
+    Bu eng ko'p uchraydigan shakl: foydalanuvchi postni ko'radi, uni botga
+    forward qiladi. Xabarda `text` yo'q, faqat `caption` bo'ladi.
+    """
+    message = Message(
+        message_id=next(_ids),
+        date=datetime.now(UTC),
+        chat=Chat(id=tg_id, type="private"),
+        from_user=make_user(tg_id),
+        caption=caption,
+        video=Video(
+            file_id="FORWARDED",
+            file_unique_id="fw",
+            width=720,
+            height=1280,
+            duration=15,
+        ),
     )
     return Update(update_id=next(_ids), message=message)
 

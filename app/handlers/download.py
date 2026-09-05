@@ -22,6 +22,7 @@ from aiogram.types import (
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.utils.media_group import MediaGroupBuilder
 from loguru import logger
+from magic_filter import RegexpMode
 from redis.exceptions import RedisError
 
 from app.core.container import Container
@@ -51,8 +52,13 @@ async def handle_link(
     is_admin: bool,
     t: BoundTranslator,
 ) -> None:
-    """Havola yuborilganda yuklashni boshlaydi."""
-    urls = url_parser.find_urls(message.text or "")
+    """Havola yuborilganda yuklashni boshlaydi.
+
+    Havola matnda ham, media sarlavhasida ham bo'lishi mumkin. Ikkinchisi
+    amalda ko'proq uchraydi: foydalanuvchi postni boshqa chatdan **forward**
+    qiladi va havola o'sha postning caption'ida keladi.
+    """
+    urls = url_parser.find_urls(f"{message.text or ''}\n{message.caption or ''}")
     if not urls:
         return
 
@@ -1087,7 +1093,18 @@ def build_router() -> Router:
     bot nusxasini ishga tushirishni imkonsiz qilardi.
     """
     router = Router(name="download")
-    router.message.register(handle_link, F.text.regexp(r"https?://"))
+    # `RegexpMode.SEARCH` shart: `regexp()` sukut bo'yicha `re.match`
+    # ishlatadi, ya'ni havola satr **boshida** turishini talab qiladi. Usiz
+    # "Mana: https://..." kabi eng oddiy xabar jimgina javobsiz qolardi.
+    #
+    # Caption ham tekshiriladi: forward qilingan postda havola aynan o'sha
+    # yerda bo'ladi va `F.text` uni umuman ko'rmaydi.
+    link = r"https?://"
+    router.message.register(
+        handle_link,
+        F.text.regexp(link, mode=RegexpMode.SEARCH)
+        | F.caption.regexp(link, mode=RegexpMode.SEARCH),
+    )
     router.callback_query.register(handle_gate_check, F.data.startswith("gate:check:"))
     router.callback_query.register(handle_redownload, F.data.startswith("re:"))
     router.callback_query.register(handle_quality_choice, F.data.startswith("dl:"))
