@@ -72,3 +72,34 @@ Sukut bo'yicha faqat **Stars** ko'rinadi. Click/Payme/P2P mos secret yoki
 karta raqami kiritilgunicha menyuda chiqmaydi — admin panelda
 `payments.click_secret`, `payments.p2p_card_number` va h.k. to'ldirilsa
 usul o'zi paydo bo'ladi.
+
+## Lokal Bot API serveri (2 GB)
+
+Rasmiy Bot API **yangi** faylni 50 MB dan katta qilib yuklashga ruxsat bermaydi.
+`file_id` bilan yuborishda esa chegara yo'q — o'lchandi: **332 MB, 0.22 soniya**,
+rasmiy API orqali. Ya'ni bu server faqat **birinchi marta qo'lga kiritish**
+uchun kerak; keyin fayl abadiy va bepul tarqaladi.
+
+```bash
+# 1. api_id / api_hash ni .env ga qo'ying (https://my.telegram.org)
+nano .env          # TELEGRAM_API_ID= va TELEGRAM_API_HASH=
+
+# 2. Bulutdan chiqish — SHART. Aks holda Telegram update'larni
+#    lokal serverga emas, bulutga yuboradi.
+curl -s "https://api.telegram.org/bot<TOKEN>/logOut"
+
+# 3. Serverni ko'tarish
+./deploy/bot-api.sh
+
+# 4. .env: BOT_API_URL=http://localhost:8081
+#    va admin panelda limits.max_file_size_mb = 2000
+sudo systemctl restart tezsaver
+```
+
+**Bilish kerak:**
+
+* `logOut` dan keyin **10 daqiqa** bulutga qaytib bo'lmaydi.
+* Lokal serverda ishlayotganda konteyner o'chsa, bot ham o'chadi — bulutga
+  avtomatik qaytmaydi.
+* Orqaga qaytish: lokal serverda `logOut`, 10 daqiqa kutish, `BOT_API_URL` ni
+  bo'shatish.

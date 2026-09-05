@@ -9,6 +9,7 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 from loguru import logger
@@ -220,9 +221,19 @@ class TestEnvExample:
         missing = set(BootstrapSettings.model_fields) - self._documented_keys()
         assert not missing, f".env.example da yo'q: {sorted(missing)}"
 
+    #: Ilova o'qimaydigan, lekin `.env` da saqlanadigan kalitlar.
+    #: `deploy/bot-api.sh` ularni lokal Bot API konteyneri uchun o'qiydi.
+    #: Ular `BootstrapSettings` ga qo'shilmaydi — Python kodi ularga tegmaydi.
+    NON_APP_KEYS: ClassVar[set[str]] = {"TELEGRAM_API_ID", "TELEGRAM_API_HASH"}
+
     def test_no_stale_keys(self) -> None:
         extra = self._documented_keys() - set(BootstrapSettings.model_fields)
+        extra -= self.NON_APP_KEYS
         assert not extra, f".env.example da ortiqcha: {sorted(extra)}"
+
+    def test_non_app_keys_stay_out_of_the_model(self) -> None:
+        """Ular sozlama emas — modelga sudralib kirmasin."""
+        assert not (self.NON_APP_KEYS & set(BootstrapSettings.model_fields))
 
     def test_secrets_are_left_empty(self) -> None:
         """Namunada haqiqiy token bo'lmasligi kerak."""
