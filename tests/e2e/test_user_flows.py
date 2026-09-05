@@ -463,14 +463,55 @@ class TestSettingsReflectActualBehaviour:
         assert any("480p" in b for b in buttons)
 
 
-class TestLinkInCaption:
-    """Havola media sarlavhasida ham bo'ladi.
+#: Havola xabarda qanday shakllarda kelishi mumkin — haqiqiy odam yozadigan
+#: shakllar, taxmin emas. Har biri bugungi nuqsonlardan birini qamrab oladi.
+ACCEPTED_SHAPES: list[tuple[str, str]] = [
+    ("yolg'iz havola", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+    ("oldida so'z", "Mana: https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+    ("gap ichida", "Ajoyib video! https://www.youtube.com/watch?v=dQw4w9WgXcQ 😍"),
+    ("nuqta bilan", "Yuklab bering https://www.youtube.com/watch?v=dQw4w9WgXcQ."),
+    ("qavs ichida", "Mana (https://www.youtube.com/watch?v=dQw4w9WgXcQ)"),
+    ("vergul bilan", "Zo'r, https://www.youtube.com/watch?v=dQw4w9WgXcQ, rahmat"),
+    ("ko'p qatorli", "Salom\n\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ\n\nrahmat"),
+    ("katta harf", "HTTPS://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+]
 
-    Amalda eng ko'p uchraydigan shakl: foydalanuvchi postni boshqa chatdan
-    **forward** qiladi va havola o'sha postning caption'ida keladi. `F.text`
-    uni ko'rmaydi — bot jimgina javob bermay qolardi, xato ham chiqmasdi.
-    Foydalanuvchi uchun bu "bot buzuq" degani.
+
+class TestHowPeopleActuallyWrite:
+    """Havola xabarda qanday shakllarda kelishi mumkin.
+
+    Bu jadval bugungi to'rtta nuqsondan keyin yozildi. Ularning hammasi bir
+    xil edi: filtr mos kelmadi, handler chaqirilmadi, **xato ham chiqmadi**.
+    Foydalanuvchi uchun jimgina javobsizlik botning o'chiqligidan farq
+    qilmaydi.
+
+    Har bir qator — haqiqiy odam yozadigan shakl, taxmin emas.
     """
+
+    @pytest.mark.parametrize(
+        ("name", "text"), ACCEPTED_SHAPES, ids=[name for name, _ in ACCEPTED_SHAPES]
+    )
+    async def test_accepted_shapes(
+        self,
+        name: str,
+        text: str,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        tg_id = 6_300_000 + hash(name) % 10_000
+        await container.cache.store(
+            platform="youtube", media_id="dQw4w9WgXcQ", quality="720p", file_id="X"
+        )
+        await container.users.get_or_create(tg_id)
+        await container.users.set_quality(tg_id, "720p")
+
+        await dispatcher.feed_update(bot, make_message(text, tg_id=tg_id))
+
+        assert [m for m in telegram_state.messages_to(tg_id) if m.method == "sendVideo"], (
+            f"javobsiz qoldi ({name}): {text}"
+        )
 
     async def test_forwarded_post_is_accepted(
         self,
@@ -479,6 +520,7 @@ class TestLinkInCaption:
         container: Container,
         telegram_state: TelegramState,
     ) -> None:
+        """Media xabarida matn `caption` da bo'ladi, `text` da emas."""
         await container.cache.store(
             platform="youtube", media_id="dQw4w9WgXcQ", quality="720p", file_id="X"
         )
@@ -496,56 +538,17 @@ class TestLinkInCaption:
             "caption'dagi havola e'tiborsiz qoldi"
         )
 
-    async def test_media_without_a_link_is_still_ignored(
-        self,
-        dispatcher: Dispatcher,
-        bot: Bot,
-        telegram_state: TelegramState,
+    @pytest.mark.parametrize("text", ["salom, qalaysiz", "rahmat!", "/start", "1234"])
+    async def test_messages_without_links_stay_silent(
+        self, text: str, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
     ) -> None:
-        """Oddiy video forward qilinsa bot javob bermasligi kerak."""
-        await dispatcher.feed_update(bot, make_forwarded_media("shunchaki izoh", tg_id=6_100_002))
-        assert not telegram_state.messages_to(6_100_002)
-
-
-class TestLinkPosition:
-    """Havola xabarning istalgan joyida bo'lishi mumkin.
-
-    `F.text.regexp()` sukut bo'yicha `re.match` ishlatadi — ya'ni havola satr
-    **boshida** turishini talab qiladi. "Mana: https://..." kabi eng oddiy
-    xabar shu sababdan javobsiz qolardi, xato ham chiqmasdi.
-    """
-
-    @pytest.mark.parametrize(
-        "text",
-        [
-            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-            "Mana: https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-            "Ajoyib video! https://www.youtube.com/watch?v=dQw4w9WgXcQ 😍",
-        ],
-    )
-    async def test_link_anywhere_in_the_message(
-        self,
-        text: str,
-        dispatcher: Dispatcher,
-        bot: Bot,
-        container: Container,
-        telegram_state: TelegramState,
-    ) -> None:
-        tg_id = 6_200_000 + len(text)
-        await container.cache.store(
-            platform="youtube", media_id="dQw4w9WgXcQ", quality="720p", file_id="X"
-        )
-        await container.users.get_or_create(tg_id)
-        await container.users.set_quality(tg_id, "720p")
-
+        """Havolasiz xabar yuklash oqimiga tushmasligi kerak."""
+        tg_id = 6_400_000 + len(text)
         await dispatcher.feed_update(bot, make_message(text, tg_id=tg_id))
+        assert not [m for m in telegram_state.messages_to(tg_id) if m.method == "sendVideo"]
 
-        assert [m for m in telegram_state.messages_to(tg_id) if m.method == "sendVideo"], (
-            f"javobsiz qoldi: {text}"
-        )
-
-    async def test_message_without_a_link_is_ignored(
+    async def test_media_without_a_link_is_ignored(
         self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
     ) -> None:
-        await dispatcher.feed_update(bot, make_message("salom, qalaysiz", tg_id=6_200_999))
-        assert not telegram_state.messages_to(6_200_999)
+        await dispatcher.feed_update(bot, make_forwarded_media("shunchaki izoh", tg_id=6_100_002))
+        assert not telegram_state.messages_to(6_100_002)

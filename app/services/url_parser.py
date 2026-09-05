@@ -110,6 +110,11 @@ _TRACKING_PARAMS = frozenset(
 )
 
 _URL_IN_TEXT = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+#: Havola gap ichida kelganda tinish belgisi unga yopishib qoladi:
+#: `(https://youtu.be/x)` yoki `https://youtu.be/x.` — natijada `media_id`
+#: `x)` bo'lib chiqadi va havola "tanilmadi" deb rad etiladi. Odamlar esa
+#: aynan shunday yozadi.
+_TRAILING = ".,;:!?)]}»\"'"
 
 #: `media_id` faqat shu belgilardan iborat bo'lishi mumkin.
 #:
@@ -125,8 +130,22 @@ _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def find_urls(text: str) -> list[str]:
-    """Matndan barcha havolalarni ajratib oladi."""
-    return _URL_IN_TEXT.findall(text or "")
+    """Matndan barcha havolalarni ajratib oladi.
+
+    Oxiridagi tinish belgilari kesiladi. Ochilmagan yopuvchi qavs ham
+    shunday: `(havola)` da qavs havolaning bir qismi emas, lekin
+    `youtube.com/watch?v=x&list=(y)` da bo'lishi mumkin — shuning uchun
+    faqat juftsiz qolgani olib tashlanadi.
+    """
+    found: list[str] = []
+    for url in _URL_IN_TEXT.findall(text or ""):
+        while url and url[-1] in _TRAILING:
+            if url[-1] == ")" and url.count("(") >= url.count(")"):
+                break
+            url = url[:-1]
+        if url:
+            found.append(url)
+    return found
 
 
 def _normalize_host(host: str) -> str:

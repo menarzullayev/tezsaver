@@ -1085,6 +1085,22 @@ async def handle_paid_purchase(purchase: PaidMediaPurchased, container: Containe
     )
 
 
+async def log_unhandled_link(message: Message) -> None:
+    """Havolali xabar hech qanday handler'ga tushmagan bo'lsa yozib qo'yadi.
+
+    Bugungi to'rtta nuqsonning ikkitasi aynan shu shaklda edi: filtr mos
+    kelmadi, handler chaqirilmadi, xato chiqmadi. Foydalanuvchi uchun bu
+    botning o'chiqligidan farq qilmaydi va aniqlanmasa oylab yashirinadi.
+
+    Bu handler `handle_link` dan **keyin** ro'yxatga olinadi, ya'ni faqat
+    o'sha uni olmagan holatda ishlaydi. Havolasiz xabarlar bu yerga
+    umuman yetmaydi.
+    """
+    urls = url_parser.find_urls(f"{message.text or ''}\n{message.caption or ''}")
+    if urls:
+        logger.warning("Havolali xabar javobsiz qoldi (filtr mos kelmadi): {}", urls[0][:100])
+
+
 def build_router() -> Router:
     """`download` handler'larini yangi routerga ulaydi.
 
@@ -1099,11 +1115,17 @@ def build_router() -> Router:
     #
     # Caption ham tekshiriladi: forward qilingan postda havola aynan o'sha
     # yerda bo'ladi va `F.text` uni umuman ko'rmaydi.
-    link = r"https?://"
+    # `(?i)`: Telegram foydalanuvchi yozganini o'zgartirmaydi, ya'ni
+    # `HTTPS://` katta harfda ham kelishi mumkin.
+    link = r"(?i)https?://"
     router.message.register(
         handle_link,
         F.text.regexp(link, mode=RegexpMode.SEARCH)
         | F.caption.regexp(link, mode=RegexpMode.SEARCH),
+    )
+    # `handle_link` dan keyin: faqat u olmagan havolali xabarlar tushadi.
+    router.message.register(
+        log_unhandled_link, F.text.contains("http") | F.caption.contains("http")
     )
     router.callback_query.register(handle_gate_check, F.data.startswith("gate:check:"))
     router.callback_query.register(handle_redownload, F.data.startswith("re:"))
