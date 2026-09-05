@@ -6,12 +6,14 @@ o'zgaradimi? Hech bir qiymat kodga qattiq yozilmagan bo'lishi kerak.
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import Any, ClassVar
 
 import pytest
 
 from app.core.container import Container
+from app.core.errors import NoDiskSpaceError
 from app.services.extractor import QUALITY_FORMATS, Extractor, MediaInfo
 from app.services.settings_service import SettingsService
 
@@ -505,3 +507,53 @@ class TestAvailableQualities:
         from app.services.extractor import available_qualities
 
         assert "audio" in available_qualities(self._info([720]), self.OFFERED)
+
+
+class TestDiskSpaceGuard:
+    """Disk to'lishidan oldin yuklash rad etilishi kerak.
+
+    yt-dlp video va audioni alohida yuklab birlashtiradi — tugagan faylning
+    ikki barobariga yaqin joy vaqtincha band bo'ladi. Sakkizta parallel ish
+    2000 MB chegarasi bilan 32 GB gacha yeyishi mumkin. Disk to'lsa MySQL ham
+    yozolmay qoladi, ya'ni butun bot yiqiladi — shuning uchun to'xtatish
+    yuklash boshlanishidan oldin bo'lishi kerak.
+    """
+
+    @staticmethod
+    def _free_mb(path: Path) -> int:
+        return shutil.disk_usage(path).free // 1_048_576
+
+    async def test_refuses_when_free_space_is_below_the_threshold(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        await settings_service.set("limits.min_free_disk_mb", self._free_mb(tmp_path) + 1024)
+        extractor = Extractor(settings_service, tmp_path)
+
+        with pytest.raises(NoDiskSpaceError):
+            await extractor._ensure_disk_space()
+
+    async def test_allows_when_space_is_available(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        await settings_service.set("limits.min_free_disk_mb", 1)
+        extractor = Extractor(settings_service, tmp_path)
+
+        await extractor._ensure_disk_space()
+
+    async def test_zero_disables_the_check(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        """Chegara 0 bo'lsa disk umuman o'qilmasligi kerak."""
+        await settings_service.set("limits.min_free_disk_mb", 0)
+        extractor = Extractor(settings_service, tmp_path / "yo'q")
+
+        await extractor._ensure_disk_space()
+
+    async def test_missing_download_dir_does_not_crash(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        """Papka hali yaratilmagan bo'lsa ham tekshiruv ishlashi kerak."""
+        await settings_service.set("limits.min_free_disk_mb", 1)
+        extractor = Extractor(settings_service, tmp_path / "hali" / "yaratilmagan")
+
+        await extractor._ensure_disk_space()

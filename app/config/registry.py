@@ -288,6 +288,18 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=2000,
     ),
     _spec(
+        key="limits.min_free_disk_mb",
+        type=SettingType.INT,
+        default=5000,
+        category="limits",
+        description=(
+            "Yuklashni boshlash uchun kerakli minimal bo'sh disk joyi (MB). "
+            "0 — tekshiruv o'chiriladi."
+        ),
+        minimum=0,
+        maximum=1_000_000,
+    ),
+    _spec(
         key="limits.temp_file_max_age_hours",
         type=SettingType.INT,
         default=6,

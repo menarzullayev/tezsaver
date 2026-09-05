@@ -63,6 +63,12 @@ class MediaTooLargeError(ExtractorError):
     message_key = "error.media_too_large"
 
 
+class NoDiskSpaceError(ExtractorError):
+    """Diskda yuklash uchun yetarli bo'sh joy yo'q."""
+
+    message_key = "error.no_disk_space"
+
+
 class RateLimitedError(TezSaverError):
     """Foydalanuvchi so'rov chastotasi chegarasidan oshdi."""
 

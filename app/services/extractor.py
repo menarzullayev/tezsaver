@@ -11,6 +11,7 @@ uchun parametr qurish mantiqi tarmoqsiz to'liq sinovdan o'tkaziladi.
 from __future__ import annotations
 
 import asyncio
+import shutil
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -18,7 +19,12 @@ from typing import Any
 
 from loguru import logger
 
-from app.core.errors import ExtractorError, MediaNotFoundError, MediaTooLargeError
+from app.core.errors import (
+    ExtractorError,
+    MediaNotFoundError,
+    MediaTooLargeError,
+    NoDiskSpaceError,
+)
 from app.services.settings_service import SettingsService
 
 #: Sifat nomidan yt-dlp format ifodasiga xarita.
@@ -168,6 +174,36 @@ class Extractor:
             max_mb = min(max_mb, OFFICIAL_UPLOAD_LIMIT_MB)
         return max_mb * 1_048_576
 
+    async def _ensure_disk_space(self) -> None:
+        """Yuklashni boshlashdan oldin diskda joy borligini tekshiradi.
+
+        yt-dlp video va audio oqimlarini alohida yuklab, keyin birlashtiradi —
+        ya'ni tugagan faylning ikki barobariga yaqin joy vaqtincha band bo'ladi.
+        Bir nechta parallel ish bilan bu diskni to'ldirib qo'yishi mumkin, disk
+        to'lganda esa bot bilan birga MySQL ham yiqiladi. Ishni boshlanishidan
+        oldin rad etish arzonroq.
+
+        Raises:
+            NoDiskSpaceError: bo'sh joy chegaradan kam.
+        """
+        min_free_mb = await self._settings.get_int("limits.min_free_disk_mb")
+        if min_free_mb <= 0:
+            return
+        # Papka hali yaratilmagan bo'lishi mumkin (birinchi ishga tushish yoki
+        # qo'lda o'chirilgan) — `disk_usage` unda FileNotFoundError beradi.
+        probe = self._download_dir
+        while not probe.exists() and probe != probe.parent:
+            probe = probe.parent
+        usage = await asyncio.to_thread(shutil.disk_usage, probe)
+        min_free = min_free_mb * 1_048_576
+        if usage.free < min_free:
+            logger.warning(
+                "Disk to'lgani uchun yuklash rad etildi: {} MB bo'sh, kamida {} MB kerak",
+                usage.free // 1_048_576,
+                min_free_mb,
+            )
+            raise NoDiskSpaceError("diskda joy yetarli emas", free=usage.free, limit=min_free)
+
     # ------------------------------------------------------- parametr qurish
 
     async def build_options(
@@ -249,9 +285,11 @@ class Extractor:
 
         Raises:
             MediaTooLargeError: fayl ruxsat etilgan hajmdan katta.
+            NoDiskSpaceError: diskda joy yetarli emas.
             MediaNotFoundError: media mavjud emas.
             ExtractorError: boshqa xatolik.
         """
+        await self._ensure_disk_space()
         options = await self.build_options(platform=platform, quality=quality)
         raw = await asyncio.to_thread(self._extract_info, url, options, download=True)
 
@@ -283,9 +321,11 @@ class Extractor:
 
         Raises:
             MediaTooLargeError: birorta fayl ruxsat etilgan hajmdan katta.
+            NoDiskSpaceError: diskda joy yetarli emas.
             MediaNotFoundError: media mavjud emas.
             ExtractorError: boshqa xatolik.
         """
+        await self._ensure_disk_space()
         options = await self.build_options(platform=platform, quality=quality)
         raw = await asyncio.to_thread(self._extract_info, url, options, download=True)
 
