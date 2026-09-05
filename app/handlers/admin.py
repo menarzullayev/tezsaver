@@ -277,7 +277,6 @@ async def show_stats(
         f"Stars to'lovlari: <b>{overview.stars_earned}</b> ⭐",
         f"Homiy slotlari: <b>{overview.sponsor_income:,}</b> UZS".replace(",", " "),
         "",
-        "",
         "🎯 <b>Homiy gate</b>",
         _conversion_line(*await container.gate.conversion()),
         "",
