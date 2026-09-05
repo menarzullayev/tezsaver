@@ -20,6 +20,7 @@ USAGE = {
     "homiy_qoshish": "/homiy_qoshish Nomi | @kontakt",
     "kanal_qoshish": "/kanal_qoshish <homiy_id> | <chat_id> | Nomi | havola",
     "slot_ijara": "/slot_ijara <kanal_id> | <slot> | <kun> | <narx>",
+    "slot_hisobot": "/slot_hisobot <slot_id>",
 }
 
 
@@ -184,6 +185,55 @@ def _split(args: str | None, *, expected: int) -> list[str] | None:
     return parts
 
 
+async def slot_report(
+    message: Message,
+    command: CommandObject,
+    container: Container,
+    is_admin: bool,
+    t: BoundTranslator,
+) -> None:
+    """Slot bo'yicha hisobot — homiyga ko'rsatiladigan raqamlar.
+
+    `SponsorService.report()` yozilgan edi, lekin uni ochadigan buyruq yo'q
+    edi: metod faqat testlardan chaqirilardi. Homiy bilan gaplashganda
+    kerak bo'ladigan yagona ekran shu.
+    """
+    if not is_admin:
+        await message.answer(t("admin.denied"))
+        return
+
+    parts = _split(command.args, expected=1)
+    if parts is None:
+        await message.answer(t("admin.usage", usage=USAGE["slot_hisobot"]), parse_mode="HTML")
+        return
+
+    try:
+        placement_id = int(parts[0])
+    except ValueError:
+        await message.answer(t("admin.usage", usage=USAGE["slot_hisobot"]), parse_mode="HTML")
+        return
+
+    report = await container.sponsors.report(placement_id)
+    if report is None:
+        await message.answer(t("admin.slot_not_found", slot_id=placement_id))
+        return
+
+    await message.answer(
+        t(
+            "admin.slot_report",
+            slot=report.slot_no,
+            channel=report.channel_title,
+            status=t("admin.slot_active") if report.is_active else t("admin.slot_expired"),
+            starts=report.starts_at.strftime("%Y-%m-%d"),
+            ends=report.ends_at.strftime("%Y-%m-%d"),
+            fee=f"{report.fee:,}".replace(",", " "),
+            currency=report.currency,
+            subscribers=report.subscribers,
+        ),
+        parse_mode="HTML",
+    )
+
+
 def build_router() -> Router:
     """Homiy handler'larini yangi routerga ulaydi."""
     router = Router(name="sponsors")
@@ -191,5 +241,6 @@ def build_router() -> Router:
     router.message.register(add_sponsor, Command("homiy_qoshish"))
     router.message.register(add_channel, Command("kanal_qoshish"))
     router.message.register(rent_slot, Command("slot_ijara"))
+    router.message.register(slot_report, Command("slot_hisobot"))
     router.callback_query.register(show_slots, F.data == "adm:sponsors")
     return router
