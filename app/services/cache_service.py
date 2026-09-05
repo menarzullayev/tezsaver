@@ -70,18 +70,28 @@ class CacheService:
         self._redis = redis
 
     async def lookup(
-        self, platform: str, media_id: str, quality: str, *, item_index: int = 0
+        self,
+        platform: str,
+        media_id: str,
+        quality: str,
+        *,
+        item_index: int = 0,
+        is_paid: bool = False,
     ) -> CachedMedia | None:
         """Keshdan qidiradi. Topilmasa yoki kesh o'chirilgan bo'lsa `None`.
 
         Topilganda `hits` oshiriladi va `last_used_at` yangilanadi — bu
         ma'lumot keyinchalik eskirgan yozuvlarni tozalash uchun kerak.
+
+        `is_paid` bepul va pullik nusxalarni ajratadi: bepul so'rov sotilgan
+        faylni hech qachon ko'rmaydi, aks holda birinchi xaridordan keyin
+        fayl hammaga bepul tarqalardi.
         """
         if not await self._settings.get_bool("cache.enabled"):
             return None
 
         async with self._session_factory() as session:
-            row = await self._select(session, platform, media_id, quality, item_index)
+            row = await self._select(session, platform, media_id, quality, item_index, is_paid)
             if row is None:
                 await self._count_miss()
                 return None
@@ -109,7 +119,9 @@ class CacheService:
             item_index=row.item_index,
         )
 
-    async def lookup_group(self, platform: str, media_id: str, quality: str) -> list[CachedMedia]:
+    async def lookup_group(
+        self, platform: str, media_id: str, quality: str, *, is_paid: bool = False
+    ) -> list[CachedMedia]:
         """Guruh (karusel) elementlarini tartib bo'yicha qaytaradi.
 
         Bo'sh ro'yxat = kesh miss (guruh hali yuklanmagan). Bir yoki undan
@@ -127,6 +139,7 @@ class CacheService:
                             MediaCache.platform == platform,
                             MediaCache.media_id == media_id,
                             MediaCache.quality == quality,
+                            MediaCache.is_paid == is_paid,
                         )
                         .order_by(MediaCache.item_index)
                     )
@@ -165,6 +178,7 @@ class CacheService:
         media_id: str,
         quality: str,
         item_index: int = 0,
+        is_paid: bool = False,
         file_id: str,
         file_unique_id: str | None = None,
         file_size: int | None = None,
@@ -177,7 +191,7 @@ class CacheService:
             return
 
         async with session_scope(self._session_factory) as session:
-            existing = await self._select(session, platform, media_id, quality, item_index)
+            existing = await self._select(session, platform, media_id, quality, item_index, is_paid)
             if existing is None:
                 session.add(
                     MediaCache(
@@ -185,6 +199,7 @@ class CacheService:
                         media_id=media_id,
                         quality=quality,
                         item_index=item_index,
+                        is_paid=is_paid,
                         file_id=file_id,
                         file_unique_id=file_unique_id,
                         file_size=file_size,
@@ -260,6 +275,7 @@ class CacheService:
         media_id: str,
         quality: str,
         item_index: int = 0,
+        is_paid: bool = False,
     ) -> MediaCache | None:
         return (
             await session.execute(
@@ -268,6 +284,7 @@ class CacheService:
                     MediaCache.media_id == media_id,
                     MediaCache.quality == quality,
                     MediaCache.item_index == item_index,
+                    MediaCache.is_paid == is_paid,
                 )
             )
         ).scalar_one_or_none()

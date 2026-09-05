@@ -321,8 +321,13 @@ class TestPaidQualities:
         """`pay:` bosilganda oddiy sendVideo emas, sendPaidMedia ketishi kerak."""
         await container.settings.set("downloader.offered_qualities", ["720p", "1080p"])
         await container.settings.set("payments.paid_media_stars", 15)
+        # Pullik keshga yoziladi: bepul nusxa bu yo'lga ataylab ko'rinmaydi.
         await container.cache.store(
-            platform="instagram", media_id="Cxxxxxxxxxx", quality="1080p", file_id="X"
+            platform="instagram",
+            media_id="Cxxxxxxxxxx",
+            quality="1080p",
+            file_id="X",
+            is_paid=True,
         )
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER + 3))
 
@@ -332,5 +337,8 @@ class TestPaidQualities:
 
         sent = [m for m in telegram_state.messages_to(USER + 3) if m.method == "sendPaidMedia"]
         assert sent, "pullik yuborish bo'lmadi"
+        assert not [m for m in telegram_state.messages_to(USER + 3) if m.method == "sendVideo"], (
+            "fayl bepul ham yuborilib ketdi"
+        )
         assert int(sent[0].payload["star_count"]) == 15
         assert str(sent[0].payload.get("payload", "")).endswith(":15"), "narx payloadda yo'q"

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.payment import Payment, PaymentPurpose, PaymentStatus
 from app.models.user import User
+from app.services.cache_service import CacheService
 from app.services.paid_media_service import PaidMediaService
 from app.services.payment_service import PaymentService
 from app.services.settings_service import SettingsService
@@ -97,3 +98,40 @@ class TestRecordingTheSale:
 
     async def test_unknown_buyer_is_skipped(self, payment_service: PaymentService) -> None:
         assert await payment_service.record_paid_media(tg_id=404_404, payload="x:y:z:5") is None
+
+
+class TestPaidCacheIsSeparate:
+    """Sotilgan nusxa bepul so'rovga ko'rinmasligi kerak.
+
+    Aks holda birinchi xaridordan keyin fayl hammaga bepul tarqalardi va
+    sotuv bir martalik bo'lib qolardi. Ayni paytda ikkinchi xaridor uchun
+    qayta yuklash ham kerak emas — shuning uchun ikkita alohida kesh.
+    """
+
+    async def test_free_lookup_does_not_see_the_paid_copy(
+        self, cache_service: CacheService
+    ) -> None:
+        await cache_service.store(
+            platform="youtube", media_id="sold", quality="1080p", file_id="PAID", is_paid=True
+        )
+        assert await cache_service.lookup("youtube", "sold", "1080p") is None
+
+    async def test_paid_lookup_finds_it(self, cache_service: CacheService) -> None:
+        await cache_service.store(
+            platform="youtube", media_id="sold2", quality="1080p", file_id="PAID", is_paid=True
+        )
+        found = await cache_service.lookup("youtube", "sold2", "1080p", is_paid=True)
+        assert found is not None and found.file_id == "PAID"
+
+    async def test_both_copies_can_coexist(self, cache_service: CacheService) -> None:
+        """Bir xil video ikkala keshda yashashi mumkin."""
+        await cache_service.store(
+            platform="youtube", media_id="both", quality="1080p", file_id="FREE"
+        )
+        await cache_service.store(
+            platform="youtube", media_id="both", quality="1080p", file_id="PAID", is_paid=True
+        )
+        free = await cache_service.lookup("youtube", "both", "1080p")
+        paid = await cache_service.lookup("youtube", "both", "1080p", is_paid=True)
+        assert free is not None and free.file_id == "FREE"
+        assert paid is not None and paid.file_id == "PAID"

@@ -472,6 +472,7 @@ async def _run_download(
             parsed=parsed,
             quality=quality,
             is_pro=is_pro,
+            paid=paid_stars > 0,
         )
     except TezSaverError as exc:
         await notice.edit_text(_error_text(exc, t))
@@ -779,9 +780,8 @@ async def _send_paid(
 ) -> None:
     """Faylni Stars evaziga sotadi.
 
-    `file_id` keshga yozilmaydi: pullik xabar ochilmaguncha Telegram media
-    haqida ma'lumot bermaydi, va keshdan bepul tarqatish sotuvni ma'nosiz
-    qilardi. Kesh faqat bepul yo'lda to'ladi.
+    Natija alohida, pullik keshga yoziladi — bepul so'rov uni ko'rmaydi,
+    lekin ikkinchi xaridor uchun fayl qaytadan yuklanmaydi.
     """
     media: list[InputPaidMediaVideo] = []
     temp_paths: list[Path] = []
@@ -802,7 +802,7 @@ async def _send_paid(
         )
 
     if media:
-        await _send_with_retry(
+        sent = await _send_with_retry(
             lambda: bot.send_paid_media(
                 chat_id=chat_id,
                 star_count=stars,
@@ -815,12 +815,48 @@ async def _send_paid(
             ),
             attempts=await container.settings.get_int("service.send_attempts"),
         )
+        await _remember_paid(container, sent, batch, parsed, quality)
 
     for path in temp_paths:
         await asyncio.to_thread(path.unlink, True)
     for item in batch.items:
         if item.cover_path is not None:
             await asyncio.to_thread(item.cover_path.unlink, True)
+
+
+async def _remember_paid(
+    container: Container,
+    sent: Message,
+    batch: DownloadBatch,
+    parsed: ParsedUrl,
+    quality: str,
+) -> None:
+    """Sotilgan nusxaning `file_id` sini pullik keshga yozadi.
+
+    Telegram pullik xabarda media'ni `paid_media` ichida qaytaradi. Ba'zi
+    holatlarda (to'lanmagan xabar) u bo'sh bo'lishi mumkin — u holda kesh
+    to'ldirilmaydi va keyingi sotuv qaytadan yuklaydi. Bu xato emas.
+    """
+    paid_media = getattr(sent.paid_media, "paid_media", None) if sent.paid_media else None
+    if not paid_media:
+        return
+    for item, entry in zip(batch.items, paid_media, strict=False):
+        video = getattr(entry, "video", None)
+        if video is None:
+            continue
+        await container.downloads.remember_file_id(
+            download_id=item.download_id,
+            parsed=parsed,
+            quality=quality,
+            file_id=video.file_id,
+            file_unique_id=video.file_unique_id,
+            file_size=getattr(video, "file_size", None),
+            media_type=item.media_type,
+            title=item.title,
+            duration_s=item.duration_s,
+            item_index=item.item_index,
+            is_paid=True,
+        )
 
 
 async def _send_group(

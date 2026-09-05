@@ -174,8 +174,13 @@ class DownloadService:
         parsed: ParsedUrl,
         quality: str,
         is_pro: bool,
+        paid: bool = False,
     ) -> DownloadBatch:
         """Yuklashni bajaradi: avval keshdan, topilmasa yt-dlp orqali.
+
+        `paid` — fayl Stars evaziga sotilmoqda. Bunday nusxa alohida keshda
+        yashaydi: bepul so'rov unga tegmaydi, lekin ikkinchi xaridor uchun
+        qayta yuklash kerak bo'lmaydi.
 
         Karusel/albom bo'lsa barcha elementlar qaytariladi. Har element alohida
         kesh yozuvi bo'ladi.
@@ -187,7 +192,9 @@ class DownloadService:
         started = datetime.now(UTC)
         download = await self._record_start(user_db_id=user_db_id, parsed=parsed, quality=quality)
 
-        cached = await self._cache.lookup_group(parsed.platform, parsed.media_id, quality)
+        cached = await self._cache.lookup_group(
+            parsed.platform, parsed.media_id, quality, is_paid=paid
+        )
         if cached:
             await self._limits.consume_daily(tg_id, is_pro=is_pro)
             await self._record_finish(
@@ -286,6 +293,7 @@ class DownloadService:
         file_size: int | None,
         media_type: str,
         title: str | None,
+        is_paid: bool = False,
         duration_s: int | None,
         item_index: int = 0,
     ) -> None:
@@ -299,6 +307,7 @@ class DownloadService:
             media_id=parsed.media_id,
             quality=quality,
             item_index=item_index,
+            is_paid=is_paid,
             file_id=file_id,
             file_unique_id=file_unique_id,
             file_size=file_size,

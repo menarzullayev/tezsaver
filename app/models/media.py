@@ -12,6 +12,7 @@ from enum import StrEnum
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     DateTime,
     ForeignKey,
     Index,
@@ -71,7 +72,12 @@ class MediaCache(Base, TimestampMixin):
     __tablename__ = "media_cache"
     __table_args__ = (
         UniqueConstraint(
-            "platform", "media_id", "quality", "item_index", name="media_cache_identity"
+            "platform",
+            "media_id",
+            "quality",
+            "item_index",
+            "is_paid",
+            name="media_cache_identity",
         ),
         Index("ix_media_cache_last_used", "last_used_at"),
     )
@@ -84,6 +90,13 @@ class MediaCache(Base, TimestampMixin):
     # Har element alohida kesh yozuvi bo'lishi uchun identifikatorga kiradi.
     # server_default: migratsiyada mavjud qatorlarni to'ldirish uchun.
     item_index: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+
+    # Stars evaziga sotilgan nusxa. Bepul so'rov bunday yozuvni ko'rmaydi —
+    # aks holda birinchi xaridordan keyin fayl hammaga bepul tarqalardi.
+    # Identifikatorga kiradi: bir xil video ikkala keshda yashashi mumkin.
+    is_paid: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
 
     file_id: Mapped[str] = mapped_column(String(255), nullable=False)
     file_unique_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
