@@ -158,6 +158,23 @@ class GateService:
             return GateDecision(False, tuple(missing), "subscription_required")
         return GateDecision(True, (), "subscribed")
 
+    async def should_auto_approve(self, chat_id: int) -> bool:
+        """Shu kanalning kirish so'rovlarini bot tasdiqlaydimi?
+
+        Faqat faol slotga ega kanallar tasdiqlanadi: muddati tugagan homiy
+        kanaliga yangi obunachi haydab berish uchun sabab yo'q.
+        """
+        async with self._session_factory() as session:
+            return bool(
+                await session.scalar(
+                    select(SponsorChannel.auto_approve).where(
+                        SponsorChannel.chat_id == chat_id,
+                        SponsorChannel.is_active.is_(True),
+                        SponsorChannel.auto_approve.is_(True),
+                    )
+                )
+            )
+
     async def record_subscriptions(self, user_db_id: int, channels: list[GateChannel]) -> int:
         """Obuna hodisalarini hisobot uchun yozadi (hisob-kitobga ta'sir qilmaydi).
 

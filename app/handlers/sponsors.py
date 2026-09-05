@@ -8,8 +8,10 @@ faqat mijoz kabineti UI si qo'shiladi.
 from __future__ import annotations
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandObject
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, ChatJoinRequest, Message
+from loguru import logger
 
 from app.core.container import Container
 from app.core.errors import TezSaverError
@@ -21,7 +23,65 @@ USAGE = {
     "kanal_qoshish": "/kanal_qoshish <homiy_id> | <chat_id> | Nomi | havola",
     "slot_ijara": "/slot_ijara <kanal_id> | <slot> | <kun> | <narx>",
     "slot_hisobot": "/slot_hisobot <slot_id>",
+    "kanal_rejimi": "/kanal_rejimi <kanal_id> | avto|qo'lda",
 }
+
+
+async def channel_mode(
+    message: Message,
+    command: CommandObject,
+    container: Container,
+    is_admin: bool,
+    t: BoundTranslator,
+) -> None:
+    """`/kanal_rejimi <kanal_id> | avto|qo'lda` — kirish so'rovlarini kim tasdiqlaydi."""
+    if not is_admin:
+        return
+    parts = [p.strip() for p in (command.args or "").split("|")]
+    if len(parts) != 2 or not parts[0].isdigit():
+        await message.answer(t("admin.usage", usage=USAGE["kanal_rejimi"]), parse_mode="HTML")
+        return
+
+    mode = parts[1].lower()
+    if mode not in ("avto", "qo'lda", "qolda"):
+        await message.answer(t("admin.usage", usage=USAGE["kanal_rejimi"]), parse_mode="HTML")
+        return
+
+    try:
+        channel = await container.sponsors.set_auto_approve(int(parts[0]), enabled=mode == "avto")
+    except TezSaverError as exc:
+        await message.answer(str(exc))
+        return
+
+    state = "avtomatik tasdiqlanadi" if channel.auto_approve else "qo'lda tasdiqlanadi"
+    await message.answer(
+        f"✅ <b>{channel.title}</b> — kirish so'rovlari {state}.", parse_mode="HTML"
+    )
+
+
+async def approve_join_request(request: ChatJoinRequest, container: Container) -> None:
+    """Homiy kanaliga kelgan kirish so'rovini tasdiqlaydi.
+
+    Kanal "kirish so'rovi bilan" rejimida bo'lsa, havolani bosgan foydalanuvchi
+    a'zo bo'lmaydi — so'rovi navbatga tushadi. Uni hech kim tasdiqlamasa gate
+    hech qachon o'tmaydi va o'sha kanalda homiy sloti umuman ishlamaydi.
+
+    Bizga tegishli bo'lmagan kanallar e'tiborsiz qoldiriladi: bot boshqa
+    guruhlarda ham admin bo'lishi mumkin.
+    """
+    if not await container.gate.should_auto_approve(request.chat.id):
+        return
+    try:
+        await request.approve()
+    except TelegramBadRequest as exc:
+        # Allaqachon tasdiqlangan yoki so'rov bekor qilingan — qayta urinish
+        # ma'nosiz va bu xato yuklashni to'xtatmasligi kerak.
+        logger.warning("Kirish so'rovi tasdiqlanmadi ({}): {}", request.chat.id, exc.message)
+        return
+    # A'zolik keshi eskirdi: foydalanuvchi endi a'zo, lekin kesh "yo'q" deb
+    # turgan bo'lishi mumkin — u holda gate ishlamay qolardi.
+    await container.gate.invalidate_membership(request.chat.id, request.from_user.id)
+    logger.info("Kirish so'rovi tasdiqlandi: {} → {}", request.from_user.id, request.chat.id)
 
 
 async def list_sponsors(
@@ -237,6 +297,8 @@ async def slot_report(
 def build_router() -> Router:
     """Homiy handler'larini yangi routerga ulaydi."""
     router = Router(name="sponsors")
+    router.chat_join_request.register(approve_join_request)
+    router.message.register(channel_mode, Command("kanal_rejimi"))
     router.message.register(list_sponsors, Command("homiylar"))
     router.message.register(add_sponsor, Command("homiy_qoshish"))
     router.message.register(add_channel, Command("kanal_qoshish"))

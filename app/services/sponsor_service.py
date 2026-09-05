@@ -105,6 +105,20 @@ class SponsorService:
             await session.flush()
             return channel
 
+    async def set_auto_approve(self, channel_id: int, *, enabled: bool) -> SponsorChannel:
+        """Kanalning kirish so'rovlarini bot tasdiqlashini yoqadi/o'chiradi.
+
+        Raises:
+            TezSaverError: kanal topilmadi.
+        """
+        async with session_scope(self._session_factory) as session:
+            channel = await session.get(SponsorChannel, channel_id)
+            if channel is None:
+                raise TezSaverError("kanal topilmadi", channel_id=channel_id)
+            channel.auto_approve = enabled
+            await session.flush()
+            return channel
+
     async def rent_slot(
         self,
         *,

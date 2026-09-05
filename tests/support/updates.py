@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from aiogram.types import (
     CallbackQuery,
     Chat,
+    ChatJoinRequest,
     Message,
     PreCheckoutQuery,
     SuccessfulPayment,
@@ -112,5 +113,18 @@ def make_pre_checkout(
             currency=currency,
             total_amount=amount,
             invoice_payload=payload,
+        ),
+    )
+
+
+def make_join_request(*, chat_id: int, tg_id: int = 1_000_001) -> Update:
+    """`chat_join_request` — homiy kanaliga kirish so'rovi."""
+    return Update(
+        update_id=next(_ids),
+        chat_join_request=ChatJoinRequest(
+            chat=Chat(id=chat_id, type="channel", title="Homiy kanali"),
+            from_user=make_user(tg_id),
+            user_chat_id=tg_id,
+            date=datetime.now(UTC),
         ),
     )

@@ -62,8 +62,18 @@ def build_dispatcher(container: Container, *, storage: BaseStorage | None = None
 
     context = ContextMiddleware(container)
     maintenance = MaintenanceMiddleware()
-    for observer in (dispatcher.message, dispatcher.callback_query):
+    # Kontekst har bir handler `container` oladigan yangilanish turiga
+    # ulanishi shart. Texnik ishlar rejimi esa faqat foydalanuvchi bilan
+    # muloqotga tegishli: kirish so'rovini tasdiqlamaslik homiyni jazolaydi,
+    # to'lovni yozmaslik esa pulni yo'qotadi.
+    for observer in (
+        dispatcher.message,
+        dispatcher.callback_query,
+        dispatcher.chat_join_request,
+        dispatcher.purchased_paid_media,
+    ):
         observer.middleware(context)
+    for observer in (dispatcher.message, dispatcher.callback_query):
         observer.middleware(maintenance)
 
     # Admin birinchi: `/admin` boshqa handler'ga tushib ketmasligi kerak.

@@ -216,6 +216,13 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
             state.sent.append(SentMessage(method, chat_id, payload, 0))
             return _media_group_result(state, chat_id, payload)
 
+        case "approveChatJoinRequest" | "declineChatJoinRequest":
+            chat_id = int(payload["chat_id"])
+            state.sent.append(SentMessage(method, chat_id, payload, 0))
+            if method == "approveChatJoinRequest":
+                state.set_member(chat_id, int(payload["user_id"]), "member")
+            return True
+
         case "sendPaidMedia":
             # Telegram pullik xabarni oddiy `Message` sifatida qaytaradi;
             # media to'lovgacha `paid_media` ichida yashiringan bo'ladi.

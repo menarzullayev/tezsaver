@@ -62,6 +62,13 @@ class SponsorChannel(Base, TimestampMixin):
     title: Mapped[str] = mapped_column(String(256), nullable=False)
     invite_link: Mapped[str] = mapped_column(Text, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Kanal "kirish so'rovi bilan" rejimida bo'lsa, foydalanuvchi havolani
+    # bosgach a'zo bo'lmaydi — so'rov navbatga tushadi. Uni hech kim
+    # tasdiqlamasa gate hech qachon o'tmaydi, ya'ni bunday kanalda homiy
+    # slotini sotib bo'lmaydi. Bayroq yoqilganda so'rovni bot tasdiqlaydi.
+    auto_approve: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="1", nullable=False
+    )
 
     sponsor: Mapped[Sponsor] = relationship(back_populates="channels")
     placements: Mapped[list[Placement]] = relationship(
