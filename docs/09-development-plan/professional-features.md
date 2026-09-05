@@ -130,16 +130,20 @@ ko'chirish mumkin.
 
 _Kuch: o'rta-katta. Lekin homiyga sotiladigan qiymatni sezilarli oshiradi._
 
-### C2. Ephemeral messages (Bot API 10.2 / 10.3)
+### C2. Ephemeral messages — RAD ETILDI (2026-09-06)
 
-O'z-o'zidan o'chadigan xabarlar. Ikki foyda:
+Yuklovchi botning butun ma'nosi — faylni **olib qolish**. Uni o'chirib
+yuborish mahsulotning asosiy va'dasiga qarshi ishlaydi. `docs/research/` dagi
+17 ta raqobatchidan **bittasi ham** buni qilmaydi — bu tasodif emas.
 
-1. Yuborilgan fayl N daqiqadan keyin yo'qoladi — mualliflik huquqi
-   yuzasidan ta'sir kamayadi.
-2. Foydalanuvchi qayta yuklashi kerak bo'ladi → gate qayta ko'riladi →
-   homiy ko'proq ko'rish oladi.
+Bepul foydalanuvchida o'chirib PRO'da qoldirish varianti ham rad etildi:
+botni almashtirish narxi nolga teng, o'nlab bir xil bot bor, va bunday cheklov
+jazo bo'lib qabul qilinadi. Gate ko'rishlarini oshirish uchun C1
+(join-request) ishlatiladi — u foydalanuvchidan hech narsa tortib olmaydi.
 
-_Kuch: kichik-o'rta. Reyestrga "fayl umri" sozlamasi._
+Taklifning asli: fayl N daqiqadan keyin o'chsa (1) mualliflik huquqi ta'siri
+kamayadi, (2) qayta yuklashda gate qayta ko'rinadi. Ikkala foyda ham haqiqiy,
+lekin ikkalasi ham foydalanuvchi hisobidan.
 
 ### C3. Rich Messages (Bot API 10.1–10.3)
 
