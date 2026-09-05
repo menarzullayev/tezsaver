@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import html
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import TypeVar
@@ -447,8 +448,15 @@ async def send_batch(
     (Telegram bitta guruhda 10 tagacha ruxsat beradi). `Message` obyektiga
     bog'liq emas, shuning uchun worker jarayonidan ham chaqiriladi.
     """
-    caption = t("download.caption", bot_username=container.bootstrap.BOT_USERNAME)
     attempts = await container.settings.get_int("service.send_attempts")
+    plain = t("download.caption", bot_username=container.bootstrap.BOT_USERNAME)
+    # Karuselda sarlavha ma'nosiz: elementlar bitta postning bo'laklari va
+    # `show_caption_above_media` media_group'da qo'llanmaydi.
+    caption = (
+        plain
+        if batch.is_group
+        else _titled_caption(t, batch.items[0].title, container.bootstrap.BOT_USERNAME, plain)
+    )
 
     async def drop_notice() -> None:
         if notice_message_id is None:
@@ -484,6 +492,34 @@ async def send_batch(
         attempts=attempts,
     )
     await drop_notice()
+
+
+#: Telegram caption chegarasi. Sarlavha shundan oshsa qisqartiriladi.
+_CAPTION_LIMIT = 1024
+
+
+def _titled_caption(t: BoundTranslator, title: str, bot_username: str, fallback: str) -> str:
+    """Sarlavhani brend qatori bilan birlashtiradi.
+
+    Sarlavha manbadan keladi, ya'ni ishonchsiz matn — HTML sifatida
+    yuborilishidan oldin ekranlanadi. Sarlavha yo'q bo'lsa (yoki caption
+    chegarasiga sig'masa) faqat brend qatori qoladi.
+    """
+    clean = (title or "").strip()
+    if not clean:
+        return fallback
+
+    room = _CAPTION_LIMIT - len(fallback) - len("\n\n") - len("<b></b>")
+    if room < 16:  # pragma: no cover — brend qatori bunchalik uzun bo'lmaydi
+        return fallback
+    if len(clean) > room:
+        clean = clean[: room - 1].rstrip() + "…"
+
+    return t(
+        "download.caption_titled",
+        title=html.escape(clean, quote=False),
+        bot_username=bot_username,
+    )
 
 
 async def _send_with_retry(call: Callable[[], Awaitable[_T]], *, attempts: int) -> _T:
@@ -528,12 +564,21 @@ async def _send_single(
         file_id = item.file_id
         if item.media_type == "audio":
             await _send_with_retry(
-                lambda: bot.send_audio(chat_id=chat_id, audio=file_id, caption=caption),
+                lambda: bot.send_audio(
+                    chat_id=chat_id, audio=file_id, caption=caption, parse_mode="HTML"
+                ),
                 attempts=attempts,
             )
         else:
             await _send_with_retry(
-                lambda: bot.send_video(chat_id=chat_id, video=file_id, caption=caption),
+                lambda: bot.send_video(
+                    chat_id=chat_id,
+                    video=file_id,
+                    caption=caption,
+                    parse_mode="HTML",
+                    show_caption_above_media=True,
+                    start_timestamp=parsed.start_s,
+                ),
                 attempts=attempts,
             )
         return
@@ -549,7 +594,11 @@ async def _send_single(
     if item.media_type == "audio":
         sent = await _send_with_retry(
             lambda: bot.send_audio(
-                chat_id=chat_id, audio=upload, caption=caption, title=item.title
+                chat_id=chat_id,
+                audio=upload,
+                caption=caption,
+                parse_mode="HTML",
+                title=item.title,
             ),
             attempts=attempts,
         )
@@ -565,6 +614,8 @@ async def _send_single(
                 height=item.height,
                 cover=_cover(item),
                 start_timestamp=parsed.start_s,
+                parse_mode="HTML",
+                show_caption_above_media=True,
                 supports_streaming=True,
             ),
             attempts=attempts,

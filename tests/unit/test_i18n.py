@@ -8,8 +8,9 @@ import string
 import pytest
 
 from app.config.registry import LANGUAGE_CHOICES, get_spec
+from app.handlers.download import _titled_caption
 from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
-from app.i18n.translator import Translator
+from app.i18n.translator import BoundTranslator, Translator
 from app.services.settings_service import SettingsService
 
 pytestmark = pytest.mark.unit
@@ -153,3 +154,40 @@ def _placeholders(template: str) -> set[str]:
         for _, name, _, _ in string.Formatter().parse(template)
         if name is not None and name != ""
     }
+
+
+class TestTitledCaption:
+    """Yuborilgan fayl caption'i: sarlavha + brend qatori.
+
+    Ilgari caption faqat brend qatoridan iborat edi — foydalanuvchi nima
+    yuklaganini matndan ko'rmasdi. Sarlavha manbadan keladi, ya'ni ishonchsiz
+    matn: HTML sifatida yuborilgani uchun ekranlanishi shart.
+    """
+
+    BRAND = "📥 @TezSaver_Bot orqali yuklandi"
+
+    def _caption(self, translator: Translator, title: str) -> str:
+        bound = BoundTranslator(translator, "uz")
+        return _titled_caption(bound, title, "TezSaver_Bot", self.BRAND)
+
+    def test_puts_the_title_first(self, settings_service: SettingsService) -> None:
+        caption = self._caption(Translator(settings_service), "Million jamoasi")
+        assert caption.startswith("<b>Million jamoasi</b>")
+        assert self.BRAND in caption
+
+    def test_escapes_html_from_the_source(self, settings_service: SettingsService) -> None:
+        """Manba nomidagi `<b>` teg emas, oddiy matn bo'lib ko'rinishi kerak."""
+        caption = self._caption(Translator(settings_service), "<b>qalin</b> & <script>")
+        assert "&lt;b&gt;qalin&lt;/b&gt; &amp; &lt;script&gt;" in caption
+        assert "<script>" not in caption
+
+    def test_falls_back_to_the_brand_line(self, settings_service: SettingsService) -> None:
+        translator = Translator(settings_service)
+        assert self._caption(translator, "") == self.BRAND
+        assert self._caption(translator, "   ") == self.BRAND
+
+    def test_truncates_to_the_telegram_limit(self, settings_service: SettingsService) -> None:
+        caption = self._caption(Translator(settings_service), "A" * 4000)
+        assert len(caption) <= 1024
+        assert caption.endswith(self.BRAND)
+        assert "…" in caption
