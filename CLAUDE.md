@@ -39,6 +39,9 @@ admin panelga tegish kerak emas (u reyestrdan quriladi).
 | Havola tahlili (7 platforma), yt-dlp, ffmpeg trim | |
 | Instagram karusel — barcha elementlar `media_group` | |
 | Lokal Bot API serveri — 2000 MB (o'lchandi: 206 MB) | |
+| Stars evaziga sotish (`sendPaidMedia`, 3 kirish nuqtasi) | |
+| Join-request gate, chiqish kuzatuvi, bloklash kuzatuvi | |
+| Admin biznes paneli: daromad, auditoriya, konversiya | |
 | Tarixdan qayta yuklash (egalik tekshiruvi bilan) | |
 | Sifat tanlash: hajm bilan, yuklashdan oldin | |
 | To'lovlar: Stars invoice + P2P chek va admin navbati | |
@@ -47,7 +50,7 @@ admin panelga tegish kerak emas (u reyestrdan quriladi).
 | arq worker (`service.use_worker` bilan yoqiladi) | |
 | Handler'lar: start/til/yuklash/gate/sozlama/tarix/PRO/admin | |
 | i18n: uz/ru/en (94 kalit) | |
-| 15 toifadagi 742 test (qamrov 89%) | |
+| 15 toifadagi 937 test (qamrov 89%) | |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 

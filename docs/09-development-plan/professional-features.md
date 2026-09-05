@@ -1,230 +1,137 @@
-# Professional darajaga chiqish — imkoniyatlar ro'yxati
+# Professional darajaga chiqish — holat
 
-> Tuzildi: 2026-09-05. Manba: Bot API changelog (8.3 → 10.3), `/home/nsn/Telegram`
-> dagi qo'shni loyihalar tahlili, TezSaver kodini o'lchash.
+> Tuzildi 2026-09-05, bajarildi 2026-09-06 (19 commit, 937 test).
+> Manba: Bot API changelog (8.3 → 10.3), `/home/nsn/Telegram` dagi qo'shni
+> loyihalar tahlili, TezSaver kodini o'lchash.
 
 ## Asosiy topilma
 
 `aiogram==3.31.0` → **`__api_version__ = "10.3"`**, ya'ni Telegram'ning eng
-so'nggi Bot API'si allaqachon o'rnatilgan. Lekin `app/` da tekshirildi:
-
-| Imkoniyat                     | Ishlatiladimi   |
-| ----------------------------- | --------------- |
-| `message_effect_id`           | ❌              |
-| `paid_media`                  | ❌              |
-| `show_caption_above_media`    | ❌              |
-| `link_preview_options`        | ❌              |
-| `cover` / `start_timestamp`   | ❌              |
-| `checklist`, `suggested_post` | ❌ (kerak emas) |
-| `business_connection`         | ❌              |
-
-Hozir `send_video` faqat to'rtta maydon uzatadi
-([download.py:559](../../app/handlers/download.py#L559)):
-`video`, `caption`, `duration`, `supports_streaming`.
-
-**Ya'ni yangilanish kerak emas — shunchaki foydalanilmagan.**
+so'nggi Bot API'si allaqachon o'rnatilgan edi va **bittasi ham
+ishlatilmagan**. Yangilanish kerak emasdi — shunchaki foydalanilmagan.
 
 ---
 
-## A. Yuborish sifati — arzon, darhol ko'rinadi
+## Bajarilgan
 
-Bu guruh mijoz botni "professional" deb his qilishiga eng ko'p ta'sir qiladi
-va kod o'zgarishi eng kichik.
+### A. Yuborish sifati — to'liq
 
-### A1. `width` / `height` uzatilmayapti — xato
+| Band | Nima qilindi | Commit |
+| --- | --- | --- |
+| A1 | `width`/`height` uzatilmasdi. Muammo chuqurroq edi: `DownloadResult` da bunday maydonlar **umuman yo'q** edi — extractor o'qirdi, servis qatlami tashlab yuborardi. Metadata bo'sh kelganda (Facebook'da kuzatilgan) `ffprobe` bilan to'ldiriladi. | `94b6809` |
+| A2 | Muqova manba thumbnail'idan. Uni **yt-dlp yuklaydi**: Telegram'ga URL bersak, Instagram va Facebook CDN'lari uning so'rovini jimgina rad etardi. | `5ebfb04` |
+| A3 | `?t=142`, `2m22s`, `1h2m3s`, `#t=` — hammasi `start_timestamp` bo'lib uzatiladi. Fayl **kesilmaydi**: YouTube "ulashish" tugmasi vaqtni o'zi qo'shadi, ya'ni foydalanuvchi uni tanlamagan bo'lishi mumkin. | `97b0b3c` |
+| A4 | Sarlavha caption boshiga qo'shildi va media ustiga chiqdi. Ilgari caption **faqat** brend qatoridan iborat edi. | `02e0e1c` |
+| A6 | Yetkazish effekti. Telegram rad etsa — bir marta effektsiz qayta yuboriladi: bu xato fayl yuklab bo'lingandan **keyin** chiqadi. | `34fd74e` |
 
-`DownloadedFile` da `width` va `height` bor, `duration_s` uzatiladi, lekin
-o'lchamlar **uzatilmaydi**. Natijada Telegram video nisbatini o'zi taxmin
-qiladi — vertikal (Reels, TikTok, Shorts) videolar noto'g'ri kadrda
-ko'rsatilishi mumkin.
+A5 (`link_preview_options`) A4 bilan birga hal bo'ldi.
 
-_Kuch: bir necha qator. Ta'siri: har bir vertikal videoda._
+### B. Daromad
 
-### A2. `cover` — video muqovasi (Bot API 8.3)
+| Band | Nima qilindi | Commit |
+| --- | --- | --- |
+| B1 | `sendPaidMedia` — **uch kirish nuqtasi**: gate'ni chetlab o'tish, bepul sifat shiftidan yuqorisi, kunlik limit tugagani. `payments.paid_media_stars = 0` hammasini o'chiradi. | `fffa33e` |
+| B1+ | Sotilgan nusxa **alohida keshda** (`media_cache.is_paid`). Umumiy keshda bo'lsa birinchi xaridordan keyin fayl bepul tarqalardi; keshsiz esa har sotuvda qayta yuklanardi. | `6ab05ee` |
+| B2 | Admin statistika ekrani **biznes paneliga** aylandi: foydalanuvchi, yuklash, uch xil daromad, Stars balansi. Ilgari faqat kesh raqamlari bor edi. | `d4b8ee3` |
+| — | Sotuv raqamlari: platforma va til ulushi, faol soatlar, gate konversiyasi. | `eab950a` |
 
-Hozir Telegram videoning tasodifiy kadrini muqova qilib oladi. `cover` bilan
-YouTube/Instagram'ning **o'z thumbnail'ini** qo'yish mumkin — bu raqobatchi
-botlardan darhol ajratadi.
+B3 (`giftPremiumSubscription`) qilinmadi.
 
-_Kuch: kichik (thumbnail yt-dlp metadata'sida allaqachon bor)._
+### C. Gate
 
-### A3. `start_timestamp` — belgilangan soniyadan boshlash (Bot API 8.3)
-
-YouTube havolasidagi `?t=142` hozir e'tiborsiz qoldiriladi. Uni uzatib,
-video aynan o'sha joydan ochilishini ta'minlash mumkin.
-
-_Kuch: kichik. `url_parser` da `t` parametrini o'qish kerak._
-
-### A4. `show_caption_above_media`
-
-Sarlavha video **ustida** turadi — uzun nomlar kesilmaydi va brend ko'rinadi.
-
-_Kuch: bitta parametr._
-
-### A5. `link_preview_options`
-
-Bot xabarlarida keraksiz havola ko'rinishlarini o'chirish yoki kichraytirish.
-Hozir bu boshqarilmaydi.
-
-_Kuch: bitta parametr._
-
-### A6. `message_effect_id` — yetkazishda effekt
-
-Fayl yuborilganda animatsiya. Kichik narsa, lekin "tirik" his beradi.
-Faqat shaxsiy chatlarda ishlaydi — bizning holat aynan shu.
-
-_Kuch: bitta parametr + reyestrga sozlama._
+| Band | Nima qilindi | Commit |
+| --- | --- | --- |
+| C1 | Kirish so'rovlarini bot tasdiqlaydi — **kanal bo'yicha ixtiyoriy**. Bu yaxshilanish emas, yo'qolgan qo'llab-quvvatlash edi: join-request rejimidagi kanalda gate **hech qachon** o'tmasdi. | `a3ef9a6` |
+| C2 | **Rad etildi** — pastga qarang. | `ae4b304` |
+| — | Chiqib ketish `chat_member` orqali yoziladi. Hisobot endi uchta raqam beradi: hozir obuna, jami bo'lgan, chiqib ketgan. | `ff09dc7` |
+| — | Bot kanaldan chiqarilsa kanal gate'dan olib tashlanadi va adminga xabar boradi. | `d81eaed` |
+| — | Kanal qo'shishdan **oldin** tekshiriladi (`getChat` + `getChatMember`). | `ee7c752` |
+| — | Slot muddati tugaganda adminga uzaytirish taklifi. Rejalashtiruvchisiz: tekshiruv yuklash oqimiga ilingan, Redis kaliti bilan soatiga bir marta. | `e41a32a` |
+| — | Bloklash va qayta ochish yoziladi. `is_blocked` ustuni loyiha boshidan bor edi va hech qachon yozilmagan. | `2f716e2` |
+| — | A'zolik yangilanishlari Redis orqali filtrlanadi — begona chat bazaga yetmaydi. | `e76e9c5` |
 
 ---
 
-## B. Daromad — yuridik shaxssiz ishlaydigan yo'llar
+## Yo'lda topilgan yashirin nuqsonlar
 
-MChJ/YaTT yo'qligi Click/Payme'ni to'sadi, lekin **Stars to'silmaydi**.
+Bularning hech biri qidirilmagan edi — har biri boshqa ish paytida ochildi.
+Uchalasi ham **integratsiya** nuqsoni: qismlar to'g'ri, ulanish noto'g'ri.
 
-### B1. `sendPaidMedia` — bitta yuklashni Stars'ga sotish
+1. **`purchased_paid_media` handleri hech qachon ishlamasdi.** Kontekst
+   middleware faqat `message` va `callback_query` ga ulangan edi, ya'ni
+   handler `container` olmasdi va birinchi haqiqiy Stars sotuvida yiqilardi —
+   daromad yozilmasdan. `chat_join_request` ni ulaganda ochildi (`a3ef9a6`).
 
-Bot API 9.3 dan boshlab chegara **25 000 Stars**. Bu obunadan mustaqil
-ikkinchi daromad oqimi: foydalanuvchi PRO sotib olmasdan, aynan shu bitta
-4K faylni Stars evaziga oladi.
+2. **`sponsors` routeri shaxsiy chatdagi yangilanishlarni yutib yuborardi.**
+   U `common` dan oldin ulanadi va `my_chat_member` handleri filtrsiz edi —
+   bloklashni kuzatuvchi handler hech qachon chaqirilmasdi (`2f716e2`).
 
-Homiy modeli bilan yaxshi qo'shiladi: gate — bepul yo'l, paid media — sabri
-yo'qlar uchun tezkor yo'l.
+3. **Kanal qo'shishda hech qanday tekshiruv yo'q edi.** Noto'g'ri `chat_id`
+   yoki admin bo'lmagan bot bazaga tushsa, `getChatMember` "chat not found"
+   beradi va **hech kim** hech narsa yuklay olmaydi. Bunday holatda
+   `my_chat_member` ham kelmaydi, ya'ni o'z-o'zidan tuzalmaydi (`ee7c752`).
 
-_Kuch: o'rta. Yangi handler + narx sozlamasi + `successful_payment` oqimi
-(u allaqachon Stars uchun yozilgan va sinalgan)._
-
-### B2. `getMyStarBalance` (Bot API 9.1)
-
-Admin panelda Stars balansi. Hozir balansni bilish uchun Telegram ilovasiga
-kirish kerak.
-
-_Kuch: bir necha qator._
-
-### B3. `giftPremiumSubscription` (Bot API 9.0)
-
-PRO'ni sovg'a qilish. Marketing uchun: "do'stingga PRO sovg'a qil" —
-o'z-o'zidan tarqalish mexanizmi.
-
-_Kuch: o'rta._
+Umumiy saboq: test serveri aynan biz kutgan narsani qaytaradi, shuning uchun
+ulanish nuqsonini ko'rsatmaydi. Uchalasi ham **yangi handler qo'shilganda**
+ochildi.
 
 ---
 
-## C. Gate'ni kuchaytirish — daromadning o'zagi
+## Rad etilgan
 
-Homiy modeli butun loyihaning asosi, shuning uchun bu guruh eng qimmatli.
-
-### C1. Join-request gate (Bot API 10.1)
-
-`sendChatJoinRequestWebApp` + `answerChatJoinRequestQuery`.
-
-Hozirgi gate zaifligi: foydalanuvchi kanalga qo'shiladi, faylni oladi,
-darhol chiqib ketadi. Homiy pul to'laydi, lekin obunachi qolmaydi.
-
-Join-request modelida foydalanuvchi **kirish so'rovi** yuboradi, bot uni
-tekshiradi va tasdiqlaydi — chiqib ketish ancha qiyinlashadi va homiy
-haqiqiy o'sish oladi.
-
-**Bu bizda allaqachon isbotlangan:** `vectorguard` aynan shu ikki metodni
-ishlatadi (`src/vectorguard/services/verification.py:70`). Kod naqshini
-ko'chirish mumkin.
-
-_Kuch: o'rta-katta. Lekin homiyga sotiladigan qiymatni sezilarli oshiradi._
-
-### C2. Ephemeral messages — RAD ETILDI (2026-09-06)
+### C2. Ephemeral messages
 
 Yuklovchi botning butun ma'nosi — faylni **olib qolish**. Uni o'chirib
 yuborish mahsulotning asosiy va'dasiga qarshi ishlaydi. `docs/research/` dagi
-17 ta raqobatchidan **bittasi ham** buni qilmaydi — bu tasodif emas.
+17 ta raqobatchidan bittasi ham buni qilmaydi — bu tasodif emas.
 
 Bepul foydalanuvchida o'chirib PRO'da qoldirish varianti ham rad etildi:
 botni almashtirish narxi nolga teng, o'nlab bir xil bot bor, va bunday cheklov
-jazo bo'lib qabul qilinadi. Gate ko'rishlarini oshirish uchun C1
-(join-request) ishlatiladi — u foydalanuvchidan hech narsa tortib olmaydi.
+jazo bo'lib qabul qilinadi.
 
-Taklifning asli: fayl N daqiqadan keyin o'chsa (1) mualliflik huquqi ta'siri
-kamayadi, (2) qayta yuklashda gate qayta ko'rinadi. Ikkala foyda ham haqiqiy,
-lekin ikkalasi ham foydalanuvchi hisobidan.
-
-### Ikki raqam bir-biriga mos kelmasligi — ATAYLAB (2026-09-06)
+### Ikki raqam bir-biriga mos kelmasligi — ataylab
 
 Botni bloklagan foydalanuvchi admin panelidagi hisobdan chiqadi, lekin homiy
-hisobotida obunachi bo'lib qolaveradi. Bu xato emas.
+hisobotida obunachi bo'lib qolaveradi. Homiy **kanal obunachisini** sotib
+oladi, bot foydalanuvchisini emas: odam kanalda qolgan va postlarni
+ko'raveradi.
 
-Homiy **kanal obunachisini** sotib oladi, bot foydalanuvchisini emas. Odam
-kanalda qolgan va postlarni ko'raveradi — ya'ni homiy to'lagan narsani olgan.
-Uni obunachidan chiqarish homiyga haqiqatdan kam ko'rsatish bo'lardi.
+### TikTok
 
-Teskarisi ham to'g'ri ishlaydi: kanaldan chiqib, botni ishlatishda davom
-etgan odam bot foydalanuvchisi bo'lib qoladi, obunachi esa emas.
-
-### C3. Rich Messages (Bot API 10.1–10.3)
-
-Tuzilgan matn bloklari, yig'iladigan sitatalar. Gate va PRO ekranlarini
-ancha chiroyli qiladi.
-
-_Kuch: o'rta. Estetik, shoshilinch emas._
+O'zbekistonda tarmoq darajasida bloklangan (o'lchandi: `tiktok.com` ulanmadi,
+qolgan oltitasi 200/302 qaytardi). `hsm.sammu.uz` ham O'zbekistonda, ya'ni
+serverga ko'chish buni hal qilmaydi. Proxy qo'shish hozircha rad etildi.
 
 ---
 
-## D. Qo'shni loyihalardan olinadigan narsalar
+## Qolgan
 
-### D1. `TelePlay` — ko'p-bot parallel yuklash
-
-TelePlay Telegram'ni cheksiz xotira sifatida ishlatadi va faylni **to'liq
-yuklab olmasdan** oqim qiladi; tezlik uchun bir nechta bot tokenini parallel
-ishlatadi (`TELEGRAM_HELPER_BOT_TOKENS`).
-
-TezSaver uchun: katta fayllarni yuborishni tezlashtirish yo'li — lokal Bot
-API serveridan keyingi keyingi qadam.
-
-### D2. `vectorguard` — ko'p-bot arxitektura
-
-Bitta backend bir nechta bot tokenini boshqaradi. TezSaver kelajakda oq-yorliq
-(white-label) sifatida sotilsa — tayyor naqsh.
-
-### D3. `tgplatform` — Mini App + analitika + ko'p-ijarachilik
-
-Homiylar uchun **self-service kabinet** (v2 rejasida turgan band) aynan shu
-loyihadagi Mini App naqshi bilan qurilishi mumkin: homiy o'z slotini,
-obunachilar sonini va muddatini o'zi ko'radi — bizga `/slot_hisobot` yozish
-kerak bo'lmaydi.
-
-### D4. `tezkinobot` — `core/` ajratish
-
-Biznes mantiq aiogram va FastAPI'dan mustaqil qatlamda. TezSaver hozir
-handler'larga bog'liqroq; Mini App qo'shilganda bu ajratish kerak bo'ladi.
-
-### D5. `StoryFetchBot` — bevosita qarindosh
-
-Story yuklovchi bot, 295 Python fayli, `docs/` da to'liq PRD va ROADMAP.
-Ikkalasi ham yuklovchi — funksiya va kod takrorlanishi ehtimoli yuqori.
-**Birlashtirish yoki modul almashish imkoniyatini alohida ko'rib chiqish
-kerak.**
+| Nima | Holat |
+| --- | --- |
+| B3 — `giftPremiumSubscription` | Qilinmadi: 3 ta foydalanuvchi bilan sovg'a qiladigan odam yo'q |
+| C3 — Rich Messages | Estetik, shoshilinch emas |
+| D1 — TelePlay parallel yuklash | Lokal Bot API serveridan keyingi qadam |
+| D2 — VectorGuard ko'p-bot | Oq-yorliq sotuvi bo'lsa kerak bo'ladi |
+| D3 — tgplatform homiy kabineti | Homiylar soni 3–5 taga yetgach |
+| D4 — tezkinobot `core/` ajratish | Mini App qo'shilganda |
+| D5 — StoryFetchBot | Ikkita yuklovchi bot yonma-yon. Birlashtirish yoki modul almashish **alohida qaror talab qiladi** |
+| Click / Payme | MChJ yoki YaTT yo'q |
 
 ---
 
-## E. Qilinmasligi kerak
+## Jonli tasdiqlangan (2026-09-06)
 
-| Nima                                     | Nega                                      |
-| ---------------------------------------- | ----------------------------------------- |
-| Checklists, Suggested Posts, Communities | Yuklovchi botga aloqasi yo'q              |
-| Stories API                              | Bizda kanal kontenti yo'q                 |
-| Business connection                      | Foydalanuvchi bazasi 3 kishi — erta       |
-| TikTok proxy                             | Qaror qabul qilingan: hozircha tegilmaydi |
+Bitta yuborish A guruhining hammasini bir vaqtda ko'rsatdi: `video_cover`
+YouTube posteri bilan to'ldi, `show_caption_above_media: true`, sarlavha
+caption boshida, o'lchamlar 1280×720, `effect_id` qaytdi. Sifat pickerida
+`1080p · ⭐ 15 Stars` pullik yo'lga ketdi, qolganlari bepul qoldi. Admin
+paneli haqiqiy Stars balansini va auditoriya kesimlarini berdi. Loglar toza.
+
+`start_timestamp` ni Telegram javobda qaytarmaydi — u parser darajasida
+tekshirildi (`?t=142` va `?t=2m22s` ikkalasi ham 142 soniya).
 
 ---
 
-## Tavsiya etilgan tartib
-
-Har bir bosqich mustaqil qiymat beradi, oldingisini kutmaydi.
-
-1. **A guruhi to'liq** — bir kunlik ish, botning ko'rinishi darhol o'zgaradi.
-2. **B1 (`sendPaidMedia`)** — yagona daromad oqimini ikkiga chiqaradi,
-   yuridik shaxs kerak emas.
-3. **C1 (join-request gate)** — homiyga sotiladigan qiymatni oshiradi;
-   `vectorguard` da naqsh tayyor.
-4. **C2 (ephemeral)** — gate ko'rishlarini takrorlaydi.
-5. **D3 (homiy kabineti)** — faqat homiylar soni 3–5 taga yetgach.
-
-Foydalanuvchi va homiy soni nol bo'lganida **A dan boshqasi shoshilinch
-emas** — [tezsaver-project] xotirasidagi qayd: bo'g'iz kodda emas, sotuvda.
+**Eng muhimi o'zgarmadi:** foydalanuvchi 3 ta, homiy 0 ta. Bo'g'iz kodda emas,
+sotuvda. Bugungi ish birinchi homiy kelganda **nima ko'rsatishni** va **nima
+va'da qilishni** tayyorladi, xolos.
