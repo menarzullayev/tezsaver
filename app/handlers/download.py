@@ -22,6 +22,7 @@ from aiogram.types import (
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.utils.media_group import MediaGroupBuilder
 from loguru import logger
+from redis.exceptions import RedisError
 
 from app.core.container import Container
 from app.core.errors import DailyLimitReachedError, TezSaverError
@@ -54,6 +55,8 @@ async def handle_link(
     urls = url_parser.find_urls(message.text or "")
     if not urls:
         return
+
+    await _sweep_sponsor_slots(message, container)
 
     quality = user.preferred_quality or None
     notice = await message.answer(t("download.detecting"))
@@ -147,6 +150,48 @@ async def handle_link(
         t=t,
         parsed=prepared.parsed,
     )
+
+
+async def _sweep_sponsor_slots(message: Message, container: Container) -> None:
+    """Muddati tugagan homiy slotlarini yopadi va adminga xabar beradi.
+
+    Rejalashtiruvchi ataylab qo'shilmagan: doimiy ishlaydigan ikkinchi jarayon
+    yana bitta buziladigan narsa bo'lardi. Yuklash so'rovi — botdagi yagona
+    muntazam hodisa, shuning uchun tekshiruv shu yerga ilinadi.
+
+    Redis kaliti chegara sifatida ishlaydi: har yuklashda emas, sozlamada
+    ko'rsatilgan oraliqda bir marta. Redis javob bermasa tekshiruv o'tkazib
+    yuboriladi — bu yuklashni to'xtatish uchun sabab emas.
+    """
+    seconds = await container.settings.get_int("service.slot_sweep_seconds")
+    if seconds <= 0:
+        return
+    try:
+        if not await container.redis.set("sponsor:sweep", "1", nx=True, ex=seconds):
+            return
+    except RedisError:  # pragma: no cover — Redis yiqilgan
+        return
+
+    closed = await container.sponsors.sweep_expired()
+    if not closed or message.bot is None:
+        return
+
+    dynamic = await container.settings.get_list("service.admin_ids")
+    admins = {*container.bootstrap.BOOTSTRAP_ADMIN_IDS, *(int(i) for i in dynamic)}
+    for placement_id in closed:
+        report = await container.sponsors.report(placement_id)
+        if report is None:  # pragma: no cover — hozirgina o'qilgan
+            continue
+        text = (
+            f"⏳ <b>{report.channel_title}</b> — slot #{report.slot_no} muddati tugadi.\n"
+            f"Obunachi: {report.subscribers} (jami {report.ever_subscribed}).\n"
+            f"Uzaytirish taklif qilinsinmi?"
+        )
+        for admin_id in admins:
+            try:
+                await message.bot.send_message(admin_id, text, parse_mode="HTML")
+            except Exception as exc:
+                logger.warning("Adminga slot xabari yetmadi ({}): {}", admin_id, exc)
 
 
 async def _offer_paid_after_limit(

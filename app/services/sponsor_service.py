@@ -260,6 +260,31 @@ class SponsorService:
 
         return activated, finished
 
+    async def sweep_expired(self) -> list[int]:
+        """Muddati tugagan slotlarni yopadi va ularning ID'larini qaytaradi.
+
+        `refresh_statuses` faqat sanaydi; bu yerda **qaysi** slot yopilgani
+        kerak, chunki har biri uchun adminga uzaytirish taklifi yuboriladi.
+        Uzaytirish eng arzon daromad: mijoz allaqachon bor.
+        """
+        moment = datetime.now(UTC)
+        closed: list[int] = []
+        async with session_scope(self._session_factory) as session:
+            rows = (
+                (
+                    await session.execute(
+                        select(Placement).where(Placement.status == PlacementStatus.ACTIVE)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            for placement in rows:
+                if _aware(placement.ends_at) <= moment:
+                    placement.status = PlacementStatus.FINISHED
+                    closed.append(placement.id)
+        return closed
+
     async def report(self, placement_id: int) -> PlacementReport | None:
         """Slot bo'yicha hisobot: nechta obunachi kelgani.
 

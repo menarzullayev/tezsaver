@@ -5,10 +5,13 @@ Bu — daromadning asosiy yo'li (ADR-002), shuning uchun to'liq kuzatiladi.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from aiogram import Bot, Dispatcher
 
 from app.core.container import Container
+from app.models.sponsor import Placement
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_callback, make_message
@@ -284,3 +287,83 @@ class TestChannelValidation:
             str(m.payload.get("text") or "") for m in telegram_state.messages_to(BOOTSTRAP_ADMIN_ID)
         )
         assert "❌" not in texts, f"to'g'ri kanal rad etildi: {texts[:150]}"
+
+
+class TestExpiryNotice:
+    """Slot tugaganini admin bilishi kerak.
+
+    Uzaytirish eng arzon daromad: mijoz allaqachon bor, sotuv qilingan,
+    ishonch qurilgan. Rejalashtiruvchi ataylab qo'shilmagan — tekshiruv
+    yuklash oqimiga ilingan va Redis kaliti bilan chegaralangan.
+    """
+
+    async def _expired_slot(self, container: Container) -> None:
+        sponsor = await container.sponsors.add_sponsor(name="Homiy", contact="@x")
+        channel = await container.sponsors.add_channel(
+            sponsor_id=sponsor.id,
+            chat_id=-100_666_001,
+            title="Tugagan kanal",
+            invite_link="https://t.me/+x",
+        )
+        placement = await container.sponsors.rent_slot(
+            channel_id=channel.id, slot_no=1, days=7, fee=100_000
+        )
+        async with container.session_factory() as session:
+            row = await session.get(Placement, placement.id)
+            assert row is not None
+            row.ends_at = datetime.now(UTC) - timedelta(days=1)
+            await session.commit()
+
+    async def test_admin_is_told_once(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await self._expired_slot(container)
+
+        for _ in range(3):
+            await dispatcher.feed_update(
+                bot, make_message("https://youtu.be/dQw4w9WgXcQ", tg_id=555_777)
+            )
+
+        notices = [
+            m
+            for m in telegram_state.messages_to(BOOTSTRAP_ADMIN_ID)
+            if "muddati tugadi" in str(m.payload.get("text") or "")
+        ]
+        assert notices, "slot tugagani haqida xabar yo'q"
+        assert len(notices) == 1, f"xabar takrorlandi: {len(notices)} marta"
+
+    async def test_slot_is_closed(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container
+    ) -> None:
+        await self._expired_slot(container)
+
+        await dispatcher.feed_update(
+            bot, make_message("https://youtu.be/dQw4w9WgXcQ", tg_id=555_778)
+        )
+
+        reports = await container.sponsors.list_placements()
+        assert reports and not reports[0].is_active, "slot ochiq qoldi"
+
+    async def test_disabled_by_setting(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("service.slot_sweep_seconds", 0)
+        await self._expired_slot(container)
+
+        await dispatcher.feed_update(
+            bot, make_message("https://youtu.be/dQw4w9WgXcQ", tg_id=555_779)
+        )
+
+        assert not [
+            m
+            for m in telegram_state.messages_to(BOOTSTRAP_ADMIN_ID)
+            if "muddati tugadi" in str(m.payload.get("text") or "")
+        ]

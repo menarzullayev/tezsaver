@@ -614,6 +614,18 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         choices=LANGUAGE_CHOICES,
     ),
     _spec(
+        key="service.slot_sweep_seconds",
+        type=SettingType.INT,
+        default=3600,
+        category="service",
+        description=(
+            "Muddati tugagan homiy slotlari shu oraliqda bir marta tekshiriladi. "
+            "0 — tekshiruv o'chiriladi."
+        ),
+        minimum=0,
+        maximum=86_400,
+    ),
+    _spec(
         key="cache.known_chats_ttl_seconds",
         type=SettingType.INT,
         default=300,
