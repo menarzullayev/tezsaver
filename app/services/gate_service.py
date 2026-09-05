@@ -10,6 +10,7 @@ natija Redis'da `cache.subscription_ttl_seconds` davomida saqlanadi.
 
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
@@ -17,6 +18,7 @@ from typing import Protocol
 from aiogram.exceptions import TelegramAPIError, TelegramNetworkError
 from loguru import logger
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
@@ -30,6 +32,11 @@ from app.services.settings_service import SettingsService
 SUBSCRIBED_STATUSES = frozenset({"creator", "administrator", "member"})
 
 _MEMBER_KEY = "gate:member:{chat_id}:{user_id}"
+#: Bizga tegishli kanallar to'plami. Telegram homiy kanalidagi **har bir**
+#: a'zolik o'zgarishini yuboradi — 100 000 obunachili kanalda bu kuniga
+#: minglab yangilanish, va ularning aksariyati begona chatlardan keladi.
+#: Ro'yxatni keshlash begona yangilanishni bazaga yetkazmaydi.
+_KNOWN_CHATS_KEY = "gate:known_chats"
 
 
 class MembershipChecker(Protocol):
@@ -169,6 +176,8 @@ class GateService:
             Belgilangan hodisalar soni (kanal bir nechta slotda bo'lishi mumkin).
         """
         await self.invalidate_membership(chat_id, user_id)
+        if not await self.is_known_chat(chat_id):
+            return 0
         async with session_scope(self._session_factory) as session:
             user_db_id = await session.scalar(select(User.id).where(User.tg_id == user_id))
             if user_db_id is None:
@@ -194,12 +203,49 @@ class GateService:
                 row.left_at = now
             return len(rows)
 
+    async def is_known_chat(self, chat_id: int) -> bool:
+        """Shu chat bizning homiy kanalimizmi?
+
+        Javob Redis'da qisqa muddat saqlanadi: begona chatdan kelgan
+        yangilanish bazaga umuman bormaydi. Kesh o'chirilgan yoki Redis
+        javob bermasa bazadan o'qiladi — noto'g'ri "yo'q" javobi kanalni
+        jimgina gate'dan chiqarib yuborardi.
+        """
+        ttl = await self._settings.get_int("cache.known_chats_ttl_seconds")
+        if ttl > 0:
+            with suppress(RedisError):
+                if await self._redis.exists(_KNOWN_CHATS_KEY):
+                    return bool(await self._redis.sismember(_KNOWN_CHATS_KEY, str(chat_id)))
+
+        async with self._session_factory() as session:
+            chats = (
+                (
+                    await session.execute(
+                        select(SponsorChannel.chat_id).where(SponsorChannel.is_active.is_(True))
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        if ttl > 0 and chats:
+            with suppress(RedisError):
+                await self._redis.sadd(_KNOWN_CHATS_KEY, *(str(c) for c in chats))
+                await self._redis.expire(_KNOWN_CHATS_KEY, ttl)
+        return chat_id in set(chats)
+
+    async def forget_known_chats(self) -> None:
+        """Kanal ro'yxati keshini tozalaydi (kanal qo'shilganda yoki o'chganda)."""
+        with suppress(RedisError):
+            await self._redis.delete(_KNOWN_CHATS_KEY)
+
     async def should_auto_approve(self, chat_id: int) -> bool:
         """Shu kanalning kirish so'rovlarini bot tasdiqlaydimi?
 
         Faqat faol slotga ega kanallar tasdiqlanadi: muddati tugagan homiy
         kanaliga yangi obunachi haydab berish uchun sabab yo'q.
         """
+        if not await self.is_known_chat(chat_id):
+            return False
         async with self._session_factory() as session:
             return bool(
                 await session.scalar(

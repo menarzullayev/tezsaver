@@ -25,6 +25,7 @@ from app.models.sponsor import (
 )
 from app.models.user import User
 from app.services.gate_service import GateService
+from app.services.settings_service import SettingsService
 from app.services.sponsor_service import SponsorService
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.telegram_server import TelegramState
@@ -334,3 +335,56 @@ class TestBlockingTheBot:
         await container.users.set_blocked(8_003, blocked=True)
 
         assert (await container.overview.collect()).users_total == before - 1
+
+
+class TestKnownChatCache:
+    """Begona chatdan kelgan yangilanish bazaga bormasligi kerak.
+
+    Telegram homiy kanalidagi **har bir** a'zolik o'zgarishini yuboradi.
+    100 000 obunachili kanalda bu kuniga minglab yangilanish, va bot boshqa
+    guruhlarda ham admin bo'lishi mumkin — ularning hammasi uchun bazaga
+    borish polling navbatini sekinlashtiradi.
+    """
+
+    async def test_knows_our_channels(
+        self, gate_service: GateService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        await _channel(session_factory, chat_id=CHAT + 50)
+        assert await gate_service.is_known_chat(CHAT + 50) is True
+
+    async def test_rejects_foreign_chats(self, gate_service: GateService) -> None:
+        assert await gate_service.is_known_chat(-100_123_456) is False
+
+    async def test_second_call_is_served_from_redis(
+        self, gate_service: GateService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        """Kesh isitilgach javob o'zgarmasligi kerak."""
+        await _channel(session_factory, chat_id=CHAT + 51)
+        assert await gate_service.is_known_chat(CHAT + 51) is True
+        assert await gate_service.is_known_chat(CHAT + 51) is True
+        assert await gate_service.is_known_chat(-100_999_111) is False
+
+    async def test_new_channel_is_seen_after_invalidation(
+        self, gate_service: GateService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        """Kesh isiganidan keyin qo'shilgan kanal ko'rinishi kerak."""
+        await _channel(session_factory, chat_id=CHAT + 52)
+        await gate_service.is_known_chat(CHAT + 52)
+
+        await _channel(session_factory, chat_id=CHAT + 53)
+        assert await gate_service.is_known_chat(CHAT + 53) is False, "kesh hali eski"
+
+        await gate_service.forget_known_chats()
+        assert await gate_service.is_known_chat(CHAT + 53) is True
+
+    async def test_ttl_zero_always_reads_the_database(
+        self,
+        gate_service: GateService,
+        settings_service: SettingsService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        await settings_service.set("cache.known_chats_ttl_seconds", 0)
+        await _channel(session_factory, chat_id=CHAT + 54)
+        await gate_service.is_known_chat(CHAT + 54)
+        await _channel(session_factory, chat_id=CHAT + 55)
+        assert await gate_service.is_known_chat(CHAT + 55) is True

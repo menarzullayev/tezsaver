@@ -81,6 +81,7 @@ async def track_bot_access(update: ChatMemberUpdated, container: Container) -> N
     channel = await container.sponsors.deactivate_channel(update.chat.id)
     if channel is None:
         return
+    await container.gate.forget_known_chats()
 
     logger.warning(
         "Homiy kanalidan chiqarildik, gate'dan olib tashlandi: {} ({})",
@@ -232,6 +233,9 @@ async def add_channel(
     channel = await container.sponsors.add_channel(
         sponsor_id=sponsor_id, chat_id=chat_id, title=parts[2], invite_link=parts[3]
     )
+    # Kanal ro'yxati keshi eskirdi — usiz yangi kanalning a'zolik
+    # yangilanishlari kesh muddati tugagunicha e'tiborsiz qolardi.
+    await container.gate.forget_known_chats()
     await message.answer(
         t("admin.channel_added", title=channel.title, id=channel.id), parse_mode="HTML"
     )

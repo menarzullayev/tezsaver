@@ -614,6 +614,18 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         choices=LANGUAGE_CHOICES,
     ),
     _spec(
+        key="cache.known_chats_ttl_seconds",
+        type=SettingType.INT,
+        default=300,
+        category="cache",
+        description=(
+            "Homiy kanallari ro'yxati Redis'da shu muddat saqlanadi. "
+            "0 — har safar bazadan o'qiladi."
+        ),
+        minimum=0,
+        maximum=86_400,
+    ),
+    _spec(
         key="ui.active_window_days",
         type=SettingType.INT,
         default=7,
