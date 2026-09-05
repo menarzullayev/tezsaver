@@ -449,6 +449,7 @@ async def send_batch(
     bog'liq emas, shuning uchun worker jarayonidan ham chaqiriladi.
     """
     attempts = await container.settings.get_int("service.send_attempts")
+    effect_id = await container.settings.get_str("ui.send_effect_id")
     plain = t("download.caption", bot_username=container.bootstrap.BOT_USERNAME)
     # Karuselda sarlavha ma'nosiz: elementlar bitta postning bo'laklari va
     # `show_caption_above_media` media_group'da qo'llanmaydi.
@@ -490,8 +491,28 @@ async def send_batch(
         quality=quality,
         caption=caption,
         attempts=attempts,
+        effect_id=effect_id,
     )
     await drop_notice()
+
+
+async def _send_with_effect(
+    factory: Callable[[str | None], Awaitable[_T]], *, effect_id: str, attempts: int
+) -> _T:
+    """Xabar effekti bilan yuboradi; Telegram rad etsa effektsiz qayta uradi.
+
+    Effekt ID'lari Telegram tomonidan belgilangan qat'iy ro'yxat va vaqt
+    o'tishi bilan o'zgarishi mumkin. Noto'g'ri ID `TelegramBadRequest` beradi
+    — bu yuklashni yo'qotish uchun juda arzimas sabab, shuning uchun bir
+    marta effektsiz qayta uriladi.
+    """
+    if not effect_id:
+        return await _send_with_retry(lambda: factory(None), attempts=attempts)
+    try:
+        return await _send_with_retry(lambda: factory(effect_id), attempts=attempts)
+    except TelegramBadRequest as exc:
+        logger.warning("Xabar effekti rad etildi, effektsiz yuborilmoqda: {}", exc.message)
+        return await _send_with_retry(lambda: factory(None), attempts=attempts)
 
 
 #: Telegram caption chegarasi. Sarlavha shundan oshsa qisqartiriladi.
@@ -557,28 +578,36 @@ async def _send_single(
     quality: str,
     caption: str,
     attempts: int,
+    effect_id: str,
 ) -> None:
     """Bitta media elementni yuboradi."""
     if item.file_id is not None:
         # Kesh hit: fayl Telegram serverida, qayta yuklanmaydi.
         file_id = item.file_id
         if item.media_type == "audio":
-            await _send_with_retry(
-                lambda: bot.send_audio(
-                    chat_id=chat_id, audio=file_id, caption=caption, parse_mode="HTML"
+            await _send_with_effect(
+                lambda effect: bot.send_audio(
+                    chat_id=chat_id,
+                    audio=file_id,
+                    caption=caption,
+                    parse_mode="HTML",
+                    message_effect_id=effect,
                 ),
+                effect_id=effect_id,
                 attempts=attempts,
             )
         else:
-            await _send_with_retry(
-                lambda: bot.send_video(
+            await _send_with_effect(
+                lambda effect: bot.send_video(
                     chat_id=chat_id,
                     video=file_id,
                     caption=caption,
                     parse_mode="HTML",
                     show_caption_above_media=True,
                     start_timestamp=parsed.start_s,
+                    message_effect_id=effect,
                 ),
+                effect_id=effect_id,
                 attempts=attempts,
             )
         return
@@ -592,20 +621,22 @@ async def _send_single(
 
     media: Audio | Video | None
     if item.media_type == "audio":
-        sent = await _send_with_retry(
-            lambda: bot.send_audio(
+        sent = await _send_with_effect(
+            lambda effect: bot.send_audio(
                 chat_id=chat_id,
                 audio=upload,
                 caption=caption,
                 parse_mode="HTML",
                 title=item.title,
+                message_effect_id=effect,
             ),
+            effect_id=effect_id,
             attempts=attempts,
         )
         media = sent.audio
     else:
-        sent = await _send_with_retry(
-            lambda: bot.send_video(
+        sent = await _send_with_effect(
+            lambda effect: bot.send_video(
                 chat_id=chat_id,
                 video=upload,
                 caption=caption,
@@ -617,7 +648,9 @@ async def _send_single(
                 parse_mode="HTML",
                 show_caption_above_media=True,
                 supports_streaming=True,
+                message_effect_id=effect,
             ),
+            effect_id=effect_id,
             attempts=attempts,
         )
         media = sent.video

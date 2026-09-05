@@ -132,3 +132,39 @@ class TestGlobalCapacity:
     async def test_limit_comes_from_settings(self, container: Container) -> None:
         await container.settings.set("limits.global_concurrent_jobs", 42)
         assert await container.settings.get_int("limits.global_concurrent_jobs") == 42
+
+
+class TestSendEffect:
+    """Effekt haqiqiy yuborish payloadiga tushishi kerak."""
+
+    async def test_effect_reaches_telegram(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await _cached(container, USER + 10)
+        await container.settings.set("ui.send_effect_id", "5104841245755180586")
+
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=USER + 10))
+
+        sent = [m for m in telegram_state.messages_to(USER + 10) if m.method == "sendVideo"]
+        assert sent, "video yuborilmadi"
+        assert sent[0].payload.get("message_effect_id") == "5104841245755180586"
+
+    async def test_empty_setting_sends_no_effect(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await _cached(container, USER + 11)
+        await container.settings.set("ui.send_effect_id", "")
+
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=USER + 11))
+
+        sent = [m for m in telegram_state.messages_to(USER + 11) if m.method == "sendVideo"]
+        assert sent, "video yuborilmadi"
+        assert not sent[0].payload.get("message_effect_id")

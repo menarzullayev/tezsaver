@@ -595,6 +595,16 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         choices=LANGUAGE_CHOICES,
     ),
     _spec(
+        key="ui.send_effect_id",
+        type=SettingType.STR,
+        default="5104841245755180586",
+        category="ui",
+        description=(
+            "Fayl yuborilganda ko'rsatiladigan Telegram effekti ID'si. "
+            "Bo'sh qoldirilsa effekt ishlatilmaydi."
+        ),
+    ),
+    _spec(
         key="ui.payment_queue_size",
         type=SettingType.INT,
         default=20,
