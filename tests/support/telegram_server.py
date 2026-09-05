@@ -216,6 +216,14 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
             state.sent.append(SentMessage(method, chat_id, payload, 0))
             return _media_group_result(state, chat_id, payload)
 
+        case "sendPaidMedia":
+            # Telegram pullik xabarni oddiy `Message` sifatida qaytaradi;
+            # media to'lovgacha `paid_media` ichida yashiringan bo'ladi.
+            chat_id = int(payload["chat_id"])
+            message_id = state.next_message_id()
+            state.sent.append(SentMessage(method, chat_id, payload, message_id))
+            return _message_result(state, "sendMessage", chat_id, message_id, payload)
+
         case (
             "sendMessage" | "sendVideo" | "sendAudio" | "sendPhoto" | "sendDocument" | "sendInvoice"
         ):

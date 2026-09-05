@@ -424,6 +424,25 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         description="Click/Payme/P2P uchun tashqi to'lov sahifasi (Telegram siyosati).",
     ),
     _spec(
+        key="payments.paid_media_stars",
+        type=SettingType.INT,
+        default=15,
+        category="payments",
+        description="Bitta faylni Stars evaziga ochish narxi. 0 — sotuv o'chiriladi.",
+        minimum=0,
+        maximum=25_000,
+    ),
+    _spec(
+        key="payments.free_quality_ceiling",
+        type=SettingType.STR,
+        default="720p",
+        category="payments",
+        description=(
+            "Bepul foydalanuvchi uchun eng yuqori sifat. Undan yuqorisi Stars "
+            "evaziga beriladi. Bo'sh qoldirilsa barcha sifat bepul."
+        ),
+    ),
+    _spec(
         key="payments.p2p_receipt_retention_days",
         type=SettingType.INT,
         default=90,

@@ -10,12 +10,21 @@ from typing import TypeVar
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
-from aiogram.types import Audio, CallbackQuery, FSInputFile, Message, Video
+from aiogram.types import (
+    Audio,
+    CallbackQuery,
+    FSInputFile,
+    InputPaidMediaVideo,
+    Message,
+    PaidMediaPurchased,
+    Video,
+)
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.utils.media_group import MediaGroupBuilder
 from loguru import logger
 
 from app.core.container import Container
-from app.core.errors import TezSaverError
+from app.core.errors import DailyLimitReachedError, TezSaverError
 from app.handlers.common import _platform_labels
 from app.i18n.translator import BoundTranslator
 from app.keyboards.common import gate_keyboard, quality_keyboard
@@ -57,6 +66,14 @@ async def handle_link(
             is_admin=is_admin,
             quality=quality,
         )
+    except DailyLimitReachedError as exc:
+        # Kunlik limit — yagona "ertaga keling" xatosi. Uni pul bilan hal
+        # qilish mumkin, shuning uchun matn bilan birga sotib olish yo'li
+        # ham beriladi.
+        await _offer_paid_after_limit(
+            notice=notice, container=container, user=user, t=t, url=urls[0], error=exc
+        )
+        return
     except TezSaverError as exc:
         await notice.edit_text(_error_text(exc, t))
         return
@@ -94,7 +111,12 @@ async def handle_link(
             )
             await notice.edit_text(
                 t("gate.title"),
-                reply_markup=gate_keyboard(prepared.gate_channels, t, pending_token=token),
+                reply_markup=gate_keyboard(
+                    prepared.gate_channels,
+                    t,
+                    pending_token=token,
+                    paid_stars=await container.paid_media.price(),
+                ),
             )
             return
 
@@ -125,6 +147,48 @@ async def handle_link(
         t=t,
         parsed=prepared.parsed,
     )
+
+
+async def _offer_paid_after_limit(
+    *,
+    notice: Message,
+    container: Container,
+    user: User,
+    t: BoundTranslator,
+    url: str,
+    error: DailyLimitReachedError,
+) -> None:
+    """Kunlik limit tugaganda Stars evaziga olish yo'lini taklif qiladi.
+
+    Sotuv o'chiq bo'lsa oddiy xato matni qoladi — foydalanuvchi hech narsa
+    yo'qotmaydi, faqat qo'shimcha yo'l ko'rsatilmaydi.
+    """
+    stars = await container.paid_media.price()
+    text = _error_text(error, t)
+    if stars <= 0:
+        await notice.edit_text(text)
+        return
+
+    try:
+        parsed = url_parser.parse(url)
+    except TezSaverError:  # pragma: no cover — havola shu yergacha yetgan
+        await notice.edit_text(text)
+        return
+
+    token = await PendingStore(container.redis).save(
+        PendingRequest(
+            tg_id=user.tg_id,
+            url=url,
+            platform=parsed.platform,
+            media_id=parsed.media_id,
+            quality=user.preferred_quality or "",
+        )
+    )
+    builder = InlineKeyboardBuilder()
+    builder.button(text=t("paid.gate_button", stars=stars), callback_data=f"pay:{token}:")
+    builder.button(text=t("gate.pro_button"), callback_data="pro:open")
+    builder.adjust(1)
+    await notice.edit_text(text, reply_markup=builder.as_markup())
 
 
 async def _offer_quality(
@@ -185,10 +249,16 @@ async def _offer_quality(
             quality="",  # sifat hali tanlanmagan
         )
     )
+    paid_stars = await container.paid_media.price()
+    paid = frozenset(
+        [q for q in choices if await container.paid_media.requires_payment(q, is_pro=is_pro)]
+    )
     await notice.edit_text(
         t("download.choose_quality", title=title),
         parse_mode="HTML",
-        reply_markup=quality_keyboard(choices, t, token=token, sizes=sizes),
+        reply_markup=quality_keyboard(
+            choices, t, token=token, sizes=sizes, paid=paid, stars=paid_stars
+        ),
     )
 
 
@@ -365,8 +435,12 @@ async def _run_download(
     t: BoundTranslator,
     parsed: ParsedUrl,
     quality: str,
+    paid_stars: int = 0,
 ) -> None:
     """Yuklashni bajaradi va natijani yuboradi.
+
+    `paid_stars` noldan katta bo'lsa fayl `sendPaidMedia` orqali, ya'ni blur
+    ostida yuboriladi va to'lovdan keyin ochiladi.
 
     `service.use_worker` yoqilgan bo'lsa vazifa navbatga qo'yiladi va bu
     yerda kutilmaydi — natijani worker yuboradi.
@@ -420,6 +494,7 @@ async def _run_download(
             batch=result,
             parsed=parsed,
             quality=quality,
+            paid_stars=paid_stars,
         )
     except TelegramRetryAfter as exc:
         # Urinishlar tugadi. Bu yerda tutilmasa istisno yuqoriga chiqib
@@ -441,6 +516,7 @@ async def send_batch(
     batch: DownloadBatch,
     parsed: ParsedUrl,
     quality: str,
+    paid_stars: int = 0,
 ) -> None:
     """Yuklash natijasini yuboradi va `file_id`(lar)ni keshga yozadi.
 
@@ -466,6 +542,21 @@ async def send_batch(
             await bot.delete_message(chat_id=chat_id, message_id=notice_message_id)
         except Exception as exc:  # pragma: no cover — xabar allaqachon o'chirilgan
             logger.debug("Kutish xabari o'chirilmadi ({}): {}", chat_id, exc)
+
+    if paid_stars > 0:
+        await _send_paid(
+            bot=bot,
+            chat_id=chat_id,
+            container=container,
+            t=t,
+            batch=batch,
+            parsed=parsed,
+            quality=quality,
+            caption=caption,
+            stars=paid_stars,
+        )
+        await drop_notice()
+        return
 
     if batch.is_group:
         await _send_group(
@@ -674,6 +765,64 @@ async def _send_single(
         await asyncio.to_thread(item.cover_path.unlink, True)
 
 
+async def _send_paid(
+    *,
+    bot: Bot,
+    chat_id: int,
+    container: Container,
+    t: BoundTranslator,
+    batch: DownloadBatch,
+    parsed: ParsedUrl,
+    quality: str,
+    caption: str,
+    stars: int,
+) -> None:
+    """Faylni Stars evaziga sotadi.
+
+    `file_id` keshga yozilmaydi: pullik xabar ochilmaguncha Telegram media
+    haqida ma'lumot bermaydi, va keshdan bepul tarqatish sotuvni ma'nosiz
+    qilardi. Kesh faqat bepul yo'lda to'ladi.
+    """
+    media: list[InputPaidMediaVideo] = []
+    temp_paths: list[Path] = []
+    for item in batch.items[:MAX_MEDIA_GROUP]:
+        source: str | FSInputFile
+        if item.file_id is not None:
+            source = item.file_id
+        elif item.file_path is not None:
+            path = Path(item.file_path)
+            temp_paths.append(path)
+            source = FSInputFile(path, filename=path.name)
+        else:  # pragma: no cover — mantiqan yetib bo'lmaydi
+            continue
+        media.append(
+            InputPaidMediaVideo(
+                media=source, width=item.width, height=item.height, cover=_cover(item)
+            )
+        )
+
+    if media:
+        await _send_with_retry(
+            lambda: bot.send_paid_media(
+                chat_id=chat_id,
+                star_count=stars,
+                media=media,  # type: ignore[arg-type]
+                caption=caption,
+                parse_mode="HTML",
+                # Narx payload oxirida: `PaidMediaPurchased` to'langan Stars
+                # sonini bermaydi, daromadni yozish uchun esa u kerak.
+                payload=f"{parsed.platform}:{parsed.media_id}:{quality}:{stars}"[:128],
+            ),
+            attempts=await container.settings.get_int("service.send_attempts"),
+        )
+
+    for path in temp_paths:
+        await asyncio.to_thread(path.unlink, True)
+    for item in batch.items:
+        if item.cover_path is not None:
+            await asyncio.to_thread(item.cover_path.unlink, True)
+
+
 async def _send_group(
     *,
     bot: Bot,
@@ -782,6 +931,71 @@ def _error_text(exc: TezSaverError, t: BoundTranslator) -> str:
     return t(exc.message_key, **context)
 
 
+async def handle_paid_choice(
+    callback: CallbackQuery,
+    container: Container,
+    user: User,
+    is_pro: bool,
+    t: BoundTranslator,
+) -> None:
+    """`pay:{token}:{quality}` — foydalanuvchi Stars evaziga olishni tanladi.
+
+    Sifat bo'sh bo'lsa (gate ekranidan kelgan) saqlangan so'rovdagi sifat
+    ishlatiladi. To'lov `sendPaidMedia` ichida bo'lib o'tadi: fayl blur bilan
+    yuboriladi va to'langach o'sha joyda ochiladi.
+    """
+    parts = (callback.data or "").split(":", 2)
+    if len(parts) != 3 or not isinstance(callback.message, Message):
+        await callback.answer()
+        return
+    _, token, quality = parts
+
+    stars = await container.paid_media.price()
+    if stars <= 0:
+        await callback.answer(t("paid.unavailable"), show_alert=True)
+        return
+
+    store = PendingStore(container.redis)
+    pending = await store.load(token)
+    if pending is None:
+        await callback.answer(t("error.unknown"), show_alert=True)
+        return
+    await store.discard(token)
+
+    quality = (
+        quality or pending.quality or await container.settings.get_str("downloader.default_quality")
+    )
+    parsed = ParsedUrl(
+        platform=pending.platform,
+        media_id=pending.media_id,
+        canonical_url=url_parser.parse(pending.url).canonical_url,
+        original_url=pending.url,
+    )
+    await callback.answer()
+    await _run_download(
+        notice=callback.message,
+        container=container,
+        user=user,
+        is_pro=is_pro,
+        t=t,
+        parsed=parsed,
+        quality=quality,
+        paid_stars=stars,
+    )
+
+
+async def handle_paid_purchase(purchase: PaidMediaPurchased, container: Container) -> None:
+    """To'lov amalga oshgach yozib qo'yadi.
+
+    Faylni qayta yuborish shart emas — `sendPaidMedia` uni o'z joyida ochadi.
+    Bu yerdagi yagona ish daromadni qayd etish: aks holda admin panelidagi
+    Stars raqami bu sotuvlarni ko'rmaydi.
+    """
+    await container.payments.record_paid_media(
+        tg_id=purchase.from_user.id, payload=purchase.paid_media_payload
+    )
+
+
 def build_router() -> Router:
     """`download` handler'larini yangi routerga ulaydi.
 
@@ -794,4 +1008,6 @@ def build_router() -> Router:
     router.callback_query.register(handle_gate_check, F.data.startswith("gate:check:"))
     router.callback_query.register(handle_redownload, F.data.startswith("re:"))
     router.callback_query.register(handle_quality_choice, F.data.startswith("dl:"))
+    router.callback_query.register(handle_paid_choice, F.data.startswith("pay:"))
+    router.purchased_paid_media.register(handle_paid_purchase)
     return router

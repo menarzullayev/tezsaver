@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.db import session_scope
 from app.core.errors import PaymentError
 from app.models.payment import Payment, PaymentProvider, PaymentPurpose, PaymentStatus
+from app.models.user import User
 from app.services.settings_service import SettingsService
 from app.services.user_service import UserService
 
@@ -117,6 +118,38 @@ class PaymentService:
             )
             session.add(payment)
             await session.flush()
+            return payment
+
+    async def record_paid_media(self, *, tg_id: int, payload: str) -> Payment | None:
+        """Stars evaziga sotilgan faylni daromad sifatida yozadi.
+
+        `PaidMediaPurchased` yangilanishi to'langan Stars sonini bermaydi,
+        shuning uchun narx yuborish paytida payload oxiriga yoziladi. Payload
+        buzuq bo'lsa yozuv baribir yaratiladi — sotuv bo'lgani daromad
+        summasidan muhimroq.
+        """
+        stars = 0
+        head, _, tail = payload.rpartition(":")
+        if head and tail.isdigit():
+            stars = int(tail)
+
+        async with session_scope(self._session_factory) as session:
+            user_id = await session.scalar(select(User.id).where(User.tg_id == tg_id))
+            if user_id is None:  # pragma: no cover — to'lovchi allaqachon ro'yxatda
+                logger.warning("Pullik media to'lovchisi topilmadi: {}", tg_id)
+                return None
+            payment = Payment(
+                user_id=user_id,
+                provider=PaymentProvider.STARS,
+                purpose=PaymentPurpose.PAID_MEDIA,
+                status=PaymentStatus.PAID,
+                amount=stars,
+                currency="XTR",
+                external_id=payload[:128],
+            )
+            session.add(payment)
+            await session.flush()
+            logger.info("Pullik media sotildi: {} — {} Stars", payload, stars)
             return payment
 
     async def attach_receipt(self, payment_id: int, *, file_id: str) -> Payment:

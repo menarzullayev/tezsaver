@@ -27,6 +27,7 @@ def gate_keyboard(
     t: BoundTranslator,
     *,
     pending_token: str,
+    paid_stars: int = 0,
 ) -> InlineKeyboardMarkup:
     """Homiy kanallar va tasdiqlash tugmasi.
 
@@ -46,6 +47,13 @@ def gate_keyboard(
             text=t("gate.check_button"), callback_data=f"gate:check:{pending_token}"
         )
     )
+    if paid_stars > 0:
+        builder.row(
+            InlineKeyboardButton(
+                text=t("paid.gate_button", stars=paid_stars),
+                callback_data=f"pay:{pending_token}:",
+            )
+        )
     builder.row(InlineKeyboardButton(text=t("gate.pro_button"), callback_data="pro:open"))
     return builder.as_markup()
 
@@ -56,6 +64,8 @@ def quality_keyboard(
     *,
     token: str,
     sizes: dict[str, str] | None = None,
+    paid: frozenset[str] = frozenset(),
+    stars: int = 0,
 ) -> InlineKeyboardMarkup:
     """Sifat tanlash klaviaturasi.
 
@@ -70,7 +80,13 @@ def quality_keyboard(
             if size
             else t("download.quality_button_unknown", quality=quality)
         )
-        builder.button(text=text, callback_data=f"dl:{token}:{quality}")
+        if quality in paid:
+            # Pullik sifat narxi bilan belgilanadi va boshqa handler'ga boradi:
+            # tugma bosilganda yuklash emas, sotuv taklifi ochiladi.
+            text = t("paid.quality_button", quality=quality, stars=stars)
+            builder.button(text=text, callback_data=f"pay:{token}:{quality}")
+        else:
+            builder.button(text=text, callback_data=f"dl:{token}:{quality}")
     builder.adjust(2)
     return builder.as_markup()
 

@@ -29,6 +29,7 @@ class PaymentStatus(StrEnum):
 class PaymentPurpose(StrEnum):
     PRO_SUBSCRIPTION = "pro_subscription"
     SPONSOR_PLACEMENT = "sponsor_placement"
+    PAID_MEDIA = "paid_media"  # bitta fayl Stars evaziga ochildi
 
 
 class Payment(Base, TimestampMixin):

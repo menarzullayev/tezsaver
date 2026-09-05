@@ -51,6 +51,23 @@ def _quality_buttons(state: TelegramState, chat_id: int) -> dict[str, str]:
     return {}
 
 
+def _all_buttons(state: TelegramState, chat_id: int) -> dict[str, str]:
+    """Oxirgi klaviaturali xabardan barcha tugmalar — filtrsiz."""
+    for message in reversed(state.messages_to(chat_id)):
+        markup = message.payload.get("reply_markup")
+        if not markup:
+            continue
+        data = json.loads(markup) if isinstance(markup, str) else markup
+        buttons = {
+            b.get("text", ""): b.get("callback_data", "")
+            for row in data.get("inline_keyboard", [])
+            for b in row
+        }
+        if buttons:
+            return buttons
+    return {}
+
+
 class TestPickerShown:
     async def test_link_without_preference_shows_picker(
         self,
@@ -249,3 +266,71 @@ class TestPickerSkippedWhenThereIsNoChoice:
         await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
 
         assert len(_quality_buttons(telegram_state, USER)) == 2
+
+
+class TestPaidQualities:
+    """Bepul shiftdan yuqori sifat Stars bilan belgilanadi.
+
+    Tugma boshqa handler'ga ketishi shart: bosilganda yuklash emas, sotuv
+    taklifi ochilishi kerak.
+    """
+
+    async def test_marks_high_quality_with_a_price(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("downloader.offered_qualities", ["720p", "1080p"])
+        await container.settings.set("payments.paid_media_stars", 15)
+        await container.settings.set("payments.free_quality_ceiling", "720p")
+
+        await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER + 1))
+
+        buttons = _all_buttons(telegram_state, USER + 1)
+        assert buttons, "picker ko'rsatilmadi"
+        paid = {text: cb for text, cb in buttons.items() if cb.startswith("pay:")}
+        free = {text: cb for text, cb in buttons.items() if cb.startswith("dl:")}
+        assert paid, f"pullik sifat belgilanmadi: {buttons}"
+        assert free, "hamma sifat pullik bo'lib qoldi"
+        assert all("Stars" in text for text in paid), paid
+
+    async def test_zero_price_keeps_everything_free(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("payments.paid_media_stars", 0)
+
+        await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER + 2))
+
+        buttons = _all_buttons(telegram_state, USER + 2)
+        assert buttons, "picker ko'rsatilmadi"
+        assert not [cb for cb in buttons.values() if cb.startswith("pay:")]
+
+    async def test_paying_sends_the_file_behind_a_paywall(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """`pay:` bosilganda oddiy sendVideo emas, sendPaidMedia ketishi kerak."""
+        await container.settings.set("downloader.offered_qualities", ["720p", "1080p"])
+        await container.settings.set("payments.paid_media_stars", 15)
+        await container.cache.store(
+            platform="instagram", media_id="Cxxxxxxxxxx", quality="1080p", file_id="X"
+        )
+        await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER + 3))
+
+        buttons = _all_buttons(telegram_state, USER + 3)
+        callback = next(cb for cb in buttons.values() if cb.startswith("pay:"))
+        await dispatcher.feed_update(bot, make_callback(callback, tg_id=USER + 3))
+
+        sent = [m for m in telegram_state.messages_to(USER + 3) if m.method == "sendPaidMedia"]
+        assert sent, "pullik yuborish bo'lmadi"
+        assert int(sent[0].payload["star_count"]) == 15
+        assert str(sent[0].payload.get("payload", "")).endswith(":15"), "narx payloadda yo'q"
