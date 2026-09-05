@@ -116,6 +116,19 @@ P2P to'lovlar admin tomonidan qo'lda tasdiqlanadi. Talablar:
 * Yangi chek kelganda adminga bildirishnoma
 * Javob vaqtini kuzatish — u PRO konversiyasiga bevosita ta'sir qiladi
 
+## Qabul qilingan qarorlar (2026-09-05)
+
+Quyidagilar **ongli ravishda** qilinmaydi. Ular unutilgan emas — rad etilgan.
+
+| Nima | Qaror | Sabab / qabul qilingan xavf |
+| --- | --- | --- |
+| MySQL zaxirasi | qilinmaydi | Baza yo'qolsa foydalanuvchi, to'lov va homiy yozuvlari qaytmaydi |
+| Kunlik smoke-test | qilinmaydi | ADR-006 riski yumshatilmagan: platforma buzilsa shikoyatdan bilinadi |
+| Disk ogohlantirishi | qilinmaydi | Qo'lda kuzatiladi. O'lchandi: bot 300 MB dan kam egallaydi (`data` 12 KB, baza 1.6 MB) — disk to'lishining sababi bot emas |
+| Serverga ko'chish | ~1 oy kechiktirildi | Avval foydalanuvchi to'plansin |
+| Click / Payme | kechiktirildi | **Yuridik shaxs (MChJ/YaTT) talab qiladi** — hozircha yo'q. Stars shaxs sifatida ham ishlaydi |
+| Lokal Bot API | kechiktirildi | 50 MB chegarasi qabul qilindi (~7 daqiqalik 720p) |
+
 ## Ishdan chiqqanda ogohlantirish
 
 `tezsaver.service` da `OnFailure=tezsaver-alert.service`. Bot yiqilsa
