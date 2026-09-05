@@ -154,3 +154,48 @@ class TestStripTracking:
     def test_leaves_url_without_query_untouched(self) -> None:
         url = "https://x.com/a"
         assert strip_tracking(url) == url
+
+
+class TestStartTimestamp:
+    """`?t=` bor havola videoni o'sha soniyadan ochadi.
+
+    YouTube "ulashish" tugmasi vaqtni o'zi qo'shib beradi, ya'ni bu qiymat
+    foydalanuvchi ataylab yozmasa ham keladi. Shuning uchun fayl **kesilmaydi**
+    — video to'liq qoladi, faqat o'ynatish nuqtasi ko'chadi.
+    """
+
+    @pytest.mark.parametrize(
+        ("timestamp", "expected"),
+        [
+            ("142", 142),
+            ("142s", 142),
+            ("2m22s", 142),
+            ("1h2m3s", 3723),
+            ("5m", 300),
+            ("1H30M", 5400),
+        ],
+    )
+    def test_reads_every_youtube_form(self, timestamp: str, expected: int) -> None:
+        parsed = parse(f"https://youtu.be/dQw4w9WgXcQ?t={timestamp}")
+        assert parsed.start_s == expected
+
+    def test_reads_it_from_the_fragment(self) -> None:
+        parsed = parse("https://www.youtube.com/watch?v=dQw4w9WgXcQ#t=90")
+        assert parsed.start_s == 90
+
+    @pytest.mark.parametrize("timestamp", ["", "abc", "0", "-5", "99999999", "1x2"])
+    def test_ignores_what_it_cannot_read(self, timestamp: str) -> None:
+        """Tanib bo'lmagan qiymat havolani buzmasligi kerak."""
+        parsed = parse(f"https://youtu.be/dQw4w9WgXcQ?t={timestamp}")
+        assert parsed.start_s is None
+        assert parsed.media_id == "dQw4w9WgXcQ"
+
+    def test_absent_when_the_link_has_none(self) -> None:
+        assert parse("https://youtu.be/dQw4w9WgXcQ").start_s is None
+
+    def test_does_not_change_the_cache_key(self) -> None:
+        """Bir xil video, turli vaqt belgisi — kesh kaliti bir xil qolishi kerak."""
+        plain = parse("https://youtu.be/dQw4w9WgXcQ")
+        timed = parse("https://youtu.be/dQw4w9WgXcQ?t=142")
+        assert plain.media_id == timed.media_id
+        assert plain.canonical_url == timed.canonical_url

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import ParseResult, parse_qs, urlparse
 
 from app.core.errors import UnsupportedUrlError
 
@@ -22,6 +22,9 @@ class ParsedUrl:
     media_id: str
     canonical_url: str
     original_url: str
+    #: Havolada `?t=` bo'lsa — o'ynatish boshlanadigan soniya. Fayl kesilmaydi,
+    #: video to'liq qoladi; bu faqat Telegram pleyeriga ko'rsatma.
+    start_s: int | None = None
 
 
 #: Har bir platforma uchun: (host qismlari, media_id ni ajratuvchi naqshlar).
@@ -159,6 +162,7 @@ def parse(url: str) -> ParsedUrl:
 
     path = parsed.path.rstrip("/") or "/"
     query = parse_qs(parsed.query)
+    start_s = _start_seconds(parsed)
 
     for platform, hosts, patterns in _RULES:
         if host not in {_normalize_host(h) for h in hosts}:
@@ -166,7 +170,7 @@ def parse(url: str) -> ParsedUrl:
 
         # YouTube va Facebook uchun `?v=<id>` alohida holat.
         if platform in ("youtube", "facebook") and (video_ids := query.get("v")):
-            return _build(platform, video_ids[0], url)
+            return _build(platform, video_ids[0], url, start_s)
 
         for pattern in patterns:
             match = pattern.match(path)
@@ -175,14 +179,48 @@ def parse(url: str) -> ParsedUrl:
             media_id = match.groupdict().get("media") or ""
             if not media_id:
                 continue
-            return _build(platform, media_id, url)
+            return _build(platform, media_id, url, start_s)
 
         raise UnsupportedUrlError(f"{platform} havolasidan media aniqlanmadi", url=url)
 
     raise UnsupportedUrlError(f"tanilmagan platforma: {host}", url=url)
 
 
-def _build(platform: str, media_id: str, original_url: str) -> ParsedUrl:
+#: `?t=` va `#t=` qiymatlari: `142`, `142s`, `2m22s`, `1h2m3s`.
+_TIMESTAMP = re.compile(r"^(?:(?P<h>\d+)h)?(?:(?P<m>\d+)m)?(?:(?P<s>\d+)s?)?$", re.IGNORECASE)
+#: Mantiqiy shift — undan kattasi xato yoki hazil.
+_MAX_START_S = 24 * 3600
+
+
+def _start_seconds(parsed: ParseResult) -> int | None:
+    """Havoladagi vaqt belgisini soniyaga aylantiradi.
+
+    YouTube "ulashish" tugmasi vaqtni o'zi qo'shadi, shuning uchun bu qiymat
+    tez-tez uchraydi. Tanib bo'lmasa `None` qaytadi — havola baribir
+    ishlashi kerak.
+    """
+    raw = ""
+    for source in (parse_qs(parsed.query).get("t"), parse_qs(parsed.fragment).get("t")):
+        if source:
+            raw = source[0].strip()
+            break
+    if not raw:
+        return None
+
+    match = _TIMESTAMP.match(raw)
+    if match is None:
+        return None
+    parts = match.groupdict()
+    if not any(parts.values()):
+        return None
+
+    total = int(parts["h"] or 0) * 3600 + int(parts["m"] or 0) * 60 + int(parts["s"] or 0)
+    return total if 0 < total <= _MAX_START_S else None
+
+
+def _build(
+    platform: str, media_id: str, original_url: str, start_s: int | None = None
+) -> ParsedUrl:
     """`media_id` ni qat'iy tekshirib, natijani quradi.
 
     Raises:
@@ -194,7 +232,7 @@ def _build(platform: str, media_id: str, original_url: str) -> ParsedUrl:
             url=original_url,
             platform=platform,
         )
-    return ParsedUrl(platform, media_id, _canonical(platform, media_id), original_url)
+    return ParsedUrl(platform, media_id, _canonical(platform, media_id), original_url, start_s)
 
 
 def _canonical(platform: str, media_id: str) -> str:

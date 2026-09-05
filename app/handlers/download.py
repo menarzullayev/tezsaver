@@ -564,6 +564,7 @@ async def _send_single(
                 width=item.width,
                 height=item.height,
                 cover=_cover(item),
+                start_timestamp=parsed.start_s,
                 supports_streaming=True,
             ),
             attempts=attempts,
