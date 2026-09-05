@@ -115,3 +115,7 @@ class SubEvent(Base, TimestampMixin):
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Kanaldan chiqib ketgan vaqt. `None` — hozir ham obuna. Yozuv o'chirilmaydi:
+    # homiyga "hozir nechta" va "jami nechta bo'lgan" ikkalasi ham kerak, va
+    # ikkinchisisiz kampaniya samarasini o'lchab bo'lmaydi.
+    left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

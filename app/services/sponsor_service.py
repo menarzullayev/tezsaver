@@ -50,7 +50,15 @@ class PlacementReport:
     ends_at: datetime
     fee: int
     currency: str
+    #: Hozir obuna bo'lib turganlar.
     subscribers: int
+    #: Slot davomida obuna bo'lganlarning jami soni (chiqib ketganlar bilan).
+    ever_subscribed: int = 0
+
+    @property
+    def churned(self) -> int:
+        """Obuna bo'lib, keyin chiqib ketganlar soni."""
+        return max(0, self.ever_subscribed - self.subscribers)
 
     @property
     def is_active(self) -> bool:
@@ -246,7 +254,18 @@ class SponsorService:
             if placement is None:
                 return None
 
+            # Ikki raqam ataylab ajratilgan: homiyga ko'rsatiladigan
+            # "obunachilar" chiqib ketganlarni ham sanasa, hisobot haqiqatdan
+            # katta bo'lib chiqadi va bu sotuvda aldash bo'ladi.
             subscribers = (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(SubEvent)
+                    .where(SubEvent.placement_id == placement_id, SubEvent.left_at.is_(None))
+                )
+                or 0
+            )
+            ever = (
                 await session.scalar(
                     select(func.count())
                     .select_from(SubEvent)
@@ -264,6 +283,7 @@ class SponsorService:
                 fee=placement.fee,
                 currency=placement.currency,
                 subscribers=int(subscribers),
+                ever_subscribed=int(ever),
             )
 
     async def list_placements(self, *, only_active: bool = False) -> list[PlacementReport]:

@@ -10,7 +10,7 @@ from __future__ import annotations
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandObject
-from aiogram.types import CallbackQuery, ChatJoinRequest, Message
+from aiogram.types import CallbackQuery, ChatJoinRequest, ChatMemberUpdated, Message
 from loguru import logger
 
 from app.core.container import Container
@@ -57,6 +57,28 @@ async def channel_mode(
     await message.answer(
         f"✅ <b>{channel.title}</b> — kirish so'rovlari {state}.", parse_mode="HTML"
     )
+
+
+async def track_membership(update: ChatMemberUpdated, container: Container) -> None:
+    """Homiy kanalidan chiqib ketishni yozadi.
+
+    Bot kanalda admin bo'lgani uchun Telegram chiqishni **darhol** xabar
+    qiladi. Usiz a'zolik keshi eskirgunicha odam obunachi bo'lib sanalardi va
+    homiyga haqiqatdan katta raqam ko'rsatilardi.
+    """
+    if update.new_chat_member.status not in ("left", "kicked"):
+        return
+    if not await container.gate.should_auto_approve(update.chat.id):
+        # Bizga tegishli bo'lmagan kanal — bot boshqa joylarda ham admin.
+        return
+    marked = await container.gate.mark_left(update.chat.id, update.new_chat_member.user.id)
+    if marked:
+        logger.info(
+            "Kanaldan chiqdi: {} → {} ({} slot)",
+            update.new_chat_member.user.id,
+            update.chat.id,
+            marked,
+        )
 
 
 async def approve_join_request(request: ChatJoinRequest, container: Container) -> None:
@@ -289,6 +311,8 @@ async def slot_report(
             fee=f"{report.fee:,}".replace(",", " "),
             currency=report.currency,
             subscribers=report.subscribers,
+            ever=report.ever_subscribed,
+            churned=report.churned,
         ),
         parse_mode="HTML",
     )
@@ -298,6 +322,7 @@ def build_router() -> Router:
     """Homiy handler'larini yangi routerga ulaydi."""
     router = Router(name="sponsors")
     router.chat_join_request.register(approve_join_request)
+    router.chat_member.register(track_membership)
     router.message.register(channel_mode, Command("kanal_rejimi"))
     router.message.register(list_sponsors, Command("homiylar"))
     router.message.register(add_sponsor, Command("homiy_qoshish"))

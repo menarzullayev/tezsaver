@@ -12,9 +12,17 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from aiogram import Bot, Dispatcher
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models.sponsor import Placement, PlacementStatus, Sponsor, SponsorChannel
+from app.models.sponsor import (
+    Placement,
+    PlacementStatus,
+    Sponsor,
+    SponsorChannel,
+    SubEvent,
+)
+from app.models.user import User
 from app.services.gate_service import GateService
 from app.services.sponsor_service import SponsorService
 from tests.support.telegram_server import TelegramState
@@ -132,3 +140,88 @@ class TestApprovalReachesTelegram:
         await dispatcher.feed_update(bot, make_join_request(chat_id=-100_000_555))
 
         assert not [m for m in telegram_state.sent if m.method == "approveChatJoinRequest"]
+
+
+class TestLeavingIsRecorded:
+    """Chiqib ketgan odam homiy hisobotida obunachi bo'lib qolmasligi kerak.
+
+    Bot kanalda admin bo'lgani uchun Telegram chiqishni darhol xabar qiladi.
+    Usiz a'zolik keshi eskirgunicha odam obunachi bo'lib sanalardi va homiyga
+    haqiqatdan katta raqam ko'rsatilardi — bu sotuvda aldash bo'ladi.
+    """
+
+    async def test_report_separates_current_from_ever(
+        self,
+        gate_service: GateService,
+        sponsor_service: SponsorService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        channel_id = await _channel(session_factory, chat_id=CHAT + 20)
+        async with session_factory() as session:
+            placement_id = await session.scalar(
+                select(Placement.id).where(Placement.channel_id == channel_id)
+            )
+            for tg_id in (7_001, 7_002):
+                session.add(User(tg_id=tg_id, username=f"u{tg_id}"))
+            await session.commit()
+            rows = (
+                (await session.execute(select(User).where(User.tg_id.in_([7_001, 7_002]))))
+                .scalars()
+                .all()
+            )
+            for row in rows:
+                session.add(
+                    SubEvent(
+                        placement_id=placement_id,
+                        user_id=row.id,
+                        first_seen_at=datetime.now(UTC),
+                    )
+                )
+            await session.commit()
+
+        before = await sponsor_service.report(int(placement_id or 0))
+        assert before is not None and before.subscribers == 2 and before.churned == 0
+
+        assert await gate_service.mark_left(CHAT + 20, 7_001) == 1
+
+        after = await sponsor_service.report(int(placement_id or 0))
+        assert after is not None
+        assert after.subscribers == 1, "chiqib ketgan odam hali ham sanalyapti"
+        assert after.ever_subscribed == 2, "tarix yo'qoldi"
+        assert after.churned == 1
+
+    async def test_returning_reopens_the_record(
+        self,
+        gate_service: GateService,
+        sponsor_service: SponsorService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """Qaytib kelgan odam abadiy 'chiqib ketgan' bo'lib qolmasligi kerak."""
+        channel_id = await _channel(session_factory, chat_id=CHAT + 21)
+        async with session_factory() as session:
+            placement_id = await session.scalar(
+                select(Placement.id).where(Placement.channel_id == channel_id)
+            )
+            user = User(tg_id=7_010, username="qaytgan")
+            session.add(user)
+            await session.commit()
+            await session.refresh(user)
+            session.add(
+                SubEvent(
+                    placement_id=placement_id, user_id=user.id, first_seen_at=datetime.now(UTC)
+                )
+            )
+            await session.commit()
+            user_db_id = user.id
+
+        await gate_service.mark_left(CHAT + 21, 7_010)
+        channels = await gate_service.active_channels()
+        await gate_service.record_subscriptions(
+            user_db_id, [c for c in channels if c.chat_id == CHAT + 21]
+        )
+
+        report = await sponsor_service.report(int(placement_id or 0))
+        assert report is not None and report.subscribers == 1 and report.churned == 0
+
+    async def test_unknown_user_is_harmless(self, gate_service: GateService) -> None:
+        assert await gate_service.mark_left(CHAT + 22, 999_999) == 0

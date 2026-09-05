@@ -70,6 +70,7 @@ def build_dispatcher(container: Container, *, storage: BaseStorage | None = None
         dispatcher.message,
         dispatcher.callback_query,
         dispatcher.chat_join_request,
+        dispatcher.chat_member,
         dispatcher.purchased_paid_media,
     ):
         observer.middleware(context)

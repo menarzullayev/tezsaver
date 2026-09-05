@@ -23,6 +23,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.db import session_scope
 from app.models.sponsor import Placement, PlacementStatus, SponsorChannel, SubEvent
+from app.models.user import User
 from app.services.settings_service import SettingsService
 
 #: Obuna hisoblanadigan a'zolik holatlari.
@@ -158,6 +159,41 @@ class GateService:
             return GateDecision(False, tuple(missing), "subscription_required")
         return GateDecision(True, (), "subscribed")
 
+    async def mark_left(self, chat_id: int, user_id: int) -> int:
+        """Foydalanuvchi kanaldan chiqqanini yozadi va a'zolik keshini tozalaydi.
+
+        Yozuv o'chirilmaydi: homiyga "hozir nechta obunachi bor" va "jami
+        nechtasi bo'lgan" ikkalasi ham kerak.
+
+        Returns:
+            Belgilangan hodisalar soni (kanal bir nechta slotda bo'lishi mumkin).
+        """
+        await self.invalidate_membership(chat_id, user_id)
+        async with session_scope(self._session_factory) as session:
+            user_db_id = await session.scalar(select(User.id).where(User.tg_id == user_id))
+            if user_db_id is None:
+                return 0
+            rows = (
+                (
+                    await session.execute(
+                        select(SubEvent)
+                        .join(Placement, Placement.id == SubEvent.placement_id)
+                        .join(SponsorChannel, SponsorChannel.id == Placement.channel_id)
+                        .where(
+                            SponsorChannel.chat_id == chat_id,
+                            SubEvent.user_id == user_db_id,
+                            SubEvent.left_at.is_(None),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            now = datetime.now(UTC)
+            for row in rows:
+                row.left_at = now
+            return len(rows)
+
     async def should_auto_approve(self, chat_id: int) -> bool:
         """Shu kanalning kirish so'rovlarini bot tasdiqlaydimi?
 
@@ -198,6 +234,9 @@ class GateService:
                     )
                 ).scalar_one_or_none()
                 if exists is not None:
+                    # Chiqib ketgan odam qaytib keldi: yozuv qayta ochiladi,
+                    # aks holda u abadiy "chiqib ketgan" bo'lib qolardi.
+                    exists.left_at = None
                     continue
                 session.add(
                     SubEvent(
