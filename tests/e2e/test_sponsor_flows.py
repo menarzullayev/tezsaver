@@ -205,3 +205,82 @@ def _gate_token(state: TelegramState, chat_id: int) -> str:
                 if callback.startswith("gate:check:"):
                     return callback.rsplit(":", 1)[-1]
     raise AssertionError("gate tokeni topilmadi")
+
+
+class TestChannelValidation:
+    """Nosoz kanal bazaga umuman tushmasligi kerak.
+
+    Gate barcha faol kanallarga obunani talab qiladi. Bot ko'ra olmaydigan
+    kanal ro'yxatga tushsa, `getChatMember` "chat not found" beradi va **hech
+    kim** hech narsa yuklay olmaydi. Bunday holatda `my_chat_member` ham
+    kelmaydi, ya'ni o'z-o'zidan tuzalmaydi.
+    """
+
+    async def test_unknown_chat_is_refused(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        sponsor = await container.sponsors.add_sponsor(name="Homiy", contact="@x")
+        telegram_state.fail_chat(-100_555_001, 400, "Bad Request: chat not found")
+
+        await dispatcher.feed_update(
+            bot,
+            make_message(
+                f"/kanal_qoshish {sponsor.id} | -100555001 | Kanal | https://t.me/+x",
+                tg_id=BOOTSTRAP_ADMIN_ID,
+            ),
+        )
+
+        texts = " ".join(
+            str(m.payload.get("text") or "") for m in telegram_state.messages_to(BOOTSTRAP_ADMIN_ID)
+        )
+        assert "topilmadi" in texts, f"nosoz kanal rad etilmadi: {texts[:150]}"
+        assert not await container.gate.active_channels()
+
+    async def test_bot_without_admin_rights_is_refused(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        sponsor = await container.sponsors.add_sponsor(name="Homiy", contact="@x")
+        telegram_state.set_member(-100_555_002, telegram_state.bot_id, "member")
+
+        await dispatcher.feed_update(
+            bot,
+            make_message(
+                f"/kanal_qoshish {sponsor.id} | -100555002 | Kanal | https://t.me/+x",
+                tg_id=BOOTSTRAP_ADMIN_ID,
+            ),
+        )
+
+        texts = " ".join(
+            str(m.payload.get("text") or "") for m in telegram_state.messages_to(BOOTSTRAP_ADMIN_ID)
+        )
+        assert "admin emas" in texts, f"admin bo'lmagan bot o'tkazildi: {texts[:150]}"
+
+    async def test_valid_channel_is_accepted(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        sponsor = await container.sponsors.add_sponsor(name="Homiy", contact="@x")
+
+        await dispatcher.feed_update(
+            bot,
+            make_message(
+                f"/kanal_qoshish {sponsor.id} | -100555003 | Kanal | https://t.me/+x",
+                tg_id=BOOTSTRAP_ADMIN_ID,
+            ),
+        )
+
+        texts = " ".join(
+            str(m.payload.get("text") or "") for m in telegram_state.messages_to(BOOTSTRAP_ADMIN_ID)
+        )
+        assert "❌" not in texts, f"to'g'ri kanal rad etildi: {texts[:150]}"

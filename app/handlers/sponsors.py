@@ -8,7 +8,7 @@ faqat mijoz kabineti UI si qo'shiladi.
 from __future__ import annotations
 
 from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, ChatJoinRequest, ChatMemberUpdated, Message
 from loguru import logger
@@ -96,6 +96,39 @@ async def track_bot_access(update: ChatMemberUpdated, container: Container) -> N
         f"Kanal gate'dan olib tashlandi — qolgan botlar ishlashda davom etmoqda.\n"
         f"Slot bekor qilinmadi.",
     )
+
+
+async def _channel_problem(message: Message, chat_id: int) -> str | None:
+    """Kanal gate uchun yaroqli bo'lmasa sababini qaytaradi, aks holda `None`.
+
+    Tekshiruv **yozishdan oldin** bo'lishi shart. Noto'g'ri `chat_id` yoki
+    admin bo'lmagan bot bazaga tushsa, gate o'sha kanalga obunani talab
+    qiladi, `getChatMember` esa "chat not found" beradi — natijada **hech
+    kim** hech narsa yuklay olmaydi. Va bunday holatda `my_chat_member`
+    yangilanishi ham kelmaydi, ya'ni o'z-o'zidan tuzalmaydi.
+    """
+    if message.bot is None:  # pragma: no cover — aiogram har doim biriktiradi
+        return None
+    try:
+        chat = await message.bot.get_chat(chat_id)
+    except TelegramAPIError:
+        return (
+            f"❌ <code>{chat_id}</code> topilmadi.\n"
+            "Bot shu kanalda admin ekanini va ID to'g'ri ko'chirilganini tekshiring."
+        )
+
+    try:
+        me = await message.bot.get_me()
+        member = await message.bot.get_chat_member(chat_id, me.id)
+    except TelegramAPIError as exc:  # pragma: no cover — getChat o'tgach kam uchraydi
+        return f"❌ A'zolikni tekshirib bo'lmadi: {exc.message}"
+
+    if member.status != "administrator":
+        return (
+            f"❌ Bot <b>{chat.title}</b> kanalida admin emas (holati: {member.status}).\n"
+            "A'zolikni faqat admin o'qiy oladi — gate ishlamaydi."
+        )
+    return None
 
 
 async def _alert_admins(update: ChatMemberUpdated, container: Container, text: str) -> None:
@@ -228,6 +261,11 @@ async def add_channel(
         sponsor_id, chat_id = int(parts[0]), int(parts[1])
     except ValueError:
         await message.answer(t("admin.usage", usage=USAGE["kanal_qoshish"]), parse_mode="HTML")
+        return
+
+    problem = await _channel_problem(message, chat_id)
+    if problem is not None:
+        await message.answer(problem, parse_mode="HTML")
         return
 
     channel = await container.sponsors.add_channel(

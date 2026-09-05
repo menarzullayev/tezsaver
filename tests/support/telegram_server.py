@@ -16,6 +16,8 @@ from datetime import datetime
 from typing import Any, get_args
 
 from aiogram.types import (
+    AcceptedGiftTypes,
+    ChatFullInfo,
     ChatMemberAdministrator,
     ChatMemberBanned,
     ChatMemberLeft,
@@ -55,6 +57,7 @@ class TelegramState:
     #: `getChatMember` chaqiruvlari soni — keshning ishlashini o'lchash uchun.
     call_counts: dict[str, int] = field(default_factory=dict)
     bot_id: int = 424242
+    chat_titles: dict[int, str] = field(default_factory=dict)
     bot_username: str = "TezSaverTestBot"
     _next_message_id: int = 1000
 
@@ -208,8 +211,36 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
         case "getChatMember":
             chat_id = int(payload["chat_id"])
             user_id = int(payload["user_id"])
-            status = state.memberships.get((chat_id, user_id), "left")
+            # Botning o'zi sukut bo'yicha admin: haqiqiy o'rnatishda uni
+            # kanalga admin qilib qo'shish shart, va testlar buni har safar
+            # takrorlamasligi kerak. Kerak bo'lsa `set_member` bilan
+            # o'zgartiriladi.
+            default = "administrator" if user_id == state.bot_id else "left"
+            status = state.memberships.get((chat_id, user_id), default)
             return _chat_member(status, user_id)
+
+        case "getChat":
+            # Mavjud bo'lmagan kanalni sinash uchun `fail_chat` ishlatiladi —
+            # u so'rov dispatcher'ga yetib borishidan oldin tutadi.
+            #
+            # Javob aiogram modelidan quriladi: `ChatFullInfo` majburiy
+            # maydonlari versiyadan versiyaga o'zgaradi va ularni qo'lda
+            # sanab chiqish har yangilanishda testlarni sindirardi.
+            chat_id = int(payload["chat_id"])
+            return ChatFullInfo(
+                id=chat_id,
+                type="channel",
+                title=state.chat_titles.get(chat_id, "Sinov kanali"),
+                accent_color_id=0,
+                max_reaction_count=11,
+                accepted_gift_types=AcceptedGiftTypes(
+                    unlimited_gifts=False,
+                    limited_gifts=False,
+                    unique_gifts=False,
+                    premium_subscription=False,
+                    gifts_from_channels=False,
+                ),
+            ).model_dump(mode="json", exclude_none=True)
 
         case "sendMediaGroup":
             chat_id = int(payload["chat_id"])
