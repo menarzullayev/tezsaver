@@ -607,3 +607,51 @@ class TestDimensionBackfill:
         broken.write_text("video emas")
         filled = await extractor._with_dimensions(self._file(broken))
         assert filled.width is None and filled.height is None
+
+
+class TestVideoCover:
+    """Muqova manba thumbnail'idan olinadi.
+
+    Telegram muqovasiz videoga tasodifiy kadr qo'yadi. Thumbnail'ni yt-dlp
+    yuklaydi — ya'ni taqlid va sarlavhalar video bilan bir xil yo'ldan
+    o'tadi; o'zimiz so'rasak Instagram va Facebook CDN'lari rad etardi.
+    """
+
+    async def test_requests_thumbnail_for_video(self, extractor: Extractor) -> None:
+        options = await extractor.build_options(platform="youtube", quality="720p")
+        assert options["writethumbnail"] is True
+        assert options["postprocessors"][0]["key"] == "FFmpegThumbnailsConvertor"
+        assert options["postprocessors"][0]["format"] == "jpg"
+
+    async def test_setting_turns_it_off(
+        self, settings_service: SettingsService, extractor: Extractor
+    ) -> None:
+        await settings_service.set("downloader.video_cover", False)
+        options = await extractor.build_options(platform="youtube", quality="720p")
+        assert "writethumbnail" not in options
+
+    async def test_audio_keeps_its_own_postprocessor(self, extractor: Extractor) -> None:
+        """Audio rejimda muqova ma'nosiz va ovoz ajratuvchi buzilmasligi kerak."""
+        options = await extractor.build_options(platform="youtube", quality="audio")
+        assert "writethumbnail" not in options
+        assert options["postprocessors"][0]["key"] == "FFmpegExtractAudio"
+
+    async def test_attaches_thumbnail_lying_next_to_the_video(
+        self, extractor: Extractor, sample_video: Path
+    ) -> None:
+        cover = sample_video.with_suffix(".jpg")
+        cover.write_bytes(b"\xff\xd8\xff")
+        item = TestDimensionBackfill._file(sample_video, width=320, height=240)
+        assert extractor._with_cover(item).cover_path == cover
+
+    async def test_no_thumbnail_is_not_an_error(
+        self, extractor: Extractor, sample_video: Path
+    ) -> None:
+        item = TestDimensionBackfill._file(sample_video, width=320, height=240)
+        assert extractor._with_cover(item).cover_path is None
+
+    async def test_audio_never_gets_a_cover(self, extractor: Extractor, tmp_path: Path) -> None:
+        song = tmp_path / "qoshiq.mp3"
+        song.write_bytes(b"id3")
+        (tmp_path / "qoshiq.jpg").write_bytes(b"\xff\xd8\xff")
+        assert extractor._with_cover(TestDimensionBackfill._file(song)).cover_path is None

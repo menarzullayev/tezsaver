@@ -563,6 +563,7 @@ async def _send_single(
                 duration=item.duration_s,
                 width=item.width,
                 height=item.height,
+                cover=_cover(item),
                 supports_streaming=True,
             ),
             attempts=attempts,
@@ -584,6 +585,8 @@ async def _send_single(
         )
 
     await asyncio.to_thread(path.unlink, True)
+    if item.cover_path is not None:
+        await asyncio.to_thread(item.cover_path.unlink, True)
 
 
 async def _send_group(
@@ -614,6 +617,7 @@ async def _send_group(
                 FSInputFile(path, filename=path.name),
                 width=item.width,
                 height=item.height,
+                cover=_cover(item),
             )
 
     sent = await _send_with_retry(
@@ -644,6 +648,20 @@ async def _send_group(
 
     for path in temp_paths:
         await asyncio.to_thread(path.unlink, True)
+    for item in items:
+        if item.cover_path is not None:
+            await asyncio.to_thread(item.cover_path.unlink, True)
+
+
+def _cover(item: DownloadResult) -> FSInputFile | None:
+    """Muqova faylini Telegram uchun tayyorlaydi.
+
+    Fayl yo'q bo'lsa `None` qaytadi va video muqovasiz ketadi — thumbnail
+    bo'lmagani yuklashni to'xtatish uchun sabab emas.
+    """
+    if item.cover_path is None or not item.cover_path.exists():
+        return None
+    return FSInputFile(item.cover_path, filename=item.cover_path.name)
 
 
 def _attach(
@@ -653,12 +671,18 @@ def _attach(
     *,
     width: int | None = None,
     height: int | None = None,
+    cover: FSInputFile | None = None,
 ) -> None:
     """Media_group'ga element qo'shadi (rasm yoki video)."""
     if media_type == "photo":
         builder.add_photo(media=media)  # type: ignore[arg-type]
     else:
-        builder.add_video(media=media, width=width, height=height)  # type: ignore[arg-type]
+        builder.add_video(
+            media=media,  # type: ignore[arg-type]
+            width=width,
+            height=height,
+            cover=cover,
+        )
 
 
 def _error_text(exc: TezSaverError, t: BoundTranslator) -> str:

@@ -101,6 +101,8 @@ class DownloadedFile:
     duration_s: int | None
     width: int | None = None
     height: int | None = None
+    #: Manba thumbnail'i (jpg). Telegram `cover` sifatida yuboriladi.
+    cover_path: Path | None = None
 
     @property
     def is_audio(self) -> bool:
@@ -265,6 +267,15 @@ class Extractor:
             ]
         else:
             options["merge_output_format"] = "mp4"
+            if await self._settings.get_bool("downloader.video_cover"):
+                # Thumbnail'ni yt-dlp yuklaydi — ya'ni taqlid, sarlavhalar va
+                # yo'naltirishlar video bilan bir xil yo'ldan o'tadi. Uni
+                # o'zimiz `httpx` bilan olsak, Instagram va Facebook CDN'lari
+                # so'rovni rad etardi.
+                options["writethumbnail"] = True
+                options["postprocessors"] = [
+                    {"key": "FFmpegThumbnailsConvertor", "format": "jpg", "when": "before_dl"}
+                ]
 
         return options
 
@@ -362,7 +373,22 @@ class Extractor:
 
         if not results:
             raise MediaTooLargeError("barcha fayllar juda katta", limit=max_bytes, url=url)
-        return [await self._with_dimensions(item) for item in results]
+        return [self._with_cover(await self._with_dimensions(item)) for item in results]
+
+    @staticmethod
+    def _with_cover(item: DownloadedFile) -> DownloadedFile:
+        """Yonida turgan thumbnail faylini topib biriktiradi.
+
+        yt-dlp uni `<id>.jpg` nomi bilan video yoniga yozadi. Topilmasa
+        (sozlama o'chiq, manbada thumbnail yo'q, konvertatsiya yiqildi) —
+        muqovasiz davom etamiz, bu xato emas.
+        """
+        if item.is_audio:
+            return item
+        cover = item.path.with_suffix(".jpg")
+        if cover == item.path or not cover.exists():
+            return item
+        return replace(item, cover_path=cover)
 
     @staticmethod
     async def _with_dimensions(item: DownloadedFile) -> DownloadedFile:

@@ -288,6 +288,16 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=2000,
     ),
     _spec(
+        key="downloader.video_cover",
+        type=SettingType.BOOL,
+        default=True,
+        category="downloader",
+        description=(
+            "Video muqovasi manba thumbnail'idan olinsin. "
+            "O'chirilsa Telegram tasodifiy kadr tanlaydi."
+        ),
+    ),
+    _spec(
         key="limits.min_free_disk_mb",
         type=SettingType.INT,
         default=5000,

@@ -79,6 +79,7 @@ class DownloadResult:
     # `file_id` bilan birga saqlaydi, qayta uzatish shart emas.
     width: int | None = None
     height: int | None = None
+    cover_path: Path | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -268,6 +269,7 @@ class DownloadService:
                     item_index=index,
                     width=item.width,
                     height=item.height,
+                    cover_path=item.cover_path,
                 )
                 for index, item in enumerate(downloaded)
             ],
