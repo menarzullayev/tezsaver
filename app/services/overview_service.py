@@ -68,8 +68,12 @@ class OverviewService:
 
             done = Download.status == DownloadStatus.DONE
             return AdminOverview(
-                users_total=await count(User),
-                users_active=await count(User, User.last_seen_at >= active_since),
+                # Bloklaganlar ikkala raqamdan ham chiqariladi: ularga na
+                # reklama yetadi, na ular homiyga sotiladigan auditoriya.
+                users_total=await count(User, User.is_blocked.is_(False)),
+                users_active=await count(
+                    User, User.is_blocked.is_(False), User.last_seen_at >= active_since
+                ),
                 active_window_days=window_days,
                 downloads_today=await count(Download, done, Download.created_at >= day_ago),
                 downloads_week=await count(Download, done, Download.created_at >= week_ago),

@@ -376,7 +376,9 @@ def build_router() -> Router:
     router = Router(name="sponsors")
     router.chat_join_request.register(approve_join_request)
     router.chat_member.register(track_membership)
-    router.my_chat_member.register(track_bot_access)
+    # Filtr shart: bu router `common` dan oldin ulanadi va filtrsiz handler
+    # shaxsiy chatdagi bloklash yangilanishini ham yutib yuborardi.
+    router.my_chat_member.register(track_bot_access, F.chat.type != "private")
     router.message.register(channel_mode, Command("kanal_rejimi"))
     router.message.register(list_sponsors, Command("homiylar"))
     router.message.register(add_sponsor, Command("homiy_qoshish"))

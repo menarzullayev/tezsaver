@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandStart
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, ChatMemberUpdated, Message
+from loguru import logger
 
 from app.config.registry import PLATFORM_LABELS
 from app.core.container import Container
@@ -59,6 +60,19 @@ async def handle_language_choice(callback: CallbackQuery, container: Container, 
     await callback.answer(t("settings.saved"))
 
 
+async def track_block(update: ChatMemberUpdated, container: Container) -> None:
+    """Foydalanuvchi botni bloklaganini yoki qayta ochganini yozadi.
+
+    Faqat shaxsiy chat: kanal va guruhdagi holat o'zgarishi homiy oqimiga
+    tegishli va boshqa joyda ishlanadi.
+    """
+    if update.chat.type != "private":
+        return
+    blocked = update.new_chat_member.status == "kicked"
+    if await container.users.set_blocked(update.chat.id, blocked=blocked):
+        logger.info("Bot {}: {}", "bloklandi" if blocked else "qayta ochildi", update.chat.id)
+
+
 def build_router() -> Router:
     """`common` handler'larini yangi routerga ulaydi.
 
@@ -67,6 +81,7 @@ def build_router() -> Router:
     bot nusxasini ishga tushirishni imkonsiz qilardi.
     """
     router = Router(name="common")
+    router.my_chat_member.register(track_block, F.chat.type == "private")
     router.message.register(handle_start, CommandStart())
     router.message.register(handle_help, Command("help"))
     router.callback_query.register(handle_language_choice, F.data.startswith("lang:"))

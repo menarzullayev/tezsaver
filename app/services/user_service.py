@@ -179,6 +179,26 @@ class UserService:
                 update(User).where(User.tg_id == tg_id).values(preferred_quality=quality)
             )
 
+    async def set_blocked(self, tg_id: int, *, blocked: bool) -> bool:
+        """Foydalanuvchi botni bloklagan yoki qayta ochganini yozadi.
+
+        Telegram buni `my_chat_member` orqali darhol xabar qiladi, ya'ni
+        signal bepul. Usiz reklama tarqatish har safar bekorga urinardi va
+        "faol foydalanuvchilar" raqami haqiqatdan katta bo'lardi.
+
+        Returns:
+            Holat haqiqatan o'zgargan bo'lsa `True`.
+        """
+        async with session_scope(self._session_factory) as session:
+            user = (
+                await session.execute(select(User).where(User.tg_id == tg_id))
+            ).scalar_one_or_none()
+            if user is None or user.is_blocked == blocked:
+                return False
+            user.is_blocked = blocked
+            await session.flush()
+            return True
+
     async def is_admin(self, tg_id: int, *, bootstrap_admins: list[int]) -> bool:
         """Foydalanuvchi adminmi?
 

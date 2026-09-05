@@ -136,15 +136,25 @@ def make_join_request(*, chat_id: int, tg_id: int = 1_000_001) -> Update:
     )
 
 
-def make_my_chat_member(*, chat_id: int, status: str, bot_id: int = 8_310_700_533) -> Update:
-    """`my_chat_member` — botning o'z holati kanalda o'zgardi."""
+def make_my_chat_member(
+    *, chat_id: int, status: str, bot_id: int = 8_310_700_533, private: bool = False
+) -> Update:
+    """`my_chat_member` — botning o'z holati o'zgardi.
+
+    `private=True` bo'lsa shaxsiy chat, ya'ni foydalanuvchi botni bloklagan
+    yoki qayta ochgan.
+    """
     bot_user = TgUser(id=bot_id, is_bot=True, first_name="TezSaver")
-    chat = Chat(id=chat_id, type="channel", title="Homiy kanali")
+    chat = (
+        Chat(id=chat_id, type="private", first_name="Foydalanuvchi")
+        if private
+        else Chat(id=chat_id, type="channel", title="Homiy kanali")
+    )
     return Update(
         update_id=next(_ids),
         my_chat_member=ChatMemberUpdated(
             chat=chat,
-            from_user=make_user(1),
+            from_user=make_user(chat_id if private else 1),
             date=datetime.now(UTC),
             # Handler faqat yangi holatni o'qiydi — eskisi shakl uchun.
             old_chat_member=ChatMemberMember(status=ChatMemberStatus.MEMBER, user=bot_user),

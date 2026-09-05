@@ -281,3 +281,56 @@ class TestBotLosingAccess:
             bot, make_my_chat_member(chat_id=-100_000_777, status="kicked")
         )
         assert not telegram_state.messages_to(BOOTSTRAP_ADMIN_ID)
+
+
+class TestBlockingTheBot:
+    """Bloklash `is_blocked` ga yozilishi kerak.
+
+    Signal bepul: Telegram buni `my_chat_member` orqali darhol xabar qiladi.
+    Usiz reklama tarqatish har safar bekorga urinardi va admin paneldagi
+    "faol foydalanuvchilar" raqami haqiqatdan katta bo'lardi.
+    """
+
+    async def test_blocking_is_recorded(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        await container.users.get_or_create(8_001)
+
+        await dispatcher.feed_update(
+            bot, make_my_chat_member(chat_id=8_001, status="kicked", private=True)
+        )
+
+        async with session_factory() as session:
+            blocked = await session.scalar(select(User.is_blocked).where(User.tg_id == 8_001))
+        assert blocked is True, "bloklash yozilmadi — sponsors routeri yutib yubordimi?"
+
+    async def test_returning_clears_the_flag(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """Qaytib kelgan odam abadiy yo'qotilmasligi kerak."""
+        await container.users.get_or_create(8_002)
+        await container.users.set_blocked(8_002, blocked=True)
+
+        await dispatcher.feed_update(
+            bot, make_my_chat_member(chat_id=8_002, status="member", private=True)
+        )
+
+        async with session_factory() as session:
+            blocked = await session.scalar(select(User.is_blocked).where(User.tg_id == 8_002))
+        assert blocked is False
+
+    async def test_blocked_users_leave_the_admin_numbers(self, container: Container) -> None:
+        await container.users.get_or_create(8_003)
+        before = (await container.overview.collect()).users_total
+
+        await container.users.set_blocked(8_003, blocked=True)
+
+        assert (await container.overview.collect()).users_total == before - 1
