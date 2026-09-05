@@ -112,6 +112,7 @@ async def handle_link(
                     quality=quality or "",
                 )
             )
+            await container.gate.count_shown()
             await notice.edit_text(
                 t("gate.title"),
                 reply_markup=gate_keyboard(
@@ -376,6 +377,7 @@ async def handle_gate_check(
         await callback.answer(t("gate.not_subscribed"), show_alert=True)
         return
 
+    await container.gate.count_passed()
     await container.gate.record_subscriptions(user.id, list(await container.gate.active_channels()))
     await store.discard(token)
     await callback.answer(t("gate.passed"))

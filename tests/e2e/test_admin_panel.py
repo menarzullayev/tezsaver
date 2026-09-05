@@ -406,3 +406,37 @@ class TestLiveEffect:
         page = " ".join(_texts(telegram_state, BOOTSTRAP_ADMIN_ID))
 
         assert "Daromad" in page, "balans xatosi butun panelni yiqitdi"
+
+
+class TestSalesNumbers:
+    """Panel homiy bilan gaplashish uchun kerakli raqamlarni bersin."""
+
+    async def test_shows_audience_and_conversion(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.gate.count_shown()
+        await container.gate.count_shown()
+        await container.gate.count_passed()
+
+        await dispatcher.feed_update(bot, make_callback("adm:stats", tg_id=BOOTSTRAP_ADMIN_ID))
+        page = " ".join(_texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+        assert "Homiy gate" in page
+        assert "50%" in page, f"konversiya hisoblanmadi: {page[-300:]}"
+        assert "Auditoriya" in page
+
+    async def test_says_so_when_the_gate_was_never_shown(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        telegram_state: TelegramState,
+    ) -> None:
+        """0 homiy bilan gate ko'rsatilmaydi — bo'linma nolga bo'lmasin."""
+        await dispatcher.feed_update(bot, make_callback("adm:stats", tg_id=BOOTSTRAP_ADMIN_ID))
+        page = " ".join(_texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+        assert "Hali ko'rsatilmagan" in page

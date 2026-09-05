@@ -277,6 +277,15 @@ async def show_stats(
         f"Stars to'lovlari: <b>{overview.stars_earned}</b> ⭐",
         f"Homiy slotlari: <b>{overview.sponsor_income:,}</b> UZS".replace(",", " "),
         "",
+        "",
+        "🎯 <b>Homiy gate</b>",
+        _conversion_line(*await container.gate.conversion()),
+        "",
+        "👤 <b>Auditoriya</b>",
+        f"Platforma: {_share(overview.platforms) or '—'}",
+        f"Til: {_share(overview.languages) or '—'}",
+        f"Faol soatlar (UTC): {_hours(overview.peak_hours) or '—'}",
+        "",
         f"⚙️ Kesh: <b>{cache.entries}</b> yozuv · hit <b>{cache.hit_rate:.0%}</b>",
     ]
     builder = InlineKeyboardBuilder()
@@ -290,6 +299,30 @@ async def show_stats(
 
 
 # --------------------------------------------------------------------- ichki
+
+
+def _share(counts: dict[str, int]) -> str:
+    """`{"instagram": 7, "youtube": 3}` → `instagram 70% · youtube 30%`.
+
+    Homiy bilan gaplashganda ulush mutlaq sondan ko'ra ishonarli: "auditoriya
+    70% Instagram yuklaydi" — bu sotuv argumenti.
+    """
+    total = sum(counts.values())
+    if not total:
+        return ""
+    return " · ".join(f"{name} {count / total:.0%}" for name, count in counts.items())
+
+
+def _hours(counts: dict[int, int]) -> str:
+    """Eng faol soatlarni `14:00 · 20:00` ko'rinishida beradi."""
+    return " · ".join(f"{hour:02d}:00" for hour in counts)
+
+
+def _conversion_line(shown: int, passed: int) -> str:
+    """Gate konversiyasi — homiyga aytiladigan yagona o'lchov."""
+    if not shown:
+        return "Hali ko'rsatilmagan"
+    return f"Ko'rsatildi: <b>{shown}</b> · obuna bo'ldi: <b>{passed}</b> ({passed / shown:.0%})"
 
 
 async def _star_balance(callback: CallbackQuery) -> str:

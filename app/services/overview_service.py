@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.media import Download, DownloadStatus
@@ -34,6 +35,12 @@ class AdminOverview:
     downloads_total: int
     stars_earned: int
     sponsor_income: int
+    #: Eng ko'p yuklangan platformalar: nomi -> soni.
+    platforms: dict[str, int]
+    #: Foydalanuvchilar tili: kodi -> soni. Homiyga "auditoriya kim" javobi.
+    languages: dict[str, int]
+    #: Eng faol soatlar (UTC): soat -> yuklashlar soni.
+    peak_hours: dict[int, int]
 
     @property
     def downloads_per_day(self) -> float:
@@ -49,6 +56,24 @@ class OverviewService:
     ) -> None:
         self._session_factory = session_factory
         self._settings = settings
+
+    @staticmethod
+    async def _counted(
+        session: AsyncSession, column: Any, *where: Any, limit: int
+    ) -> list[tuple[Any, int]]:
+        """`column` bo'yicha guruhlab, eng ko'plarini qaytaradi."""
+        query = select(column, func.count().label("n"))
+        for clause in where:
+            query = query.where(clause)
+        query = query.group_by(column).order_by(func.count().desc()).limit(limit)
+        return [(value, int(count)) for value, count in (await session.execute(query)).all()]
+
+    async def _top(
+        self, session: AsyncSession, column: Any, *where: Any, limit: int = 5
+    ) -> dict[str, int]:
+        """Nom -> soni ko'rinishidagi taqsimot (bo'sh qiymatlar tashlanadi)."""
+        rows = await self._counted(session, column, *where, limit=limit)
+        return {str(value): count for value, count in rows if value}
 
     async def collect(self) -> AdminOverview:
         """Barcha ko'rsatkichlarni bitta sessiyada o'qiydi."""
@@ -89,6 +114,14 @@ class OverviewService:
                 ),
                 # Bekor qilinganlar hisobga olinmaydi: to'langan va ishlayotgan
                 # slotlar homiy bilan tuzilgan haqiqiy shartnomalar.
+                platforms=await self._top(session, Download.platform, done, limit=5),
+                languages=await self._top(session, User.language, User.is_blocked.is_(False)),
+                peak_hours={
+                    int(hour): int(count)
+                    for hour, count in await self._counted(
+                        session, extract("hour", Download.created_at), done, limit=3
+                    )
+                },
                 sponsor_income=int(
                     await session.scalar(
                         select(func.coalesce(func.sum(Placement.fee), 0)).where(

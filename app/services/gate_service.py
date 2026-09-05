@@ -37,6 +37,11 @@ _MEMBER_KEY = "gate:member:{chat_id}:{user_id}"
 #: minglab yangilanish, va ularning aksariyati begona chatlardan keladi.
 #: Ro'yxatni keshlash begona yangilanishni bazaga yetkazmaydi.
 _KNOWN_CHATS_KEY = "gate:known_chats"
+#: Konversiya hisoblagichlari. Homiyga aytiladigan yagona o'lchov: "har 100
+#: ko'rsatishdan nechta obunachi". Redis'da, chunki bu taxminiy ko'rsatkich
+#: va yo'qolsa hech narsa buzilmaydi.
+_SHOWN_KEY = "gate:shown"
+_PASSED_KEY = "gate:passed"
 
 
 class MembershipChecker(Protocol):
@@ -202,6 +207,24 @@ class GateService:
             for row in rows:
                 row.left_at = now
             return len(rows)
+
+    async def count_shown(self) -> None:
+        """Gate ko'rsatilganini sanaydi."""
+        with suppress(RedisError):
+            await self._redis.incr(_SHOWN_KEY)
+
+    async def count_passed(self) -> None:
+        """Gate o'tilganini sanaydi."""
+        with suppress(RedisError):
+            await self._redis.incr(_PASSED_KEY)
+
+    async def conversion(self) -> tuple[int, int]:
+        """(ko'rsatilgan, o'tilgan) — homiyga ko'rsatiladigan konversiya."""
+        with suppress(RedisError):
+            shown = int(await self._redis.get(_SHOWN_KEY) or 0)
+            passed = int(await self._redis.get(_PASSED_KEY) or 0)
+            return shown, passed
+        return 0, 0  # pragma: no cover — Redis yiqilgan
 
     async def is_known_chat(self, chat_id: int) -> bool:
         """Shu chat bizning homiy kanalimizmi?

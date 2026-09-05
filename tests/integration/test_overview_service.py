@@ -156,3 +156,101 @@ class TestOverview:
             await session.commit()
 
         assert (await service.collect()).sponsor_income == 150_000
+
+
+class TestAudienceBreakdown:
+    """Birinchi homiyga ko'rsatiladigan yagona raqamlar.
+
+    Slot hali sotilmagani uchun "obunachi keltiradi" degan va'da berib
+    bo'lmaydi. Ko'rsatiladigan narsa auditoriyaning o'zi: nima yuklaydi va
+    qaysi tilda gapiradi.
+    """
+
+    @pytest.fixture
+    def service(
+        self, session_factory: async_sessionmaker[AsyncSession], settings_service: SettingsService
+    ) -> OverviewService:
+        return OverviewService(session_factory, settings_service)
+
+    async def test_reports_platform_share(
+        self, service: OverviewService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        async with session_factory() as session:
+            user = await _user(session, 40)
+            for index, platform in enumerate(["instagram"] * 3 + ["youtube"]):
+                row = Download(
+                    user_id=user.id,
+                    platform=platform,
+                    media_id=f"m{index}",
+                    source_url="https://x",
+                    quality="720p",
+                    status=DownloadStatus.DONE,
+                )
+                session.add(row)
+            await session.commit()
+
+        overview = await service.collect()
+        assert overview.platforms == {"instagram": 3, "youtube": 1}
+
+    async def test_ignores_failed_downloads(
+        self, service: OverviewService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        async with session_factory() as session:
+            user = await _user(session, 41)
+            session.add(
+                Download(
+                    user_id=user.id,
+                    platform="vk",
+                    media_id="failed",
+                    source_url="https://x",
+                    quality="720p",
+                    status=DownloadStatus.FAILED,
+                )
+            )
+            await session.commit()
+
+        assert "vk" not in (await service.collect()).platforms
+
+    async def test_reports_language_share(
+        self, service: OverviewService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        async with session_factory() as session:
+            for tg_id, language in ((50, "uz"), (51, "uz"), (52, "ru")):
+                user = await _user(session, tg_id)
+                user.language = language
+            await session.commit()
+
+        assert (await service.collect()).languages == {"uz": 2, "ru": 1}
+
+    async def test_blocked_users_leave_the_language_share(
+        self, service: OverviewService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        """Ular auditoriya emas — ularga na reklama yetadi, na homiy posti."""
+        async with session_factory() as session:
+            user = await _user(session, 60)
+            user.language = "en"
+            user.is_blocked = True
+            await session.commit()
+
+        assert "en" not in (await service.collect()).languages
+
+    async def test_reports_peak_hours(
+        self, service: OverviewService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        async with session_factory() as session:
+            user = await _user(session, 70)
+            for index in range(3):
+                row = Download(
+                    user_id=user.id,
+                    platform="youtube",
+                    media_id=f"h{index}",
+                    source_url="https://x",
+                    quality="720p",
+                    status=DownloadStatus.DONE,
+                )
+                session.add(row)
+                await session.flush()
+                row.created_at = datetime(2026, 9, 1, 14, 30, tzinfo=UTC)
+            await session.commit()
+
+        assert 14 in (await service.collect()).peak_hours
