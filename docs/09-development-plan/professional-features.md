@@ -145,6 +145,18 @@ Taklifning asli: fayl N daqiqadan keyin o'chsa (1) mualliflik huquqi ta'siri
 kamayadi, (2) qayta yuklashda gate qayta ko'rinadi. Ikkala foyda ham haqiqiy,
 lekin ikkalasi ham foydalanuvchi hisobidan.
 
+### Ikki raqam bir-biriga mos kelmasligi — ATAYLAB (2026-09-06)
+
+Botni bloklagan foydalanuvchi admin panelidagi hisobdan chiqadi, lekin homiy
+hisobotida obunachi bo'lib qolaveradi. Bu xato emas.
+
+Homiy **kanal obunachisini** sotib oladi, bot foydalanuvchisini emas. Odam
+kanalda qolgan va postlarni ko'raveradi — ya'ni homiy to'lagan narsani olgan.
+Uni obunachidan chiqarish homiyga haqiqatdan kam ko'rsatish bo'lardi.
+
+Teskarisi ham to'g'ri ishlaydi: kanaldan chiqib, botni ishlatishda davom
+etgan odam bot foydalanuvchisi bo'lib qoladi, obunachi esa emas.
+
 ### C3. Rich Messages (Bot API 10.1–10.3)
 
 Tuzilgan matn bloklari, yig'iladigan sitatalar. Gate va PRO ekranlarini
