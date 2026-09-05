@@ -1,0 +1,158 @@
+"""Admin paneldagi raqamlar — haqiqiy baza bilan.
+
+Bu ekran biznes qarorlari uchun ishlatiladi: homiyga "kuniga N ta yuklash"
+deb aytiladigan raqam shu yerdan olinadi. Noto'g'ri hisob narxga aylanadi,
+shuning uchun har bir son alohida tekshiriladi.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.models.media import Download, DownloadStatus
+from app.models.payment import Payment, PaymentProvider, PaymentPurpose, PaymentStatus
+from app.models.sponsor import Placement, PlacementStatus, Sponsor, SponsorChannel
+from app.models.user import User
+from app.services.overview_service import OverviewService
+from app.services.settings_service import SettingsService
+
+pytestmark = pytest.mark.integration
+
+
+async def _user(session: AsyncSession, tg_id: int, *, seen_days_ago: int | None = 0) -> User:
+    user = User(tg_id=tg_id, username=f"u{tg_id}")
+    if seen_days_ago is not None:
+        user.last_seen_at = datetime.now(UTC) - timedelta(days=seen_days_ago)
+    session.add(user)
+    await session.flush()
+    return user
+
+
+async def _download(session: AsyncSession, user: User, *, days_ago: float, status: str) -> None:
+    row = Download(
+        user_id=user.id,
+        platform="youtube",
+        media_id=f"m{days_ago}{status}",
+        source_url="https://youtu.be/x",
+        quality="720p",
+        status=status,
+    )
+    session.add(row)
+    await session.flush()
+    row.created_at = datetime.now(UTC) - timedelta(days=days_ago)
+
+
+class TestOverview:
+    @pytest.fixture
+    def service(
+        self, session_factory: async_sessionmaker[AsyncSession], settings_service: SettingsService
+    ) -> OverviewService:
+        return OverviewService(session_factory, settings_service)
+
+    async def test_counts_users_and_recent_activity(
+        self, service: OverviewService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        async with session_factory() as session:
+            await _user(session, 1, seen_days_ago=0)
+            await _user(session, 2, seen_days_ago=3)
+            await _user(session, 3, seen_days_ago=30)
+            await _user(session, 4, seen_days_ago=None)
+            await session.commit()
+
+        overview = await service.collect()
+        assert overview.users_total == 4
+        assert overview.users_active == 2, "faqat 7 kun ichida ko'ringanlar"
+
+    async def test_active_window_comes_from_settings(
+        self,
+        service: OverviewService,
+        settings_service: SettingsService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        async with session_factory() as session:
+            await _user(session, 10, seen_days_ago=20)
+            await session.commit()
+
+        assert (await service.collect()).users_active == 0
+        await settings_service.set("ui.active_window_days", 30)
+        overview = await service.collect()
+        assert overview.users_active == 1
+        assert overview.active_window_days == 30
+
+    async def test_counts_only_finished_downloads(
+        self, service: OverviewService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        """Yiqilgan yuklash homiyga ko'rsatiladigan raqamga kirmasligi kerak."""
+        async with session_factory() as session:
+            user = await _user(session, 20)
+            await _download(session, user, days_ago=0.1, status=DownloadStatus.DONE)
+            await _download(session, user, days_ago=3, status=DownloadStatus.DONE)
+            await _download(session, user, days_ago=20, status=DownloadStatus.DONE)
+            await _download(session, user, days_ago=0.2, status=DownloadStatus.FAILED)
+            await session.commit()
+
+        overview = await service.collect()
+        assert overview.downloads_today == 1
+        assert overview.downloads_week == 2
+        assert overview.downloads_total == 3
+        assert overview.downloads_per_day == pytest.approx(2 / 7)
+
+    async def test_sums_only_paid_stars(
+        self, service: OverviewService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        async with session_factory() as session:
+            user = await _user(session, 30)
+            for amount, status, provider in (
+                (100, PaymentStatus.PAID, PaymentProvider.STARS),
+                (50, PaymentStatus.PAID, PaymentProvider.STARS),
+                (999, PaymentStatus.PENDING, PaymentProvider.STARS),
+                (777, PaymentStatus.PAID, PaymentProvider.P2P_CARD),
+            ):
+                session.add(
+                    Payment(
+                        user_id=user.id,
+                        provider=provider,
+                        status=status,
+                        purpose=PaymentPurpose.PRO_SUBSCRIPTION,
+                        amount=amount,
+                        currency="XTR",
+                    )
+                )
+            await session.commit()
+
+        assert (await service.collect()).stars_earned == 150
+
+    async def test_ignores_cancelled_sponsor_slots(
+        self, service: OverviewService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        async with session_factory() as session:
+            sponsor = Sponsor(name="Homiy", contact="@x")
+            session.add(sponsor)
+            await session.flush()
+            channel = SponsorChannel(
+                sponsor_id=sponsor.id, chat_id=-100, title="K", invite_link="https://t.me/+x"
+            )
+            session.add(channel)
+            await session.flush()
+            now = datetime.now(UTC)
+            for fee, status in (
+                (100_000, PlacementStatus.ACTIVE),
+                (50_000, PlacementStatus.FINISHED),
+                (999_000, PlacementStatus.CANCELLED),
+            ):
+                session.add(
+                    Placement(
+                        channel_id=channel.id,
+                        slot_no=1,
+                        starts_at=now,
+                        ends_at=now + timedelta(days=7),
+                        fee=fee,
+                        status=status,
+                    )
+                )
+            await session.commit()
+
+        assert (await service.collect()).sponsor_income == 150_000

@@ -16,6 +16,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
+from loguru import logger
 
 from app.config.registry import CATEGORIES, get_spec, specs_by_category
 from app.core.container import Container
@@ -256,13 +257,27 @@ async def show_stats(
     if not await _guard(callback, is_admin, t):
         return
 
-    stats = await container.cache.stats()
+    cache = await container.cache.stats()
+    overview = await container.overview.collect()
     lines = [
         t("admin.stats"),
         "",
-        f"Kesh yozuvlari: <b>{stats.entries}</b>",
-        f"Hit: <b>{stats.hits}</b> · Miss: <b>{stats.misses}</b>",
-        f"Hit nisbati: <b>{stats.hit_rate:.1%}</b>",
+        "👥 <b>Foydalanuvchilar</b>",
+        f"Jami: <b>{overview.users_total}</b> · "
+        f"Faol ({overview.active_window_days} kun): <b>{overview.users_active}</b>",
+        "",
+        "📥 <b>Yuklashlar</b>",
+        f"Bugun: <b>{overview.downloads_today}</b> · "
+        f"Hafta: <b>{overview.downloads_week}</b> · "
+        f"Jami: <b>{overview.downloads_total}</b>",
+        f"Kuniga o'rtacha: <b>{overview.downloads_per_day:.1f}</b>",
+        "",
+        "💰 <b>Daromad</b>",
+        f"Stars balansi: <b>{await _star_balance(callback)}</b>",
+        f"Stars to'lovlari: <b>{overview.stars_earned}</b> ⭐",
+        f"Homiy slotlari: <b>{overview.sponsor_income:,}</b> UZS".replace(",", " "),
+        "",
+        f"⚙️ Kesh: <b>{cache.entries}</b> yozuv · hit <b>{cache.hit_rate:.0%}</b>",
     ]
     builder = InlineKeyboardBuilder()
     builder.button(text=t("common.back"), callback_data="adm:panel")
@@ -275,6 +290,20 @@ async def show_stats(
 
 
 # --------------------------------------------------------------------- ichki
+
+
+async def _star_balance(callback: CallbackQuery) -> str:
+    """Telegram'dagi Stars balansi.
+
+    Tarmoq so'rovi — u yiqilsa butun panel ochilmay qolmasligi kerak, shuning
+    uchun xatolik chizichaga aylanadi.
+    """
+    try:
+        balance = await callback.bot.get_my_star_balance() if callback.bot else None
+    except Exception as exc:  # pragma: no cover — Telegram tomonidagi nosozlik
+        logger.warning("Stars balansi olinmadi: {}", exc)
+        return "—"
+    return f"{balance.amount} ⭐" if balance else "—"
 
 
 def _panel_keyboard(t: BoundTranslator) -> Any:

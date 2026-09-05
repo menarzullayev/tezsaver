@@ -372,16 +372,37 @@ class TestLiveEffect:
         await dispatcher.feed_update(bot, make_message(reel, tg_id=USER))
         assert not [m for m in telegram_state.messages_to(USER) if m.method == "sendVideo"]
 
-    async def test_stats_page_shows_cache_numbers(
+    async def test_stats_page_answers_the_business_questions(
         self,
         dispatcher: Dispatcher,
         bot: Bot,
         container: Container,
         telegram_state: TelegramState,
     ) -> None:
+        """Ekran kesh raqamlaridan ko'ra muhimroq savollarga javob berishi kerak.
+
+        Homiyga sotayotganda so'raladigan savol "kesh hit nisbati" emas,
+        "nechta odam ishlatadi va kuniga nechta yuklash bo'ladi".
+        """
         await container.cache.store(platform="vk", media_id="stat", quality="720p", file_id="X")
         await container.cache.lookup("vk", "stat", "720p")
 
         await dispatcher.feed_update(bot, make_callback("adm:stats", tg_id=BOOTSTRAP_ADMIN_ID))
-        texts = _texts(telegram_state, BOOTSTRAP_ADMIN_ID)
-        assert any("Hit" in t for t in texts)
+        page = " ".join(_texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+        for expected in ("Foydalanuvchilar", "Yuklashlar", "Daromad", "Kuniga", "Kesh"):
+            assert expected in page, f"panelda yo'q: {expected}"
+
+    async def test_stats_page_survives_a_failing_star_balance(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Telegram balansni bermasa ham panel ochilishi kerak."""
+        telegram_state.fail("getMyStarBalance", code=400, description="Bad Request")
+
+        await dispatcher.feed_update(bot, make_callback("adm:stats", tg_id=BOOTSTRAP_ADMIN_ID))
+        page = " ".join(_texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+        assert "Daromad" in page, "balans xatosi butun panelni yiqitdi"

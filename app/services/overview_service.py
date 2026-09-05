@@ -1,0 +1,96 @@
+"""Admin uchun umumiy manzara.
+
+Bitta ekranda javob berilishi kerak bo'lgan savollar: nechta odam ishlatadi,
+kuniga nechta yuklash bo'ladi, pul qayerdan keladi. Uchalasi uch xil jadvalda
+yotadi, shuning uchun yig'ish shu yerda — handler'da SQL bo'lmaydi.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.models.media import Download, DownloadStatus
+from app.models.payment import Payment, PaymentProvider, PaymentStatus
+from app.models.sponsor import Placement, PlacementStatus
+from app.models.user import User
+from app.services.settings_service import SettingsService
+
+__all__ = ["AdminOverview", "OverviewService"]
+
+
+@dataclass(frozen=True, slots=True)
+class AdminOverview:
+    """Admin paneli uchun yig'ilgan ko'rsatkichlar."""
+
+    users_total: int
+    users_active: int
+    active_window_days: int
+    downloads_today: int
+    downloads_week: int
+    downloads_total: int
+    stars_earned: int
+    sponsor_income: int
+
+    @property
+    def downloads_per_day(self) -> float:
+        """Haftalik o'rtacha — homiyga aytiladigan raqam shu."""
+        return self.downloads_week / 7
+
+
+class OverviewService:
+    """Admin panelidagi raqamlarni yig'adi (faqat o'qish)."""
+
+    def __init__(
+        self, session_factory: async_sessionmaker[AsyncSession], settings: SettingsService
+    ) -> None:
+        self._session_factory = session_factory
+        self._settings = settings
+
+    async def collect(self) -> AdminOverview:
+        """Barcha ko'rsatkichlarni bitta sessiyada o'qiydi."""
+        window_days = await self._settings.get_int("ui.active_window_days")
+        now = datetime.now(UTC)
+        day_ago = now - timedelta(days=1)
+        week_ago = now - timedelta(days=7)
+        active_since = now - timedelta(days=window_days)
+
+        async with self._session_factory() as session:
+
+            async def count(model: type, *where: object) -> int:
+                query = select(func.count()).select_from(model)
+                for clause in where:
+                    query = query.where(clause)  # type: ignore[arg-type]
+                return int(await session.scalar(query) or 0)
+
+            done = Download.status == DownloadStatus.DONE
+            return AdminOverview(
+                users_total=await count(User),
+                users_active=await count(User, User.last_seen_at >= active_since),
+                active_window_days=window_days,
+                downloads_today=await count(Download, done, Download.created_at >= day_ago),
+                downloads_week=await count(Download, done, Download.created_at >= week_ago),
+                downloads_total=await count(Download, done),
+                stars_earned=int(
+                    await session.scalar(
+                        select(func.coalesce(func.sum(Payment.amount), 0)).where(
+                            Payment.status == PaymentStatus.PAID,
+                            Payment.provider == PaymentProvider.STARS,
+                        )
+                    )
+                    or 0
+                ),
+                # Bekor qilinganlar hisobga olinmaydi: to'langan va ishlayotgan
+                # slotlar homiy bilan tuzilgan haqiqiy shartnomalar.
+                sponsor_income=int(
+                    await session.scalar(
+                        select(func.coalesce(func.sum(Placement.fee), 0)).where(
+                            Placement.status != PlacementStatus.CANCELLED
+                        )
+                    )
+                    or 0
+                ),
+            )

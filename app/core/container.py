@@ -24,6 +24,7 @@ from app.services.download_service import DownloadService
 from app.services.extractor import Extractor
 from app.services.gate_service import GateService
 from app.services.limit_service import LimitService
+from app.services.overview_service import OverviewService
 from app.services.payment_service import PaymentService
 from app.services.queue_service import QueueService
 from app.services.settings_service import SettingsService
@@ -53,6 +54,7 @@ class Container:
     payments: PaymentService
     queue: QueueService
     sponsors: SponsorService
+    overview: OverviewService
     broadcast: BroadcastService
     translator: Translator
 
@@ -119,6 +121,7 @@ def build_container(
         payments=PaymentService(session_factory, settings, users),
         queue=QueueService(bootstrap.REDIS_URL, settings, QUEUE_NAME),
         sponsors=SponsorService(session_factory, settings),
+        overview=OverviewService(session_factory, settings),
         broadcast=BroadcastService(session_factory, settings, redis_client),
         translator=Translator(settings),
     )

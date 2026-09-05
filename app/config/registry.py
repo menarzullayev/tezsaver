@@ -595,6 +595,15 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         choices=LANGUAGE_CHOICES,
     ),
     _spec(
+        key="ui.active_window_days",
+        type=SettingType.INT,
+        default=7,
+        category="ui",
+        description="Foydalanuvchi shu kun ichida ko'ringan bo'lsa faol hisoblanadi.",
+        minimum=1,
+        maximum=365,
+    ),
+    _spec(
         key="ui.send_effect_id",
         type=SettingType.STR,
         default="5104841245755180586",
