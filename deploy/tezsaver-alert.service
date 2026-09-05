@@ -1,0 +1,9 @@
+[Unit]
+Description=TezSaver ishdan chiqqanda adminga xabar beradi
+
+[Service]
+Type=oneshot
+User=nsn
+# Token skript ichida `.env` dan o'qiladi — bu yerda e'lon qilinmaydi,
+# shunda u systemd jurnaliga ham, unit faylga ham tushmaydi.
+ExecStart=/home/nsn/Telegram/tezsaver/deploy/alert.sh /home/nsn/Telegram/tezsaver/.env tezsaver.service

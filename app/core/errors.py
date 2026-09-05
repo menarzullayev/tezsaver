@@ -81,6 +81,17 @@ class ConcurrencyLimitError(TezSaverError):
     message_key = "error.concurrency_limit"
 
 
+class BotBusyError(ConcurrencyLimitError):
+    """Butun bot bo'yicha chegara to'ldi.
+
+    `ConcurrencyLimitError` dan meros oladi, ya'ni uni tutadigan joylar
+    o'zgarishsiz ishlaydi. Ammo xabar boshqacha: foydalanuvchida umuman
+    yuklash bo'lmasligi mumkin — bot band.
+    """
+
+    message_key = "error.bot_busy"
+
+
 class SubscriptionRequiredError(TezSaverError):
     """Homiy kanallariga obuna bo'lish talab qilinadi."""
 

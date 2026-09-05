@@ -27,13 +27,20 @@ Fallback yo'qligi sababli ekstraktor buzilishi botni to'xtatadi. Shuning uchun:
 | # | Tekshiruv | Chastota | Harakat |
 |---|---|---|---|
 | 1 | Smoke-test: **7 platformadan** 1 tadan havola (ADR-020) | kunlik | yiqilsa — darhol ogohlantirish |
-| 2 | `yt-dlp` yangi versiyasi | kunlik | avtomatik yangilash + smoke-test |
+| 2 | `yt-dlp` yangi versiyasi | ~~kunlik~~ **bekor qilindi** | qo'lda `pytest -m network` |
 | 3 | `impersonate` target'lar soni > 0 | deploy'da | 0 bo'lsa — Instagram/TikTok o'lik |
 | 4 | Kesh hit nisbati | doimiy | keskin tushsa — kesh buzilgan |
 | 5 | Navbat uzunligi | doimiy | o'ssa — worker qo'shish |
 | 6 | Disk (yuklab olingan fayllar) | doimiy | tozalash siyosati kerak |
 
-### Kunlik smoke-test — tayyor buyruq
+### ~~Kunlik smoke-test~~ BEKOR QILINGAN (2026-09-05)
+
+Kunlik avtomatik tekshiruv **o'chirildi** (`tezsaver-healthcheck.timer`
+olib tashlandi). Bu ADR-006 dagi "majburiy" talabni ongli ravishda
+bekor qiladi — qabul qilingan xavf: platforma buzilsa, buni
+foydalanuvchi shikoyati orqali bilib olinadi.
+
+Tekshiruvni **qo'lda** ishga tushirish mumkin:
 
 Asosiy oqim (yt-dlp bilan haqiqiy yuklash + ffmpeg birlashtiruvi) `network`
 toifasidagi testlar bilan qoplangan. Kunlik cron shuni ishga tushiradi:
@@ -109,10 +116,30 @@ P2P to'lovlar admin tomonidan qo'lda tasdiqlanadi. Talablar:
 * Yangi chek kelganda adminga bildirishnoma
 * Javob vaqtini kuzatish — u PRO konversiyasiga bevosita ta'sir qiladi
 
-## Zaxira
+## Ishdan chiqqanda ogohlantirish
 
-* MySQL — kunlik dump. Eng qimmatlisi `MediaCache`: yo'qolsa barcha
-  yuklashlar noldan qayta bajariladi.
+`tezsaver.service` da `OnFailure=tezsaver-alert.service`. Bot yiqilsa
+adminlarga darhol Telegram xabari boradi: vaqt, sabab va oxirgi 8 qator
+jurnal. `Restart=always` uni qayta ko'taradi — ogohlantirish esa buni
+kimdir bilishini ta'minlaydi.
+
+Token `deploy/alert.sh` ichida `.env` dan o'qiladi, ya'ni u systemd unit
+faylida ham, jurnalda ham ko'rinmaydi.
+
+Sinash:
+
+```bash
+sudo kill -9 $(systemctl show tezsaver -p MainPID --value)
+```
+
+## Zaxira — ~~kunlik dump~~ BEKOR QILINGAN (2026-09-05)
+
+Kunlik MySQL dump **qilinmaydi**. Bu ongli qaror.
+
+Qabul qilingan xavf: `MediaCache` yo'qolsa barcha yuklashlar noldan qayta
+bajariladi (bir martalik trafik va vaqt sarfi; ma'lumot qaytarilmas emas —
+foydalanuvchi, to'lov va homiy yozuvlari ham yo'qoladi).
+
 * `.env` — hech qachon repozitoriyaga tushmasin (CI da tekshiriladi).
 
 ## Sifat darvozalari

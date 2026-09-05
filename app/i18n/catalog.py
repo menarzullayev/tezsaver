@@ -101,6 +101,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Ertaga yangilanadi yoki PRO oling — cheklovsiz bo'ladi."
         ),
         "error.concurrency_limit": "⏳ Oldingi yuklash tugashini kuting.",
+        "error.bot_busy": "⏳ Bot hozir band. Bir-ikki daqiqadan so'ng qayta urinib ko'ring.",
         "error.subscription_required": "⚠️ Avval homiy kanallarga obuna bo'ling.",
         "error.payment_failed": "❌ To'lov amalga oshmadi.",
         "error.maintenance": "🛠 Texnik ishlar olib borilmoqda. Birozdan so'ng qayting.",
@@ -235,6 +236,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Обновится завтра, или оформите PRO — без ограничений."
         ),
         "error.concurrency_limit": "⏳ Дождитесь окончания текущей загрузки.",
+        "error.bot_busy": "⏳ Бот сейчас загружен. Попробуйте через пару минут.",
         "error.subscription_required": "⚠️ Сначала подпишитесь на каналы спонсоров.",
         "error.payment_failed": "❌ Платёж не прошёл.",
         "error.maintenance": "🛠 Ведутся технические работы. Зайдите позже.",
@@ -365,6 +367,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "It resets tomorrow, or get PRO for unlimited downloads."
         ),
         "error.concurrency_limit": "⏳ Wait for your current download to finish.",
+        "error.bot_busy": "⏳ The bot is busy right now. Try again in a minute or two.",
         "error.subscription_required": "⚠️ Please subscribe to the sponsor channels first.",
         "error.payment_failed": "❌ Payment failed.",
         "error.maintenance": "🛠 Maintenance in progress. Please come back later.",

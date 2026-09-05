@@ -68,7 +68,9 @@ P2P — tashqi web sahifada, botdan havola orqali. Bu siyosatni buzmaydi.
 **Oqibatlari.**
 * ✅ Nol tashqi xarajat, to'liq nazorat
 * ⚠️ Instagram/TikTok ekstraktori buzilsa — bot to'xtaydi
-* **Majburiy:** kunlik smoke-test va yt-dlp avtoyangilanish (`10-operations`)
+* ~~**Majburiy:** kunlik smoke-test va yt-dlp avtoyangilanish~~ —
+  **2026-09-05 da bekor qilindi.** Kunlik tekshiruv o'chirildi; risk
+  yumshatilmagan holda ochiq qoldi (`10-operations`).
 
 ## ADR-009 — v1.0 hammasi birdan
 

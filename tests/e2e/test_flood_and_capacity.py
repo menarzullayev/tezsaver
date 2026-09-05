@@ -1,0 +1,134 @@
+"""Tezlik chegarasi va umumiy sig'im.
+
+Ikkalasi ham 2026-09-05 da operatsion qarz sifatida yopildi:
+
+* `TelegramRetryAfter` faqat reklama tarqatishda ishlov ko'rardi. Video
+  yuborish yo'lida esa **yuklash tugagandan keyin** yiqilardi — ya'ni eng
+  qimmat nuqtada, va foydalanuvchi hech narsa olmasdi.
+* Konkurentlik chegarasi faqat foydalanuvchi boshiga edi. 500 kishi bittadan
+  so'rasa 500 ta parallel yuklash bo'lardi; yagona to'siq Python'ning
+  standart thread pool'i edi, ya'ni tasodifiy.
+"""
+
+from __future__ import annotations
+
+import pytest
+from aiogram import Bot, Dispatcher
+
+from app.core.container import Container
+from app.core.errors import BotBusyError, ConcurrencyLimitError
+from app.services.limit_service import LimitService
+from tests.support.telegram_server import TelegramState
+from tests.support.updates import make_message
+
+pytestmark = [pytest.mark.e2e, pytest.mark.requires_redis]
+
+USER = 991_401
+LINK = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+
+
+async def _cached(container: Container, tg_id: int) -> None:
+    await container.users.get_or_create(tg_id)
+    await container.users.set_quality(tg_id, "720p")
+    await container.cache.store(
+        platform="youtube",
+        media_id="dQw4w9WgXcQ",
+        quality="720p",
+        file_id="CACHED",
+        title="Sinov",
+    )
+
+
+class TestFloodWaitOnSend:
+    async def test_video_still_arrives_after_a_rate_limit(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Telegram bir marta 429 bersa, video baribir yetkazilishi kerak."""
+        await _cached(container, USER)
+        await container.settings.set("service.send_attempts", 3)
+        telegram_state.flood("sendVideo", retry_after=1, times=1)
+
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=USER))
+
+        sent = [m for m in telegram_state.messages_to(USER) if m.method == "sendVideo"]
+        assert sent, "429 dan keyin video yuborilmadi"
+
+    async def test_gives_up_after_the_configured_attempts(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Cheksiz urinmasligi kerak — urinishlar soni sozlamadan."""
+        await _cached(container, USER + 1)
+        await container.settings.set("service.send_attempts", 2)
+        telegram_state.flood("sendVideo", retry_after=1, times=5)
+
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=USER + 1))
+
+        sent = [m for m in telegram_state.messages_to(USER + 1) if m.method == "sendVideo"]
+        assert not sent, "urinishlar tugagach ham yuborildi"
+
+        # Foydalanuvchi nima bo'lganini bilishi kerak — "yuklanmoqda" da
+        # qotib qolmasin.
+        texts = " ".join(
+            str(m.payload.get("text") or "") for m in telegram_state.messages_to(USER + 1)
+        )
+        assert "band" in texts, f"foydalanuvchiga xabar berilmadi: {texts[:120]}"
+
+    async def test_attempt_count_comes_from_settings(self, container: Container) -> None:
+        """Kodda qattiq yozilgan son bo'lmasin."""
+        await container.settings.set("service.send_attempts", 7)
+        assert await container.settings.get_int("service.send_attempts") == 7
+
+
+class TestGlobalCapacity:
+    async def test_global_limit_stops_a_second_user(
+        self, limit_service: LimitService, container: Container
+    ) -> None:
+        """Har biri o'z chegarasida bo'lsa ham, umumiy chegara ushlaydi."""
+        await container.settings.set("limits.global_concurrent_jobs", 1)
+        await limit_service.acquire_job(101, is_pro=False)
+
+        with pytest.raises(BotBusyError):
+            await limit_service.acquire_job(102, is_pro=False)
+
+    async def test_the_blocked_user_keeps_no_slot(
+        self, limit_service: LimitService, container: Container
+    ) -> None:
+        """Umumiy chegaraga urilgan foydalanuvchi o'z o'rnini yo'qotmasin."""
+        await container.settings.set("limits.global_concurrent_jobs", 1)
+        await container.settings.set("limits.free_concurrent_jobs", 1)
+        await limit_service.acquire_job(201, is_pro=False)
+
+        with pytest.raises(BotBusyError):
+            await limit_service.acquire_job(202, is_pro=False)
+
+        # 202 ning shaxsiy hisoblagichi qaytarilgan bo'lishi kerak, aks holda
+        # u bot bo'shagach ham o'z chegarasida qolib ketardi.
+        await limit_service.release_job(201)
+        await limit_service.release_global_job()
+        await limit_service.acquire_job(202, is_pro=False)
+
+    async def test_releasing_frees_the_global_slot(
+        self, limit_service: LimitService, container: Container
+    ) -> None:
+        await container.settings.set("limits.global_concurrent_jobs", 1)
+        async with limit_service.job_slot(301, is_pro=False):
+            pass
+        async with limit_service.job_slot(302, is_pro=False):
+            pass
+
+    async def test_bot_busy_is_a_concurrency_error(self) -> None:
+        """Mavjud tutuvchilar buzilmasligi kerak."""
+        assert issubclass(BotBusyError, ConcurrencyLimitError)
+        assert BotBusyError.message_key != ConcurrencyLimitError.message_key
+
+    async def test_limit_comes_from_settings(self, container: Container) -> None:
+        await container.settings.set("limits.global_concurrent_jobs", 42)
+        assert await container.settings.get_int("limits.global_concurrent_jobs") == 42

@@ -15,10 +15,12 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Mapping
+from contextlib import suppress
 from typing import Any
 
 from loguru import logger
 from redis.asyncio import Redis
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -207,9 +209,18 @@ class SettingsService:
                     self._loaded_at = 0.0
                     self._overrides = {}
                     logger.debug("Sozlamalar keshi tashqi signal bo'yicha tozalandi")
+        except RedisConnectionError:
+            # To'xtatish paytida Redis ulanishni yopadi. Bu xato emas, lekin
+            # tutilmasa har restartda traceback yozilardi — ya'ni haqiqiy
+            # muammoni qidiradigan joyni ifloslantirardi.
+            logger.debug("Sozlama tinglovchisi: Redis ulanishi yopildi")
         finally:
-            await pubsub.unsubscribe(INVALIDATION_CHANNEL)
-            await pubsub.aclose()
+            # Ulanish allaqachon o'lgan bo'lishi mumkin — tozalash yopilishni
+            # to'xtatmasligi kerak.
+            with suppress(Exception):
+                await pubsub.unsubscribe(INVALIDATION_CHANNEL)
+            with suppress(Exception):
+                await pubsub.aclose()
 
     # ------------------------------------------------------------------ meta
 

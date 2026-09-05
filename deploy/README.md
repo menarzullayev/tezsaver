@@ -38,25 +38,16 @@ mexanizmi yozilmagan.
 ## Kunlik salomatlik tekshiruvi
 
 ```bash
-sudo cp deploy/tezsaver-healthcheck.{service,timer} /etc/systemd/system/
+sudo cp deploy/tezsaver-alert.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now tezsaver-healthcheck.timer
 ```
 
-Kuniga bir marta `scripts/healthcheck.py` ni ishga tushiradi: haqiqiy yuklash
-testlari (`pytest -m network`), PyPI'dagi yt-dlp versiyasi va servis holati.
-**Muammo topilsagina** adminlarga Telegram orqali xabar yuboradi — har kungi
-"hammasi joyida" xabari bir haftada e'tibordan qolardi.
+`tezsaver.service` dagi `OnFailure=` bot yiqilganda adminlarga darhol Telegram
+xabari yuboradi (vaqt, sabab, oxirgi 8 qator jurnal). Token `.env` dan
+o'qiladi — unit faylda ham, jurnalda ham ko'rinmaydi.
 
-yt-dlp **avtomatik yangilanmaydi**: versiya `==` bilan qadalgan, ko'tarish
-`requirements.txt` orqali, CI dan o'tib bo'ladi. Skript faqat xabar beradi.
-
-Qo'lda ishga tushirish:
-
-```bash
-sudo systemctl start tezsaver-healthcheck.service
-journalctl -u tezsaver-healthcheck -n 20
-```
+Kunlik salomatlik tekshiruvi **2026-09-05 da bekor qilindi**; tekshiruvni
+qo'lda ishga tushirish mumkin: `pytest -m network --override-ini="addopts="`.
 
 ## Tekshirish
 

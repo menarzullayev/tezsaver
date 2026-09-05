@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from pathlib import Path
+from typing import TypeVar
 
 from aiogram import Bot, F, Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from aiogram.types import Audio, CallbackQuery, FSInputFile, Message, Video
 from aiogram.utils.media_group import MediaGroupBuilder
 from loguru import logger
@@ -22,6 +24,9 @@ from app.services.download_service import DownloadBatch, DownloadResult, Outcome
 from app.services.extractor import available_qualities, estimate_quality_sizes
 from app.services.pending_store import PendingRequest, PendingStore
 from app.services.url_parser import ParsedUrl
+
+#: Telegram tomonidan qaytarilgan natija turi (`_send_with_retry` uchun).
+_T = TypeVar("_T")
 
 #: Telegram bitta media_group'da 10 tagacha element qabul qiladi.
 MAX_MEDIA_GROUP = 10
@@ -404,16 +409,25 @@ async def _run_download(
     await notice.edit_text(t("download.uploading"))
     if notice.bot is None:  # pragma: no cover — aiogram har doim biriktiradi
         return
-    await send_batch(
-        bot=notice.bot,
-        chat_id=notice.chat.id,
-        notice_message_id=notice.message_id,
-        container=container,
-        t=t,
-        batch=result,
-        parsed=parsed,
-        quality=quality,
-    )
+    try:
+        await send_batch(
+            bot=notice.bot,
+            chat_id=notice.chat.id,
+            notice_message_id=notice.message_id,
+            container=container,
+            t=t,
+            batch=result,
+            parsed=parsed,
+            quality=quality,
+        )
+    except TelegramRetryAfter as exc:
+        # Urinishlar tugadi. Bu yerda tutilmasa istisno yuqoriga chiqib
+        # ketardi va foydalanuvchi "yuklanmoqda" holatida qotib qolardi —
+        # fayl tayyor, lekin hech qanday xabar yo'q.
+        logger.warning(
+            "Tezlik chegarasi yengib bo'lmadi ({}s): {}", exc.retry_after, parsed.media_id
+        )
+        await _set_notice(notice, t("error.bot_busy"))
 
 
 async def send_batch(
@@ -434,6 +448,7 @@ async def send_batch(
     bog'liq emas, shuning uchun worker jarayonidan ham chaqiriladi.
     """
     caption = t("download.caption", bot_username=container.bootstrap.BOT_USERNAME)
+    attempts = await container.settings.get_int("service.send_attempts")
 
     async def drop_notice() -> None:
         if notice_message_id is None:
@@ -452,6 +467,7 @@ async def send_batch(
             parsed=parsed,
             quality=quality,
             caption=caption,
+            attempts=attempts,
         )
         await drop_notice()
         return
@@ -465,8 +481,33 @@ async def send_batch(
         parsed=parsed,
         quality=quality,
         caption=caption,
+        attempts=attempts,
     )
     await drop_notice()
+
+
+async def _send_with_retry(call: Callable[[], Awaitable[_T]], *, attempts: int) -> _T:
+    """Telegram tezlik chegarasiga tushsa kutib, qayta uradi.
+
+    `TelegramRetryAfter` xatosi Telegram tomonidan qancha kutish kerakligini
+    aytadi. Ilgari bu faqat reklama tarqatishda ishlov ko'rardi — video
+    yuborish yo'lida esa yuklash tugagandan keyin, ya'ni eng qimmat nuqtada
+    yiqilardi va foydalanuvchi hech narsa olmasdi.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            return await call()
+        except TelegramRetryAfter as exc:
+            if attempt >= attempts:
+                raise
+            logger.warning(
+                "Tezlik chegarasi ({}/{}): {} soniya kutilmoqda",
+                attempt,
+                attempts,
+                exc.retry_after,
+            )
+            await asyncio.sleep(exc.retry_after)
+    raise AssertionError("yetib bo'lmaydigan tarmoq")  # pragma: no cover
 
 
 async def _send_single(
@@ -479,14 +520,22 @@ async def _send_single(
     parsed: ParsedUrl,
     quality: str,
     caption: str,
+    attempts: int,
 ) -> None:
     """Bitta media elementni yuboradi."""
     if item.file_id is not None:
         # Kesh hit: fayl Telegram serverida, qayta yuklanmaydi.
+        file_id = item.file_id
         if item.media_type == "audio":
-            await bot.send_audio(chat_id=chat_id, audio=item.file_id, caption=caption)
+            await _send_with_retry(
+                lambda: bot.send_audio(chat_id=chat_id, audio=file_id, caption=caption),
+                attempts=attempts,
+            )
         else:
-            await bot.send_video(chat_id=chat_id, video=item.file_id, caption=caption)
+            await _send_with_retry(
+                lambda: bot.send_video(chat_id=chat_id, video=file_id, caption=caption),
+                attempts=attempts,
+            )
         return
 
     if item.file_path is None:  # pragma: no cover — mantiqan yetib bo'lmaydi
@@ -498,17 +547,23 @@ async def _send_single(
 
     media: Audio | Video | None
     if item.media_type == "audio":
-        sent = await bot.send_audio(
-            chat_id=chat_id, audio=upload, caption=caption, title=item.title
+        sent = await _send_with_retry(
+            lambda: bot.send_audio(
+                chat_id=chat_id, audio=upload, caption=caption, title=item.title
+            ),
+            attempts=attempts,
         )
         media = sent.audio
     else:
-        sent = await bot.send_video(
-            chat_id=chat_id,
-            video=upload,
-            caption=caption,
-            duration=item.duration_s,
-            supports_streaming=True,
+        sent = await _send_with_retry(
+            lambda: bot.send_video(
+                chat_id=chat_id,
+                video=upload,
+                caption=caption,
+                duration=item.duration_s,
+                supports_streaming=True,
+            ),
+            attempts=attempts,
         )
         media = sent.video
 
@@ -538,6 +593,7 @@ async def _send_group(
     parsed: ParsedUrl,
     quality: str,
     caption: str,
+    attempts: int,
 ) -> None:
     """Karusel elementlarini media_group sifatida yuboradi (10 tagacha)."""
     items = batch.items[:MAX_MEDIA_GROUP]
@@ -552,9 +608,12 @@ async def _send_group(
             temp_paths.append(path)
             _attach(builder, item.media_type, FSInputFile(path, filename=path.name))
 
-    sent = await bot.send_media_group(
-        chat_id=chat_id,
-        media=builder.build(),  # type: ignore[arg-type]  # builder faqat photo/video qo'shadi
+    sent = await _send_with_retry(
+        lambda: bot.send_media_group(
+            chat_id=chat_id,
+            media=builder.build(),  # type: ignore[arg-type]  # builder faqat photo/video
+        ),
+        attempts=attempts,
     )
 
     if not batch.from_cache:

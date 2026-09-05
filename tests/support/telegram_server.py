@@ -70,9 +70,26 @@ class TelegramState:
         """Foydalanuvchini kanaldan chiqaradi."""
         self.memberships[(chat_id, user_id)] = "left"
 
+    floods: dict[str, list[int]] = field(default_factory=dict)
+
     def fail(self, method: str, code: int = 400, description: str = "Bad Request") -> None:
         """Berilgan metod uchun xatolik qaytarishni yoqadi (chaos testlari)."""
         self.failures[method] = (code, description)
+
+    def flood(self, method: str, *, retry_after: int = 1, times: int = 1) -> None:
+        """Berilgan metod `times` marta 429 qaytaradi, keyin ishlaydi.
+
+        Telegram tezlik chegarasini taqlid qiladi: javobda
+        `parameters.retry_after` bo'ladi, aiogram uni `TelegramRetryAfter`
+        ga aylantiradi.
+
+        `retry_after` musbat bo'lishi shart: aiogram `if parameters.retry_after`
+        deb tekshiradi, ya'ni nol qiymat oddiy `TelegramAPIError` beradi va
+        qayta urinish mantiqi umuman ishga tushmaydi.
+        """
+        if retry_after < 1:
+            raise ValueError("retry_after musbat bo'lishi kerak, aks holda 429 tanilmaydi")
+        self.floods[method] = [retry_after, times]
 
     def recover(self, method: str) -> None:
         """Sun'iy xatolikni o'chiradi."""
@@ -93,6 +110,7 @@ class TelegramState:
     def clear(self) -> None:
         """Holatni tozalaydi."""
         self.memberships.clear()
+        self.floods.clear()
         self.sent.clear()
         self.failures.clear()
         self.chat_failures.clear()
@@ -140,6 +158,19 @@ async def _handle(request: web.Request) -> web.Response:
         code, description = state.failures[method]
         return web.json_response(
             {"ok": False, "error_code": code, "description": description}, status=code
+        )
+
+    flood = state.floods.get(method)
+    if flood and flood[1] > 0:
+        flood[1] -= 1
+        return web.json_response(
+            {
+                "ok": False,
+                "error_code": 429,
+                "description": f"Too Many Requests: retry after {flood[0]}",
+                "parameters": {"retry_after": flood[0]},
+            },
+            status=429,
         )
 
     payload = await _read_payload(request)

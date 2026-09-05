@@ -248,6 +248,19 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=100_000,
     ),
     _spec(
+        key="limits.global_concurrent_jobs",
+        type=SettingType.INT,
+        default=8,
+        category="limits",
+        description=(
+            "Butun bot bo'yicha bir vaqtda bajariladigan yuklashlar soni. "
+            "Foydalanuvchi boshiga chegara buni almashtirmaydi: 500 kishi "
+            "bir vaqtda so'rasa, ular navbatga emas, shu chegaraga uriladi."
+        ),
+        minimum=1,
+        maximum=200,
+    ),
+    _spec(
         key="limits.pro_concurrent_jobs",
         type=SettingType.INT,
         default=3,
@@ -578,6 +591,18 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=100,
     ),
     # --- Xizmat holati ---
+    _spec(
+        key="service.send_attempts",
+        type=SettingType.INT,
+        default=3,
+        category="service",
+        description=(
+            "Telegram tezlik chegarasiga tushganda media yuborishga necha marta "
+            "urinish (kutish vaqtini Telegram o'zi aytadi)."
+        ),
+        minimum=1,
+        maximum=10,
+    ),
     _spec(
         key="service.maintenance_mode",
         type=SettingType.BOOL,

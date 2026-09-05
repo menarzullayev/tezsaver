@@ -15,11 +15,18 @@ from types import TracebackType
 
 from redis.asyncio import Redis
 
-from app.core.errors import ConcurrencyLimitError, DailyLimitReachedError, RateLimitedError
+from app.core.errors import (
+    BotBusyError,
+    ConcurrencyLimitError,
+    DailyLimitReachedError,
+    RateLimitedError,
+)
 from app.services.settings_service import SettingsService
 
 _DAILY_KEY = "limit:daily:{user_id}:{day}"
 _CONCURRENT_KEY = "limit:jobs:{user_id}"
+#: Butun bot bo'yicha bir vaqtdagi vazifalar hisoblagichi.
+_GLOBAL_CONCURRENT_KEY = "limit:jobs:global"
 _RATE_KEY = "limit:rate:{user_id}"
 
 #: Parallel vazifa hisoblagichining xavfsizlik muddati. Jarayon halok bo'lsa
@@ -161,6 +168,34 @@ class LimitService:
                 limit=limit,
             )
 
+        # Foydalanuvchi chegarasi umumiy yukni cheklamaydi: har biri bittadan
+        # so'ragan 500 kishi 500 ta parallel yuklash beradi. Yagona to'siq
+        # Python'ning standart thread pool'i edi — ya'ni tasodifiy.
+        global_limit = await self._settings.get_int("limits.global_concurrent_jobs")
+        pipe = self._redis.pipeline()
+        pipe.incr(_GLOBAL_CONCURRENT_KEY)
+        pipe.expire(_GLOBAL_CONCURRENT_KEY, _CONCURRENCY_TTL_SECONDS)
+        total, _ = await pipe.execute()
+        if int(total) > global_limit:
+            await self._redis.decr(_GLOBAL_CONCURRENT_KEY)
+            await self.release_job(user_id)
+            raise BotBusyError(
+                "bot hozir band",
+                user_id=user_id,
+                running=int(total) - 1,
+                limit=global_limit,
+            )
+
+    async def release_global_job(self) -> None:
+        """Umumiy hisoblagichdan bitta o'rinni bo'shatadi."""
+        current = await self._redis.get(_GLOBAL_CONCURRENT_KEY)
+        if current is None:
+            return
+        if int(current) <= 1:
+            await self._redis.delete(_GLOBAL_CONCURRENT_KEY)
+        else:
+            await self._redis.decr(_GLOBAL_CONCURRENT_KEY)
+
     async def release_job(self, user_id: int) -> None:
         """Band qilingan o'rinni bo'shatadi. Har doim chaqirilishi shart."""
         key = _CONCURRENT_KEY.format(user_id=user_id)
@@ -224,4 +259,8 @@ class JobSlot:
         exc: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
+        # Ikkala hisoblagich ham bo'shatiladi. `acquire_job` umumiy chegaraga
+        # urilib xato bersa, u foydalanuvchi o'rnini o'zi qaytargan bo'ladi va
+        # bu yergacha yetib kelinmaydi.
+        await self._service.release_global_job()
         await self._service.release_job(self._user_id)

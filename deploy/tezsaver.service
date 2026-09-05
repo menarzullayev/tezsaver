@@ -2,6 +2,9 @@
 Description=TezSaver — media yuklovchi Telegram bot
 After=network-online.target mysql.service docker.service
 Wants=network-online.target
+# Restart=always qayta ko'taradi, lekin hech kimga xabar bermaydi.
+# Bu esa darhol xabar beradi.
+OnFailure=tezsaver-alert.service
 
 [Service]
 Type=simple
