@@ -59,6 +59,59 @@ async def channel_mode(
     )
 
 
+#: Bot shu holatlarda kanalga kira olmaydi.
+_LOST_ACCESS = ("left", "kicked", "restricted")
+
+
+async def track_bot_access(update: ChatMemberUpdated, container: Container) -> None:
+    """Bot homiy kanalidan chiqarilsa, kanalni gate'dan olib tashlaydi.
+
+    Bu jimgina to'liq to'xtash holati: bot admin bo'lmasa `getChatMember`
+    "chat not found" beradi, ya'ni **hech kim** hech narsa yuklay olmaydi —
+    faqat o'sha homiy emas, hamma. Va bot yiqilmagani uchun `OnFailure` ham
+    ishlamaydi.
+
+    `administrator` dan `member` ga tushish ham kifoya: kanalda a'zolikni
+    faqat admin o'qiy oladi.
+    """
+    status = update.new_chat_member.status
+    if status not in _LOST_ACCESS and status != "member":
+        return
+
+    channel = await container.sponsors.deactivate_channel(update.chat.id)
+    if channel is None:
+        return
+
+    logger.warning(
+        "Homiy kanalidan chiqarildik, gate'dan olib tashlandi: {} ({})",
+        channel.title,
+        update.chat.id,
+    )
+    await _alert_admins(
+        update,
+        container,
+        f"⚠️ <b>{channel.title}</b> kanalida bot huquqini yo'qotdi.\n"
+        f"Homiy: {channel.sponsor.name}\n"
+        f"Kanal gate'dan olib tashlandi — qolgan botlar ishlashda davom etmoqda.\n"
+        f"Slot bekor qilinmadi.",
+    )
+
+
+async def _alert_admins(update: ChatMemberUpdated, container: Container, text: str) -> None:
+    """Adminlarga ogohlantirish yuboradi."""
+    if update.bot is None:  # pragma: no cover — aiogram har doim biriktiradi
+        return
+    dynamic = await container.settings.get_list("service.admin_ids")
+    for admin_id in {
+        *container.bootstrap.BOOTSTRAP_ADMIN_IDS,
+        *(int(item) for item in dynamic),
+    }:
+        try:
+            await update.bot.send_message(chat_id=admin_id, text=text, parse_mode="HTML")
+        except Exception as exc:
+            logger.warning("Adminga ogohlantirish yetmadi ({}): {}", admin_id, exc)
+
+
 async def track_membership(update: ChatMemberUpdated, container: Container) -> None:
     """Homiy kanalidan chiqib ketishni yozadi.
 
@@ -323,6 +376,7 @@ def build_router() -> Router:
     router = Router(name="sponsors")
     router.chat_join_request.register(approve_join_request)
     router.chat_member.register(track_membership)
+    router.my_chat_member.register(track_bot_access)
     router.message.register(channel_mode, Command("kanal_rejimi"))
     router.message.register(list_sponsors, Command("homiylar"))
     router.message.register(add_sponsor, Command("homiy_qoshish"))

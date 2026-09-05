@@ -113,6 +113,29 @@ class SponsorService:
             await session.flush()
             return channel
 
+    async def deactivate_channel(self, chat_id: int) -> SponsorChannel | None:
+        """Kanalni gate'dan chiqaradi. Topilmasa yoki allaqachon o'chiq bo'lsa `None`.
+
+        Slot bekor qilinmaydi — bu pul masalasi va admin qaroriga qoldiriladi.
+        Bu yerdagi yagona maqsad: bot kira olmaydigan kanal butun gate'ni
+        to'sib qo'ymasligi.
+        """
+        async with session_scope(self._session_factory) as session:
+            channel = (
+                await session.execute(
+                    select(SponsorChannel).where(
+                        SponsorChannel.chat_id == chat_id,
+                        SponsorChannel.is_active.is_(True),
+                    )
+                )
+            ).scalar_one_or_none()
+            if channel is None:
+                return None
+            channel.is_active = False
+            await session.flush()
+            await session.refresh(channel, ["sponsor"])
+            return channel
+
     async def set_auto_approve(self, channel_id: int, *, enabled: bool) -> SponsorChannel:
         """Kanalning kirish so'rovlarini bot tasdiqlashini yoqadi/o'chiradi.
 

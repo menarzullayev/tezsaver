@@ -9,10 +9,16 @@ from __future__ import annotations
 import itertools
 from datetime import UTC, datetime
 
+from aiogram.enums import ChatMemberStatus
 from aiogram.types import (
     CallbackQuery,
     Chat,
     ChatJoinRequest,
+    ChatMemberBanned,
+    ChatMemberLeft,
+    ChatMemberMember,
+    ChatMemberUnion,
+    ChatMemberUpdated,
     Message,
     PreCheckoutQuery,
     SuccessfulPayment,
@@ -128,3 +134,31 @@ def make_join_request(*, chat_id: int, tg_id: int = 1_000_001) -> Update:
             date=datetime.now(UTC),
         ),
     )
+
+
+def make_my_chat_member(*, chat_id: int, status: str, bot_id: int = 8_310_700_533) -> Update:
+    """`my_chat_member` — botning o'z holati kanalda o'zgardi."""
+    bot_user = TgUser(id=bot_id, is_bot=True, first_name="TezSaver")
+    chat = Chat(id=chat_id, type="channel", title="Homiy kanali")
+    return Update(
+        update_id=next(_ids),
+        my_chat_member=ChatMemberUpdated(
+            chat=chat,
+            from_user=make_user(1),
+            date=datetime.now(UTC),
+            # Handler faqat yangi holatni o'qiydi — eskisi shakl uchun.
+            old_chat_member=ChatMemberMember(status=ChatMemberStatus.MEMBER, user=bot_user),
+            new_chat_member=_member_for(status, bot_user),
+        ),
+    )
+
+
+def _member_for(status: str, user: TgUser) -> ChatMemberUnion:
+    """Holat nomidan tegishli a'zolik obyektini quradi."""
+    if status == "member":
+        return ChatMemberMember(status=ChatMemberStatus.MEMBER, user=user)
+    if status == "kicked":
+        return ChatMemberBanned(
+            status=ChatMemberStatus.KICKED, user=user, until_date=datetime.now(UTC)
+        )
+    return ChatMemberLeft(status=ChatMemberStatus.LEFT, user=user)

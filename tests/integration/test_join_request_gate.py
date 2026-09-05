@@ -15,6 +15,7 @@ from aiogram import Bot, Dispatcher
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.container import Container
 from app.models.sponsor import (
     Placement,
     PlacementStatus,
@@ -25,8 +26,9 @@ from app.models.sponsor import (
 from app.models.user import User
 from app.services.gate_service import GateService
 from app.services.sponsor_service import SponsorService
+from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.telegram_server import TelegramState
-from tests.support.updates import make_join_request
+from tests.support.updates import make_join_request, make_my_chat_member
 
 pytestmark = pytest.mark.integration
 
@@ -225,3 +227,57 @@ class TestLeavingIsRecorded:
 
     async def test_unknown_user_is_harmless(self, gate_service: GateService) -> None:
         assert await gate_service.mark_left(CHAT + 22, 999_999) == 0
+
+
+class TestBotLosingAccess:
+    """Bot kanaldan chiqarilsa gate jimgina butun botni to'xtatadi.
+
+    `getChatMember` "chat not found" beradi, ya'ni bot hech kimni a'zo deb
+    hisoblamaydi — faqat o'sha homiy emas, **hamma** yuklashdan to'siladi.
+    Bot yiqilmagani uchun `OnFailure` ogohlantirishi ham ishlamaydi.
+    """
+
+    @pytest.mark.parametrize("status", ["left", "kicked", "member"])
+    async def test_channel_leaves_the_gate(
+        self,
+        status: str,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        gate_service: GateService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """`member` ham kifoya: a'zolikni faqat admin o'qiy oladi."""
+        chat_id = CHAT + 30 + ["left", "kicked", "member"].index(status)
+        await _channel(session_factory, chat_id=chat_id)
+        assert [c for c in await gate_service.active_channels() if c.chat_id == chat_id]
+
+        await dispatcher.feed_update(bot, make_my_chat_member(chat_id=chat_id, status=status))
+
+        assert not [c for c in await gate_service.active_channels() if c.chat_id == chat_id], (
+            "kanal gate'da qoldi — hech kim yuklay olmaydi"
+        )
+
+    async def test_admin_is_told(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        session_factory: async_sessionmaker[AsyncSession],
+        telegram_state: TelegramState,
+    ) -> None:
+        await _channel(session_factory, chat_id=CHAT + 40)
+
+        await dispatcher.feed_update(bot, make_my_chat_member(chat_id=CHAT + 40, status="kicked"))
+
+        texts = " ".join(
+            str(m.payload.get("text") or "") for m in telegram_state.messages_to(BOOTSTRAP_ADMIN_ID)
+        )
+        assert "huquqini yo'qotdi" in texts, f"admin xabardor qilinmadi: {texts[:120]}"
+
+    async def test_foreign_chat_changes_nothing(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(
+            bot, make_my_chat_member(chat_id=-100_000_777, status="kicked")
+        )
+        assert not telegram_state.messages_to(BOOTSTRAP_ADMIN_ID)
