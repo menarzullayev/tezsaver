@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import shutil
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +25,7 @@ from app.core.errors import (
     MediaTooLargeError,
     NoDiskSpaceError,
 )
+from app.services.media_tools import probe_dimensions
 from app.services.settings_service import SettingsService
 
 #: Sifat nomidan yt-dlp format ifodasiga xarita.
@@ -361,7 +362,21 @@ class Extractor:
 
         if not results:
             raise MediaTooLargeError("barcha fayllar juda katta", limit=max_bytes, url=url)
-        return results
+        return [await self._with_dimensions(item) for item in results]
+
+    @staticmethod
+    async def _with_dimensions(item: DownloadedFile) -> DownloadedFile:
+        """O'lchamlar yetishmasa faylning o'zidan o'qiydi.
+
+        Metadata to'liq bo'lsa hech narsa qilinmaydi — odatiy yo'lda
+        qo'shimcha jarayon ishga tushmaydi.
+        """
+        if item.is_audio or (item.width and item.height):
+            return item
+        size = await probe_dimensions(item.path)
+        if size is None:
+            return item
+        return replace(item, width=size[0], height=size[1])
 
     # ------------------------------------------------------------------ ichki
 

@@ -100,6 +100,41 @@ async def probe_duration(path: Path) -> float | None:
         return None
 
 
+async def probe_dimensions(path: Path) -> tuple[int, int] | None:
+    """Videoning piksel o'lchamlarini qaytaradi; aniqlanmasa `None`.
+
+    yt-dlp ba'zi manbalarda (kuzatilgani: Facebook) `width`/`height` ni
+    bermaydi. O'lchamsiz yuborilgan video nisbatini Telegram o'zi taxmin
+    qiladi va vertikal videolarni noto'g'ri kadrda ko'rsatadi. Fayl allaqachon
+    diskda bo'lgani uchun uni o'qib aniqlash arzon.
+    """
+    binary = ffprobe_path()
+    if binary is None:
+        return None
+
+    code, stdout, _ = await _run(
+        [
+            binary,
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=width,height",
+            "-of",
+            "csv=s=x:p=0",
+            str(path),
+        ]
+    )
+    if code != 0:
+        return None
+    try:
+        width, height = (int(part) for part in stdout.strip().split("x", 1))
+    except ValueError:
+        return None
+    return (width, height) if width > 0 and height > 0 else None
+
+
 async def trim(request: TrimRequest, *, accurate: bool = True, preset: str = "veryfast") -> Path:
     """Videoni kesadi va yangi fayl yo'lini qaytaradi.
 

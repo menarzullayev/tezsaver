@@ -75,6 +75,10 @@ class DownloadResult:
     duration_s: int | None
     media_type: str
     item_index: int = 0
+    # Faqat yangi yuklashda to'ldiriladi: kesh hit'da o'lchamlarni Telegram
+    # `file_id` bilan birga saqlaydi, qayta uzatish shart emas.
+    width: int | None = None
+    height: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -262,6 +266,8 @@ class DownloadService:
                     duration_s=item.duration_s,
                     media_type="audio" if item.is_audio else "video",
                     item_index=index,
+                    width=item.width,
+                    height=item.height,
                 )
                 for index, item in enumerate(downloaded)
             ],

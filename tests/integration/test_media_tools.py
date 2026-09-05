@@ -15,6 +15,7 @@ from app.services.media_tools import (
     MediaToolError,
     TrimRequest,
     ffmpeg_path,
+    probe_dimensions,
     probe_duration,
     trim,
 )
@@ -40,6 +41,27 @@ class TestProbeDuration:
         broken = tmp_path / "matn.txt"
         broken.write_text("bu video emas")
         assert await probe_duration(broken) is None
+
+
+class TestProbeDimensions:
+    """O'lchamsiz yuborilgan video nisbatini Telegram taxmin qiladi.
+
+    yt-dlp ba'zi manbalarda `width`/`height` ni bermaydi (bu loyihada
+    Facebook'da kuzatilgan). Fayl diskda bo'lgani uchun o'lchamni o'qib
+    aniqlash mumkin — vertikal videolar noto'g'ri kadrda ketmasligi uchun.
+    """
+
+    async def test_reads_real_dimensions(self, sample_video: Path) -> None:
+        """Fixture 320x240 qilib yaratiladi."""
+        assert await probe_dimensions(sample_video) == (320, 240)
+
+    async def test_returns_none_for_non_media(self, tmp_path: Path) -> None:
+        broken = tmp_path / "matn.txt"
+        broken.write_text("bu video emas")
+        assert await probe_dimensions(broken) is None
+
+    async def test_returns_none_for_missing_file(self, tmp_path: Path) -> None:
+        assert await probe_dimensions(tmp_path / "yoq.mp4") is None
 
 
 class TestTrimValidation:

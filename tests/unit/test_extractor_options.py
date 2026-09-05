@@ -14,7 +14,12 @@ import pytest
 
 from app.core.container import Container
 from app.core.errors import NoDiskSpaceError
-from app.services.extractor import QUALITY_FORMATS, Extractor, MediaInfo
+from app.services.extractor import (
+    QUALITY_FORMATS,
+    DownloadedFile,
+    Extractor,
+    MediaInfo,
+)
 from app.services.settings_service import SettingsService
 
 pytestmark = [pytest.mark.unit, pytest.mark.integration]
@@ -557,3 +562,48 @@ class TestDiskSpaceGuard:
         extractor = Extractor(settings_service, tmp_path / "hali" / "yaratilmagan")
 
         await extractor._ensure_disk_space()
+
+
+class TestDimensionBackfill:
+    """Metadata o'lchamsiz kelganda fayldan o'qiladi.
+
+    Telegram `width`/`height` siz yuborilgan videoning nisbatini o'zi taxmin
+    qiladi — vertikal manbalar (Reels, Shorts) noto'g'ri kadrda chiqadi.
+    Odatiy holatda yt-dlp o'lchamni beradi va qo'shimcha jarayon ishga
+    tushmasligi kerak.
+    """
+
+    @staticmethod
+    def _file(path: Path, **kw: object) -> DownloadedFile:
+        defaults: dict[str, object] = {
+            "path": path,
+            "size": path.stat().st_size if path.exists() else 1,
+            "ext": path.suffix.lstrip("."),
+            "title": "sinov",
+            "duration_s": 10,
+        }
+        return DownloadedFile(**{**defaults, **kw})  # type: ignore[arg-type]
+
+    async def test_reads_dimensions_when_metadata_is_empty(
+        self, extractor: Extractor, sample_video: Path
+    ) -> None:
+        filled = await extractor._with_dimensions(self._file(sample_video))
+        assert (filled.width, filled.height) == (320, 240)
+
+    async def test_keeps_metadata_when_present(
+        self, extractor: Extractor, sample_video: Path
+    ) -> None:
+        """Metadata bor bo'lsa fayl umuman o'qilmaydi."""
+        item = self._file(sample_video, width=1920, height=1080)
+        assert await extractor._with_dimensions(item) is item
+
+    async def test_skips_audio(self, extractor: Extractor, tmp_path: Path) -> None:
+        item = self._file(tmp_path / "qoshiq.mp3")
+        assert await extractor._with_dimensions(item) is item
+
+    async def test_survives_unreadable_file(self, extractor: Extractor, tmp_path: Path) -> None:
+        """ffprobe o'qiy olmasa yuklash yiqilmasligi kerak."""
+        broken = tmp_path / "buzuq.mp4"
+        broken.write_text("video emas")
+        filled = await extractor._with_dimensions(self._file(broken))
+        assert filled.width is None and filled.height is None

@@ -561,6 +561,8 @@ async def _send_single(
                 video=upload,
                 caption=caption,
                 duration=item.duration_s,
+                width=item.width,
+                height=item.height,
                 supports_streaming=True,
             ),
             attempts=attempts,
@@ -606,7 +608,13 @@ async def _send_group(
         elif item.file_path is not None:
             path = Path(item.file_path)
             temp_paths.append(path)
-            _attach(builder, item.media_type, FSInputFile(path, filename=path.name))
+            _attach(
+                builder,
+                item.media_type,
+                FSInputFile(path, filename=path.name),
+                width=item.width,
+                height=item.height,
+            )
 
     sent = await _send_with_retry(
         lambda: bot.send_media_group(
@@ -638,12 +646,19 @@ async def _send_group(
         await asyncio.to_thread(path.unlink, True)
 
 
-def _attach(builder: MediaGroupBuilder, media_type: str, media: object) -> None:
+def _attach(
+    builder: MediaGroupBuilder,
+    media_type: str,
+    media: object,
+    *,
+    width: int | None = None,
+    height: int | None = None,
+) -> None:
     """Media_group'ga element qo'shadi (rasm yoki video)."""
     if media_type == "photo":
         builder.add_photo(media=media)  # type: ignore[arg-type]
     else:
-        builder.add_video(media=media)  # type: ignore[arg-type]
+        builder.add_video(media=media, width=width, height=height)  # type: ignore[arg-type]
 
 
 def _error_text(exc: TezSaverError, t: BoundTranslator) -> str:
