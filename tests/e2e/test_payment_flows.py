@@ -14,10 +14,15 @@ from aiogram.types import Chat, Message, PhotoSize, Update
 from aiogram.types import User as TgUser
 
 from app.core.container import Container
-from app.models.payment import PaymentProvider, PaymentStatus
+from app.models.payment import Payment, PaymentProvider, PaymentStatus
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.telegram_server import TelegramState
-from tests.support.updates import make_callback, make_message
+from tests.support.updates import (
+    make_callback,
+    make_message,
+    make_pre_checkout,
+    make_successful_payment,
+)
 
 pytestmark = [pytest.mark.e2e, pytest.mark.requires_redis]
 
@@ -274,3 +279,154 @@ class TestPaymentStatusTransitions:
         payment = await container.payments.create(user_id=user.id, provider=PaymentProvider.STARS)
         approved = await container.payments.approve(payment.id, admin_id=1)
         assert approved.status == PaymentStatus.PAID
+
+
+class TestStarsMoneyArrives:
+    """Pul kelganda ishlaydigan kod.
+
+    2026-09-05 gacha bu yo'l umuman sinalmagan edi: testlar invoice
+    yuborishda to'xtardi. Ya'ni loyihadagi eng kam sinalgan kod — pul bilan
+    ishlaydigani. Bu yerda haqiqiy pul kerak emas: Telegram to'lov tugagach
+    `successful_payment` xabarini yuboradi, biz aynan o'shani beramiz.
+    """
+
+    @staticmethod
+    async def _invoice_payload(
+        dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState, tg_id: int
+    ) -> str:
+        """Invoice yuborib, undagi payload'ni qaytaradi."""
+        await dispatcher.feed_update(bot, make_callback("pro:stars", tg_id=tg_id))
+        invoices = [m for m in telegram_state.sent if m.method == "sendInvoice"]
+        assert invoices, "invoice yuborilmadi"
+        return str(invoices[-1].payload["payload"])
+
+    async def test_payment_grants_pro(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """To'lov kelgach foydalanuvchi haqiqatan PRO bo'lishi kerak."""
+        payload = await self._invoice_payload(dispatcher, bot, telegram_state, USER)
+        user = await container.users.by_tg_id(USER)
+        assert user is not None
+        assert await container.users.active_subscription(user.id) is None
+
+        await dispatcher.feed_update(bot, make_successful_payment(tg_id=USER, payload=payload))
+
+        subscription = await container.users.active_subscription(user.id)
+        assert subscription is not None, "to'lov keldi, lekin PRO berilmadi"
+
+    async def test_user_is_told_when_it_worked(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        telegram_state: TelegramState,
+    ) -> None:
+        payload = await self._invoice_payload(dispatcher, bot, telegram_state, USER + 1)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_successful_payment(tg_id=USER + 1, payload=payload))
+        texts = " ".join(_texts(telegram_state, USER + 1))
+        assert texts.strip(), "to'lovdan keyin foydalanuvchiga hech narsa aytilmadi"
+
+    async def test_payment_is_marked_paid(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        payload = await self._invoice_payload(dispatcher, bot, telegram_state, USER + 2)
+        payment_id = int(payload.split(":", 1)[1])
+
+        await dispatcher.feed_update(bot, make_successful_payment(tg_id=USER + 2, payload=payload))
+        # `PaymentService` da ID bo'yicha o'qish metodi yo'q (faqat
+        # `by_external_id`), shuning uchun to'g'ridan-to'g'ri bazadan.
+        async with container.session_factory() as session:
+            payment = await session.get(Payment, payment_id)
+        assert payment is not None
+        assert payment.status == PaymentStatus.PAID
+
+    async def test_unknown_payload_is_ignored(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Boshqa manbadan kelgan payload PRO bermasligi kerak."""
+        await container.users.get_or_create(USER + 3)
+        await dispatcher.feed_update(
+            bot, make_successful_payment(tg_id=USER + 3, payload="sovga:1")
+        )
+
+        user = await container.users.by_tg_id(USER + 3)
+        assert user is not None
+        assert await container.users.active_subscription(user.id) is None
+
+    async def test_corrupt_payload_does_not_crash(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """`pro:abc` — raqam emas. Handler yiqilmasligi kerak."""
+        await container.users.get_or_create(USER + 4)
+        await dispatcher.feed_update(
+            bot, make_successful_payment(tg_id=USER + 4, payload="pro:abc")
+        )
+
+        user = await container.users.by_tg_id(USER + 4)
+        assert user is not None
+        assert await container.users.active_subscription(user.id) is None
+
+    async def test_missing_payment_tells_the_user(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Yo'q to'lov ID'si bilan kelsa — jim qolmaslik kerak."""
+        await container.users.get_or_create(USER + 5)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(
+            bot, make_successful_payment(tg_id=USER + 5, payload="pro:999999")
+        )
+        assert _texts(telegram_state, USER + 5), "foydalanuvchiga xabar berilmadi"
+
+    async def test_paying_twice_does_not_double_grant(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Telegram xabarni takrorlashi mumkin — obuna ikki marta uzaymasin."""
+        payload = await self._invoice_payload(dispatcher, bot, telegram_state, USER + 6)
+        user = await container.users.by_tg_id(USER + 6)
+        assert user is not None
+
+        await dispatcher.feed_update(bot, make_successful_payment(tg_id=USER + 6, payload=payload))
+        first = await container.users.active_subscription(user.id)
+        assert first is not None
+
+        await dispatcher.feed_update(bot, make_successful_payment(tg_id=USER + 6, payload=payload))
+        second = await container.users.active_subscription(user.id)
+        assert second is not None
+        assert second.expires_at == first.expires_at, "obuna ikki marta uzaytirildi"
+
+    async def test_pre_checkout_is_answered(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Javob bermaslik to'lovni bekor qiladi (Telegram 10 soniya kutadi)."""
+        await dispatcher.feed_update(bot, make_pre_checkout(tg_id=USER + 7, payload="pro:1"))
+        answers = [m for m in telegram_state.sent if m.method == "answerPreCheckoutQuery"]
+        assert answers, "pre_checkout javobsiz qoldi"

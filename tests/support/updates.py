@@ -9,7 +9,14 @@ from __future__ import annotations
 import itertools
 from datetime import UTC, datetime
 
-from aiogram.types import CallbackQuery, Chat, Message, Update
+from aiogram.types import (
+    CallbackQuery,
+    Chat,
+    Message,
+    PreCheckoutQuery,
+    SuccessfulPayment,
+    Update,
+)
 from aiogram.types import User as TgUser
 
 _ids = itertools.count(1)
@@ -60,3 +67,50 @@ def make_callback(
         data=data,
     )
     return Update(update_id=next(_ids), callback_query=callback)
+
+
+def make_successful_payment(
+    *,
+    tg_id: int,
+    payload: str,
+    amount: int = 150,
+    currency: str = "XTR",
+    charge_id: str = "test-charge",
+) -> Update:
+    """Telegram Stars to'lovi muvaffaqiyatli tugagandagi yangilanish.
+
+    Haqiqiy pul kerak emas: Telegram to'lov tugagach aynan shunday xabar
+    yuboradi, va bot uni qayta ishlab PRO beradi. Bu yo'l shu paytgacha
+    umuman sinalmagan edi.
+    """
+    user = make_user(tg_id)
+    message = Message(
+        message_id=next(_ids),
+        date=datetime.now(UTC),
+        chat=Chat(id=tg_id, type="private"),
+        from_user=user,
+        successful_payment=SuccessfulPayment(
+            currency=currency,
+            total_amount=amount,
+            invoice_payload=payload,
+            telegram_payment_charge_id=charge_id,
+            provider_payment_charge_id="",
+        ),
+    )
+    return Update(update_id=next(_ids), message=message)
+
+
+def make_pre_checkout(
+    *, tg_id: int, payload: str, amount: int = 150, currency: str = "XTR"
+) -> Update:
+    """To'lovdan oldingi so'rov (Telegram 10 soniya ichida javob kutadi)."""
+    return Update(
+        update_id=next(_ids),
+        pre_checkout_query=PreCheckoutQuery(
+            id=str(next(_ids)),
+            from_user=make_user(tg_id),
+            currency=currency,
+            total_amount=amount,
+            invoice_payload=payload,
+        ),
+    )
