@@ -13,7 +13,7 @@ set -euo pipefail
 
 ENV_FILE="${1:-/home/nsn/Telegram/tezsaver/.env}"
 NAME=tezsaver-botapi
-PORT=8081
+PORT=8082
 
 [ -r "$ENV_FILE" ] || { echo "env fayli o'qilmadi: $ENV_FILE" >&2; exit 1; }
 read_env() { grep -m1 "^$1=" "$ENV_FILE" | cut -d= -f2- | tr -d '\r'; }

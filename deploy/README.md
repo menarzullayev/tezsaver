@@ -73,33 +73,47 @@ karta raqami kiritilgunicha menyuda chiqmaydi — admin panelda
 `payments.click_secret`, `payments.p2p_card_number` va h.k. to'ldirilsa
 usul o'zi paydo bo'ladi.
 
-## Lokal Bot API serveri (2 GB)
+## Lokal Bot API serveri (2 GB) — YOQILGAN
 
-Rasmiy Bot API **yangi** faylni 50 MB dan katta qilib yuklashga ruxsat bermaydi.
-`file_id` bilan yuborishda esa chegara yo'q — o'lchandi: **332 MB, 0.22 soniya**,
-rasmiy API orqali. Ya'ni bu server faqat **birinchi marta qo'lga kiritish**
-uchun kerak; keyin fayl abadiy va bepul tarqaladi.
+`BOT_API_URL=http://localhost:8082`, konteyner `tezsaver-botapi`.
+2026-09-05 da o'tkazildi va o'lchandi: **206 MB, 1080p, ~50 soniya**
+(yuklab olish + yuborish). Undan oldingi eng katta fayl 20 MB edi.
 
-```bash
-# 1. api_id / api_hash ni .env ga qo'ying (https://my.telegram.org)
-nano .env          # TELEGRAM_API_ID= va TELEGRAM_API_HASH=
+Chegara **2000 MB** — bu Telegram'ning qat'iy shifti, 4 GB emas: TDLib
+muallifi tdlib/telegram-bot-api#583 da tushuntirganidek, 2000 MB dan
+oshirish uchun hisob Premium bo'lishi kerak, bot esa Premium bo'la olmaydi.
 
-# 2. Bulutdan chiqish — SHART. Aks holda Telegram update'larni
-#    lokal serverga emas, bulutga yuboradi.
-curl -s "https://api.telegram.org/bot<TOKEN>/logOut"
+`file_id` bilan qayta yuborishda chegara umuman yo'q (o'lchandi: 332 MB,
+0.22 s) — ya'ni bu server faqat **birinchi marta** qo'lga kiritish uchun.
 
-# 3. Serverni ko'tarish
-./deploy/bot-api.sh
+### Nima qilingan
 
-# 4. .env: BOT_API_URL=http://localhost:8081
-#    va admin panelda limits.max_file_size_mb = 2000
-sudo systemctl restart tezsaver
+```
+1. .env: TELEGRAM_API_ID / TELEGRAM_API_HASH   (my.telegram.org)
+2. curl https://api.telegram.org/bot<TOKEN>/logOut     ← bulutdan chiqish
+3. ./deploy/bot-api.sh                                 ← 127.0.0.1:8082
+4. .env: BOT_API_URL=http://localhost:8082
+5. sudo systemctl restart tezsaver
 ```
 
-**Bilish kerak:**
+Port **8082**, chunki 8081 da `tezkinobot/stream-proxy` dan qolgan
+dekomissiya qilingan konteyner turibdi (unga tegilmadi).
 
-* `logOut` dan keyin **10 daqiqa** bulutga qaytib bo'lmaydi.
-* Lokal serverda ishlayotganda konteyner o'chsa, bot ham o'chadi — bulutga
-  avtomatik qaytmaydi.
-* Orqaga qaytish: lokal serverda `logOut`, 10 daqiqa kutish, `BOT_API_URL` ni
-  bo'shatish.
+### Diskni himoya qilish
+
+`limits.min_free_disk_mb` (sukut **5000**) — bo'sh joy shundan kam bo'lsa
+yuklash **boshlanmaydi**. Sabab: yt-dlp video va audioni alohida yuklab
+birlashtiradi, ya'ni vaqtincha ~2 barobar joy kerak; sakkizta parallel ish
+2000 MB bilan 32 GB gacha yeyishi mumkin. Disk to'lsa MySQL ham yiqiladi.
+`0` — tekshiruvni o'chiradi. Admin panelda, restartsiz o'zgaradi.
+
+### Orqaga qaytarish
+
+```bash
+curl -s "http://localhost:8082/bot<TOKEN>/logOut"   # lokal serverdan chiqish
+# .env dan BOT_API_URL ni olib tashlang, 10 daqiqa kuting, keyin:
+sudo systemctl restart tezsaver
+docker rm -f tezsaver-botapi
+```
+
+`logOut` dan keyin **10 daqiqa** ikkinchi tomonga o'tib bo'lmaydi.
