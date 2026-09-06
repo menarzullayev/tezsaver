@@ -21,10 +21,13 @@ from typing import Any
 from loguru import logger
 
 from app.core.errors import (
+    AuthRequiredError,
     ExtractorError,
+    GeoBlockedError,
     MediaNotFoundError,
     MediaTooLargeError,
     NoDiskSpaceError,
+    PlatformRateLimitError,
 )
 from app.services.media_tools import probe_dimensions
 from app.services.settings_service import SettingsService
@@ -114,6 +117,38 @@ class DownloadedFile:
 #: Telegram'ning rasmiy Bot API'si yuklamani shu chegarada to'xtatadi (MB).
 #: Lokal Bot API serveri (ADR-004) bu chegarani 2000 MB gacha ko'taradi.
 OFFICIAL_UPLOAD_LIMIT_MB = 50
+
+
+#: yt-dlp xatosidagi so'zlardan sababni aniqlash. Tartib muhim: "private
+#: video" ham "sign in" ni eslatishi mumkin, shuning uchun aniqroq sabab
+#: oldin tekshiriladi.
+_ERROR_SIGNS: tuple[tuple[tuple[str, ...], type[ExtractorError]], ...] = (
+    (
+        # "not made this video available in your country" ham shu yerga
+        # tushishi uchun naqsh qisqaroq olingan.
+        ("available in your country", "geo restrict", "geo-restrict", "blocked it in"),
+        GeoBlockedError,
+    ),
+    (
+        ("sign in to confirm", "confirm your age", "age-restricted", "login required", "cookies"),
+        AuthRequiredError,
+    ),
+    (("too many requests", "rate limit", "http error 429"), PlatformRateLimitError),
+    (("not available", "private", "removed", "deleted", "404"), MediaNotFoundError),
+)
+
+
+def _classify(message: str, url: str) -> ExtractorError:
+    """yt-dlp xabaridan sababni aniqlaydi.
+
+    Sabab aniqlanmasa `ExtractorError` qoladi — u qayta urinishga ruxsat
+    beradi, chunki tarmoq uzilishi ham shu yerga tushadi.
+    """
+    lowered = message.lower()
+    for tokens, error in _ERROR_SIGNS:
+        if any(token in lowered for token in tokens):
+            return error(message, url=url)
+    return ExtractorError(message, url=url)
 
 
 def _progress_hook(report: Callable[[float], None]) -> Callable[[dict[str, Any]], None]:
@@ -451,10 +486,7 @@ class Extractor:
         except UnsupportedError as exc:
             raise MediaNotFoundError(str(exc), url=url) from exc
         except DownloadError as exc:
-            message = str(exc).lower()
-            if any(token in message for token in ("not available", "private", "removed", "404")):
-                raise MediaNotFoundError(str(exc), url=url) from exc
-            raise ExtractorError(str(exc), url=url) from exc
+            raise _classify(str(exc), url) from exc
         except Exception as exc:  # yt-dlp turli xil xatoliklar chiqaradi
             logger.exception("yt-dlp kutilmagan xatolik berdi: {}", url)
             raise ExtractorError(str(exc), url=url) from exc

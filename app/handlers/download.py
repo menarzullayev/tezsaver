@@ -21,6 +21,7 @@ from aiogram.types import (
     Audio,
     CallbackQuery,
     FSInputFile,
+    InlineKeyboardMarkup,
     InputPaidMediaVideo,
     Message,
     PaidMediaPurchased,
@@ -92,7 +93,7 @@ async def handle_link(
         )
         return
     except TezSaverError as exc:
-        await notice.edit_text(_error_text(exc, t))
+        await _fail(notice, container, user, t, exc, url=urls[0], quality=quality or "")
         return
 
     match prepared.outcome:
@@ -536,7 +537,9 @@ async def handle_redownload(
     )
 
 
-async def _set_notice(notice: Message, text: str) -> None:
+async def _set_notice(
+    notice: Message, text: str, *, reply_markup: InlineKeyboardMarkup | None = None
+) -> None:
     """Kutish xabarini yangilaydi.
 
     Telegram matn va klaviatura aynan bir xil bo'lsa `edit_text` ni xato bilan
@@ -545,11 +548,52 @@ async def _set_notice(notice: Message, text: str) -> None:
     o'zgarish yo'q.
     """
     try:
-        await notice.edit_text(text)
+        await notice.edit_text(text, reply_markup=reply_markup)
     except TelegramBadRequest as exc:
         if "message is not modified" not in str(exc):
             raise
         logger.debug("Kutish xabari o'zgarmadi: {}", text)
+
+
+async def _fail(
+    notice: Message,
+    container: Container,
+    user: User,
+    t: BoundTranslator,
+    exc: TezSaverError,
+    *,
+    url: str,
+    quality: str = "",
+) -> None:
+    """Xatoni ko'rsatadi, foydali bo'lsa qayta urinish tugmasi bilan.
+
+    Tugma faqat `retriable` xatolarda chiqadi. Yopiq post yoki o'chirilgan
+    media qayta urinishda ham o'zgarmaydi — ishlamaydigan tugma yo'q
+    tugmadan yomonroq va botni ahmoq ko'rsatadi.
+    """
+    text = _error_text(exc, t)
+    if not exc.retriable:
+        await _set_notice(notice, text)
+        return
+
+    try:
+        parsed = url_parser.parse(url)
+    except TezSaverError:  # pragma: no cover — havola shu yergacha yetgan
+        await _set_notice(notice, text)
+        return
+
+    token = await PendingStore(container.redis).save(
+        PendingRequest(
+            tg_id=user.tg_id,
+            url=url,
+            platform=parsed.platform,
+            media_id=parsed.media_id,
+            quality=quality,
+        )
+    )
+    builder = InlineKeyboardBuilder()
+    builder.button(text=t("error.retry_button"), callback_data=f"retry:{token}")
+    await _set_notice(notice, text, reply_markup=builder.as_markup())
 
 
 async def _run_download(
@@ -604,7 +648,7 @@ async def _run_download(
                 on_progress=progress.set,
             )
     except TezSaverError as exc:
-        await notice.edit_text(_error_text(exc, t))
+        await _fail(notice, container, user, t, exc, url=parsed.original_url, quality=quality)
         return
     except Exception:
         logger.exception("Yuklashda kutilmagan xatolik: {}", parsed.canonical_url)
@@ -1096,6 +1140,44 @@ def _error_text(exc: TezSaverError, t: BoundTranslator) -> str:
     return t(exc.message_key, **context)
 
 
+async def handle_retry(
+    callback: CallbackQuery,
+    container: Container,
+    user: User,
+    is_pro: bool,
+    t: BoundTranslator,
+) -> None:
+    """`retry:{token}` — yiqilgan yuklashni qaytadan boshlaydi."""
+    parts = (callback.data or "").split(":", 1)
+    if len(parts) != 2 or not isinstance(callback.message, Message):
+        await callback.answer()
+        return
+
+    store = PendingStore(container.redis)
+    pending = await store.load(parts[1])
+    if pending is None:
+        await callback.answer(t("error.unknown"), show_alert=True)
+        return
+    await store.discard(parts[1])
+
+    parsed = ParsedUrl(
+        platform=pending.platform,
+        media_id=pending.media_id,
+        canonical_url=url_parser.parse(pending.url).canonical_url,
+        original_url=pending.url,
+    )
+    await callback.answer()
+    await _run_download(
+        notice=callback.message,
+        container=container,
+        user=user,
+        is_pro=is_pro,
+        t=t,
+        parsed=parsed,
+        quality=pending.quality or await container.settings.get_str("downloader.default_quality"),
+    )
+
+
 async def handle_demo(
     callback: CallbackQuery,
     container: Container,
@@ -1251,5 +1333,6 @@ def build_router() -> Router:
     router.callback_query.register(handle_quality_choice, F.data.startswith("dl:"))
     router.callback_query.register(handle_paid_choice, F.data.startswith("pay:"))
     router.callback_query.register(handle_demo, F.data == "demo:play")
+    router.callback_query.register(handle_retry, F.data.startswith("retry:"))
     router.purchased_paid_media.register(handle_paid_purchase)
     return router

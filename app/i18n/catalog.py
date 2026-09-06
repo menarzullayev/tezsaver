@@ -110,6 +110,10 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.media_not_found": "❌ Media topilmadi. Balki o'chirilgan yoki yopiq akkauntda.",
         "error.media_too_large": "❌ Fayl juda katta ({size} MB). Chegara: {limit} MB.",
         "error.extract_failed": "❌ Yuklab bo'lmadi. Havolani tekshirib, qayta urinib ko'ring.",
+        "error.geo_blocked": "🌍 Bu media sizning mintaqangizda ko'rsatilmaydi — manba shunday cheklagan.",
+        "error.auth_required": "🔒 Platforma tizimga kirishni yoki yosh tasdiqini talab qilyapti. Bunday media yuklab bo'lmaydi.",
+        "error.platform_rate_limit": "⏳ Platforma so'rovlarni vaqtincha cheklab qo'ydi. Bir necha daqiqadan so'ng urinib ko'ring.",
+        "error.retry_button": "🔄 Qayta urinish",
         "error.rate_limited": "⏳ Biroz sekinroq. {seconds} soniyadan so'ng urinib ko'ring.",
         "error.daily_limit": (
             "📊 Bugungi limit tugadi ({limit} ta).\n\n"
@@ -262,6 +266,10 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.media_not_found": "❌ Медиа не найдено. Возможно, удалено или закрыто.",
         "error.media_too_large": "❌ Файл слишком большой ({size} МБ). Лимит: {limit} МБ.",
         "error.extract_failed": "❌ Не удалось скачать. Проверьте ссылку.",
+        "error.geo_blocked": "🌍 Медиа недоступно в вашем регионе — так ограничил источник.",
+        "error.auth_required": "🔒 Платформа требует входа или подтверждения возраста. Такое медиа скачать нельзя.",
+        "error.platform_rate_limit": "⏳ Платформа временно ограничила запросы. Попробуйте через несколько минут.",
+        "error.retry_button": "🔄 Повторить",
         "error.rate_limited": "⏳ Слишком быстро. Повторите через {seconds} с.",
         "error.daily_limit": (
             "📊 Дневной лимит исчерпан ({limit}).\n\n"
@@ -410,6 +418,10 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.media_not_found": "❌ Media not found. It may be deleted or private.",
         "error.media_too_large": "❌ File is too large ({size} MB). Limit: {limit} MB.",
         "error.extract_failed": "❌ Download failed. Check the link and try again.",
+        "error.geo_blocked": "🌍 This media is not available in your region — the source restricts it.",
+        "error.auth_required": "🔒 The platform wants a sign-in or age confirmation. This one cannot be downloaded.",
+        "error.platform_rate_limit": "⏳ The platform is rate-limiting requests. Try again in a few minutes.",
+        "error.retry_button": "🔄 Try again",
         "error.rate_limited": "⏳ Too fast. Try again in {seconds}s.",
         "error.daily_limit": (
             "📊 Daily limit reached ({limit}).\n\n"

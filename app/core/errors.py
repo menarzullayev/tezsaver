@@ -14,6 +14,12 @@ class TezSaverError(Exception):
     """Barcha loyiha xatoliklarining asosi."""
 
     message_key: str = "error.unknown"
+    #: Qayta urinish yordam berishi mumkinmi.
+    #:
+    #: Yopiq post qayta urinishda ham yopiq qoladi — ishlamaydigan tugma
+    #: yo'q tugmadan yomonroq. Shuning uchun tugma faqat vaqtinchalik
+    #: sabablarda ko'rsatiladi: tarmoq, tezlik chegarasi, disk, bandlik.
+    retriable: bool = False
 
     def __init__(self, detail: str = "", **context: Any) -> None:
         super().__init__(detail or self.message_key)
@@ -40,39 +46,72 @@ class SettingValidationError(TezSaverError):
 
 
 class ExtractorError(TezSaverError):
-    """Media ajratishda umumiy xatolik."""
+    """Media ajratishda umumiy xatolik.
+
+    Sabab aniqlanmagan — ya'ni tarmoq uzilishi ham bo'lishi mumkin, shuning
+    uchun qayta urinish taklif qilinadi.
+    """
 
     message_key = "error.extract_failed"
+    retriable = True
+
+
+class GeoBlockedError(ExtractorError):
+    """Media shu mintaqada ko'rsatilmaydi."""
+
+    message_key = "error.geo_blocked"
+    retriable = False
+
+
+class AuthRequiredError(ExtractorError):
+    """Platforma tizimga kirishni yoki yosh tasdiqini talab qiladi."""
+
+    message_key = "error.auth_required"
+    retriable = False
+
+
+class PlatformRateLimitError(ExtractorError):
+    """Platformaning o'zi so'rovlarni cheklab qo'ydi."""
+
+    message_key = "error.platform_rate_limit"
+    retriable = True
 
 
 class UnsupportedUrlError(ExtractorError):
     """Havola hech bir qo'llab-quvvatlanadigan platformaga tegishli emas."""
 
     message_key = "error.unsupported_url"
+    # `ExtractorError` qayta urinishga ruxsat beradi, bu esa yo'q: tanilmagan
+    # havola ikkinchi urinishda ham tanilmaydi.
+    retriable = False
 
 
 class MediaNotFoundError(ExtractorError):
     """Media mavjud emas, o'chirilgan yoki yopiq akkauntda."""
 
     message_key = "error.media_not_found"
+    retriable = False
 
 
 class MediaTooLargeError(ExtractorError):
     """Fayl ruxsat etilgan hajmdan katta."""
 
     message_key = "error.media_too_large"
+    retriable = False
 
 
 class NoDiskSpaceError(ExtractorError):
     """Diskda yuklash uchun yetarli bo'sh joy yo'q."""
 
     message_key = "error.no_disk_space"
+    retriable = True
 
 
 class RateLimitedError(TezSaverError):
     """Foydalanuvchi so'rov chastotasi chegarasidan oshdi."""
 
     message_key = "error.rate_limited"
+    retriable = True
 
 
 class DailyLimitReachedError(TezSaverError):
@@ -85,6 +124,7 @@ class ConcurrencyLimitError(TezSaverError):
     """Bir vaqtda ruxsat etilgan vazifalar soni oshdi."""
 
     message_key = "error.concurrency_limit"
+    retriable = True
 
 
 class BotBusyError(ConcurrencyLimitError):
