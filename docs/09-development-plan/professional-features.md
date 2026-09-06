@@ -105,7 +105,7 @@ Uchalasi ham **integratsiya** nuqsoni: qismlar to'g'ri, ulanish noto'g'ri.
    uchun 1033 test ham ko'rmadi. Jonli yuborish ko'rsatdi (`ade8ab7`).
 
    Endi tarjimon o'zi shikoyat qiladi: matnda jingalak qavs qolsa, kaliti
-   bilan logga yoziladi (`72dfbcb`). Qolgan 48 ta shablonli satr o'zini
+   bilan logga yoziladi (`89c1b4b`). Qolgan 48 ta shablonli satr o'zini
    o'zi ushlaydi — kimdir ekranni o'qib chiqishini kutmaydi.
 
 Umumiy saboq: test serveri aynan biz kutgan narsani qaytaradi, shuning uchun
