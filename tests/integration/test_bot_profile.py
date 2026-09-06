@@ -14,7 +14,12 @@ import pytest
 from aiogram import Bot
 
 from app.i18n.translator import Translator
-from app.services.bot_profile_service import ADMIN_COMMANDS, USER_COMMANDS, BotProfileService
+from app.services.bot_profile_service import (
+    ADMIN_COMMANDS,
+    BOT_DISPLAY_NAME,
+    USER_COMMANDS,
+    BotProfileService,
+)
 from app.services.settings_service import SettingsService
 from tests.support.telegram_server import TelegramState
 
@@ -102,6 +107,18 @@ class TestDescriptions:
         text = CATALOG[language][key]
         assert text.strip(), f"{language}/{key} bo'sh"
         assert len(text) <= self.LIMITS[key], f"{language}/{key}: {len(text)} > {self.LIMITS[key]}"
+
+    def test_display_name_fits_telegram_limit(self) -> None:
+        assert BOT_DISPLAY_NAME.strip()
+        assert len(BOT_DISPLAY_NAME) <= 64
+
+    async def test_display_name_is_sent_on_sync(
+        self, bot: Bot, settings_service: SettingsService, telegram_state: TelegramState
+    ) -> None:
+        await BotProfileService(Translator(settings_service)).sync_profile(bot)
+        names = [m for m in telegram_state.sent if m.method == "setMyName"]
+        assert names, "setMyName chaqirilmadi"
+        assert names[0].payload.get("name") == BOT_DISPLAY_NAME
 
     async def test_both_descriptions_are_sent_for_every_language(
         self, bot: Bot, settings_service: SettingsService, telegram_state: TelegramState

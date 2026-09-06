@@ -24,7 +24,10 @@ from loguru import logger
 from app.i18n.catalog import FALLBACK_LANGUAGE
 from app.i18n.translator import Translator
 
-__all__ = ["ADMIN_COMMANDS", "USER_COMMANDS", "BotProfileService"]
+#: BotFather → Edit Name. Telegram limiti 64 belgi.
+BOT_DISPLAY_NAME = "TezSaver — YouTube · Instagram video downloader"
+
+__all__ = ["ADMIN_COMMANDS", "BOT_DISPLAY_NAME", "USER_COMMANDS", "BotProfileService"]
 
 #: Foydalanuvchi menyusi. Tartib muhim — Telegram ro'yxatni shu ketma-ketlikda
 #: ko'rsatadi, ya'ni eng ko'p kerak bo'ladigani yuqorida turishi kerak.
@@ -52,8 +55,9 @@ class BotProfileService:
         self._translator = translator
 
     async def sync_profile(self, bot: Bot) -> None:
-        """Bot tavsiflarini har til uchun o'rnatadi.
+        """Bot nomi va tavsiflarini sinxronlashtiradi.
 
+        `name` — chat ro'yxati va qidiruvdagi ko'rinadigan nom.
         `description` — foydalanuvchi botni birinchi marta ochganda, Start
         tugmasidan yuqorida ko'rinadigan yagona matn. `short_description` —
         profil ostida va qidiruv natijasida.
@@ -61,6 +65,10 @@ class BotProfileService:
         Ikkalasi ham bo'sh bo'lsa bot tashlab ketilgandek ko'rinadi, va odam
         Start bosishdan oldin nima olishini bilmaydi.
         """
+        try:
+            await bot.set_my_name(name=BOT_DISPLAY_NAME)
+        except Exception as exc:  # pragma: no cover — Telegram tomonidagi nosozlik
+            logger.warning("Bot nomi o'rnatilmadi: {}", exc)
         try:
             for language in [*await self._translator.available(), None]:
                 code = language or FALLBACK_LANGUAGE

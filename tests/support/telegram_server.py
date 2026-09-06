@@ -288,6 +288,7 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
             | "setMyCommands"
             | "setMyDescription"
             | "setMyShortDescription"
+            | "setMyName"
             | "setChatMenuButton"
             | "answerPreCheckoutQuery"
             | "refundStarPayment"
