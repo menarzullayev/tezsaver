@@ -135,7 +135,8 @@ class TestDoneReaction:
 
         reactions = [m for m in telegram_state.sent if m.method == "setMessageReaction"]
         assert reactions, "reaksiya qo'yilmadi"
-        assert json.loads(str(reactions[-1].payload["reaction"]))[0]["emoji"] == "✅"
+        emoji = json.loads(str(reactions[-1].payload["reaction"]))[0]["emoji"]
+        assert emoji == "👍"
 
     async def test_failed_download_gets_none(
         self,
@@ -177,6 +178,18 @@ class TestDoneReaction:
 
         await dispatcher.feed_update(bot, make_message(LINK, tg_id=USER + 42))
         assert not [m for m in telegram_state.sent if m.method == "setMessageReaction"]
+
+    def test_default_reaction_is_one_telegram_accepts(self) -> None:
+        """`✅` jonli sinovda `REACTION_INVALID` berdi — u ro'yxatda yo'q.
+
+        Telegram reaksiya sifatida faqat o'z to'plamini qabul qiladi, va bu
+        jimgina nuqson edi: yuklash o'tdi, faqat belgi qo'yilmadi.
+        """
+        from app.config.registry import REACTION_CHOICES, get_spec
+
+        spec = get_spec("ui.done_reaction")
+        assert spec.default in REACTION_CHOICES
+        assert "✅" not in REACTION_CHOICES, "rad etilgani ro'yxatga qaytib kelibdi"
 
     async def test_rejected_reaction_does_not_break_delivery(
         self,

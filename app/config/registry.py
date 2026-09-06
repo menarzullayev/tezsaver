@@ -211,6 +211,24 @@ PLATFORM_LABELS: dict[str, str] = {
 
 LANGUAGE_CHOICES: tuple[str, ...] = ("uz", "ru", "en")
 
+#: Telegram reaksiya sifatida faqat o'z ro'yxatidagi emojini qabul qiladi.
+#: Bu ro'yxat jonli tekshirilgan: `✅` rad etiladi, quyidagilar o'tadi.
+REACTION_CHOICES: tuple[str, ...] = (
+    "👍",
+    "🔥",
+    "⚡",
+    "🎉",
+    "👏",
+    "💯",
+    "🤝",
+    "👌",
+    "🏆",
+    "🆒",
+    "❤",
+    "👀",
+    "",
+)
+
 QUALITY_CHOICES: tuple[str, ...] = ("144p", "240p", "360p", "480p", "720p", "1080p", "audio")
 
 
@@ -741,13 +759,13 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
     _spec(
         key="ui.done_reaction",
         type=SettingType.STR,
-        default="✅",
+        default="👍",
         category="ui",
         description=(
             "Yuklash tugagach foydalanuvchi havolasiga qo'yiladigan reaksiya. "
-            "Bo'sh qoldirilsa reaksiya qo'yilmaydi. Telegram faqat o'zi "
-            "ruxsat etgan emojilarni qabul qiladi."
+            "Bo'sh qoldirilsa reaksiya qo'yilmaydi."
         ),
+        choices=REACTION_CHOICES,
     ),
     _spec(
         key="ui.rich_emoji",
