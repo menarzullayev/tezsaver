@@ -96,14 +96,19 @@ keyin birinchi ish: keshdagi bitta faylni qayta yuborib ko'rish. Ishlamasa
 
 ---
 
-## Alohida band: hozirgi disk
+## Alohida band: disk (hal qilindi)
 
-Ko'chish bilan bog'liq emas, lekin o'lchov paytida chiqdi:
+O'lchov paytida root disk **97%** to'lgan edi (14 GB bo'sh) — 2 GB lik
+fayl yuklanganda vaqtinchalik nusxa, ffmpeg oralig'i va yakuniy fayl bir
+vaqtda turgani uchun bu yetmasligi mumkin edi.
+
+2026-09-07 da tozalandi:
 
 ```
-/dev/nvme0n1p6  366G  334G   14G  97%  /
+/dev/nvme0n1p6  366G  288G   60G  83%  /
 ```
 
-Root disk **97%** to'lgan. Bot hozir kam joy egallaydi (Bot API volumi
-88 KB), lekin 2 GB lik fayl yuklansa bo'sh joy yetmay qolishi mumkin.
-Bu bir oy kutmaydi — ko'chishdan **oldin** hal qilinsin.
+Yangi serverni o'lchashda shu esda tutilsin: bot bazasi kichik (0.5 MB),
+lekin **yuklash oralig'i katta** — bir vaqtda ishlaydigan yuklashlar soni
+× 2 GB × 2 (xom + ffmpeg chiqishi) bo'sh joy kerak. PRO uchun 3 ta
+parallel yuklash bilan bu ~12 GB.
