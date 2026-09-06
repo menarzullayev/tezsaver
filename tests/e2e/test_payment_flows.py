@@ -430,3 +430,48 @@ class TestStarsMoneyArrives:
         await dispatcher.feed_update(bot, make_pre_checkout(tg_id=USER + 7, payload="pro:1"))
         answers = [m for m in telegram_state.sent if m.method == "answerPreCheckoutQuery"]
         assert answers, "pre_checkout javobsiz qoldi"
+
+
+class TestProScreenIsConcrete:
+    """ "Cheksiz" so'zi yolg'iz turganda hech narsa aytmaydi.
+
+    Foydalanuvchi hozir kuniga nechta olayotganini bilmaydi — taqqoslaydigan
+    narsasi yo'q. Raqamlar sozlamadan olinadi, ya'ni admin limitni
+    o'zgartirsa va'da yolg'onga aylanmaydi.
+    """
+
+    async def test_shows_the_real_numbers(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("limits.free_daily_downloads", 7)
+        await container.settings.set("limits.pro_concurrent_jobs", 4)
+
+        await dispatcher.feed_update(bot, make_message("/pro", tg_id=9_800_001))
+
+        page = " ".join(
+            str(m.payload.get("text") or "") for m in telegram_state.messages_to(9_800_001)
+        )
+        assert "7" in page, f"bepul limit ko'rsatilmadi: {page[:200]}"
+        assert "4" in page, "PRO parallel yuklash soni ko'rsatilmadi"
+
+    async def test_unlimited_is_worded_not_zero(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """`pro_daily_downloads = 0` cheksiz degani — "0" deb ko'rsatilmasin."""
+        await container.settings.set("limits.pro_daily_downloads", 0)
+
+        await dispatcher.feed_update(bot, make_message("/pro", tg_id=9_800_002))
+
+        page = " ".join(
+            str(m.payload.get("text") or "") for m in telegram_state.messages_to(9_800_002)
+        )
+        assert "cheksiz" in page, f"cheksizlik so'z bilan aytilmadi: {page[:200]}"
+        assert "→ 0" not in page and "→ <b>0</b>" not in page

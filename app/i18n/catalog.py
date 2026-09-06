@@ -151,11 +151,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "settings.ask_quality": "Standart sifatni tanlang:",
         # --- PRO ---
         "pro.title": "💎 <b>PRO obuna</b>",
+        "pro.unlimited": "cheksiz",
         "pro.benefits": (
-            "• Cheklovsiz yuklash\n"
-            "• Homiy kanallarsiz\n"
-            "• Reklamasiz\n"
-            "• Bir vaqtda bir nechta yuklash"
+            "• Kunlik limit: {free_limit} → <b>{pro_limit}</b>\n• Homiy kanallarga obuna shart emas\n• Bir vaqtda {free_jobs} emas, <b>{pro_jobs}</b> ta yuklash\n• Reklama xabarlari yubormaymiz"
         ),
         "pro.price": "Narxi: {stars} ⭐ yoki {uzs} so'm / {days} kun",
         "pro.buy_stars": "⭐ Stars bilan to'lash",
@@ -308,11 +306,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "settings.saved": "✅ Сохранено.",
         "settings.ask_quality": "Выберите качество по умолчанию:",
         "pro.title": "💎 <b>Подписка PRO</b>",
+        "pro.unlimited": "без ограничений",
         "pro.benefits": (
-            "• Без лимитов\n"
-            "• Без каналов спонсоров\n"
-            "• Без рекламы\n"
-            "• Несколько загрузок одновременно"
+            "• Дневной лимит: {free_limit} → <b>{pro_limit}</b>\n• Подписка на спонсорские каналы не нужна\n• Одновременно не {free_jobs}, а <b>{pro_jobs}</b> загрузки\n• Рекламные рассылки не приходят"
         ),
         "pro.price": "Цена: {stars} ⭐ или {uzs} сум / {days} дней",
         "pro.buy_stars": "⭐ Оплатить Stars",
@@ -464,8 +460,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "settings.saved": "✅ Saved.",
         "settings.ask_quality": "Choose your default quality:",
         "pro.title": "💎 <b>PRO subscription</b>",
+        "pro.unlimited": "unlimited",
         "pro.benefits": (
-            "• Unlimited downloads\n• No sponsor channels\n• No ads\n• Several downloads at once"
+            "• Daily limit: {free_limit} → <b>{pro_limit}</b>\n• No sponsor channels to subscribe to\n• {pro_jobs} downloads at once instead of {free_jobs}\n• No broadcast messages"
         ),
         "pro.price": "Price: {stars} ⭐ or {uzs} UZS / {days} days",
         "pro.buy_stars": "⭐ Pay with Stars",

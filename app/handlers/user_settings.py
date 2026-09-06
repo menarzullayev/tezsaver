@@ -116,6 +116,26 @@ async def show_history(
     )
 
 
+async def _benefits(container: Container, t: BoundTranslator) -> str:
+    """PRO nima berishini aniq raqamlar bilan yozadi.
+
+    "Cheksiz" so'zi yolg'iz turganda hech narsa aytmaydi — foydalanuvchi
+    hozir kuniga nechta olayotganini bilmaydi, ya'ni taqqoslaydigan narsasi
+    yo'q. Raqamlar sozlamadan olinadi: admin limitni o'zgartirsa matn ham
+    o'zgaradi va va'da yolg'onga aylanmaydi.
+    """
+    free_limit = await container.settings.get_int("limits.free_daily_downloads")
+    pro_limit = await container.settings.get_int("limits.pro_daily_downloads")
+    unlimited = t("pro.unlimited")
+    return t(
+        "pro.benefits",
+        free_limit=free_limit or unlimited,
+        pro_limit=pro_limit or unlimited,
+        free_jobs=await container.settings.get_int("limits.free_concurrent_jobs"),
+        pro_jobs=await container.settings.get_int("limits.pro_concurrent_jobs"),
+    )
+
+
 async def show_pro(
     message: Message, container: Container, user: User, is_pro: bool, t: BoundTranslator
 ) -> None:
@@ -134,7 +154,7 @@ async def show_pro(
     text = "\n\n".join(
         [
             t("pro.title"),
-            t("pro.benefits"),
+            await _benefits(container, t),
             t(
                 "pro.price",
                 stars=price.stars,
