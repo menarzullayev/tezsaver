@@ -98,7 +98,7 @@ async def handle_link(
 
     match prepared.outcome:
         case Outcome.MAINTENANCE:
-            await notice.edit_text(t("error.maintenance"))
+            await _set_notice(notice, t("error.maintenance"))
             return
         case Outcome.PLATFORM_DISABLED:
             # Havola tanildi, lekin platforma o'chirilgan — "tanimadim" deyish
@@ -121,7 +121,7 @@ async def handle_link(
             note = t(note_key)
             if note != note_key:
                 text = f"{text}\n\n{note}"
-            await notice.edit_text(text)
+            await _set_notice(notice, text)
             return
         case Outcome.GATE_REQUIRED:
             assert prepared.parsed is not None
@@ -138,7 +138,8 @@ async def handle_link(
                 )
             )
             await container.gate.count_shown()
-            await notice.edit_text(
+            await _set_notice(
+                notice,
                 t("gate.title"),
                 reply_markup=gate_keyboard(
                     prepared.gate_channels,
@@ -292,13 +293,13 @@ async def _offer_paid_after_limit(
     stars = await container.paid_media.price()
     text = _error_text(error, t, platforms=await _platform_labels(container))
     if stars <= 0:
-        await notice.edit_text(text)
+        await _set_notice(notice, text)
         return
 
     try:
         parsed = url_parser.parse(url)
     except TezSaverError:  # pragma: no cover — havola shu yergacha yetgan
-        await notice.edit_text(text)
+        await _set_notice(notice, text)
         return
 
     token = await PendingStore(container.redis).save(
@@ -314,7 +315,7 @@ async def _offer_paid_after_limit(
     builder.button(text=t("paid.gate_button", stars=stars), callback_data=f"pay:{token}:")
     builder.button(text=t("gate.pro_button"), callback_data="pro:open")
     builder.adjust(1)
-    await notice.edit_text(text, reply_markup=builder.as_markup())
+    await _set_notice(notice, text, reply_markup=builder.as_markup())
 
 
 async def _offer_quality(
@@ -379,7 +380,8 @@ async def _offer_quality(
     paid = frozenset(
         [q for q in choices if await container.paid_media.requires_payment(q, is_pro=is_pro)]
     )
-    await notice.edit_text(
+    await _set_notice(
+        notice,
         t("download.choose_quality", title=title),
         parse_mode="HTML",
         reply_markup=quality_keyboard(
@@ -538,7 +540,11 @@ async def handle_redownload(
 
 
 async def _set_notice(
-    notice: Message, text: str, *, reply_markup: InlineKeyboardMarkup | None = None
+    notice: Message,
+    text: str,
+    *,
+    reply_markup: InlineKeyboardMarkup | None = None,
+    parse_mode: str | None = None,
 ) -> None:
     """Kutish xabarini yangilaydi.
 
@@ -548,7 +554,7 @@ async def _set_notice(
     o'zgarish yo'q.
     """
     try:
-        await notice.edit_text(text, reply_markup=reply_markup)
+        await notice.edit_text(text, reply_markup=reply_markup, parse_mode=parse_mode)
     except TelegramBadRequest as exc:
         if "message is not modified" not in str(exc):
             raise
@@ -652,10 +658,10 @@ async def _run_download(
         return
     except Exception:
         logger.exception("Yuklashda kutilmagan xatolik: {}", parsed.canonical_url)
-        await notice.edit_text(t("error.unknown"))
+        await _set_notice(notice, t("error.unknown"))
         return
 
-    await notice.edit_text(t("download.uploading"))
+    await _set_notice(notice, t("download.uploading"))
     if notice.bot is None:  # pragma: no cover — aiogram har doim biriktiradi
         return
     try:
