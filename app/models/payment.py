@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, BigIntPk, TimestampMixin
@@ -67,6 +67,13 @@ class Payment(Base, TimestampMixin):
     # aralashtirgan bo'lardi. Bo'sh qiymat "qaytarib bo'lmaydi" degani —
     # pullik media xaridida Telegram charge id umuman bermaydi.
     charge_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    # Takrorlanuvchi obunami. Pulni qaytarish obunani ham to'xtatishi kerak,
+    # aks holda foydalanuvchidan keyingi oy yana pul yechiladi. Buni
+    # `charge_id` dan bilib bo'lmaydi — Telegram ikkalasiga bir xil ko'rinish
+    # beradi, farqni faqat to'lov kelganda aytadi (`is_recurring`).
+    is_subscription: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
     receipt_file_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     reviewed_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

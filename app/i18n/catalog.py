@@ -61,6 +61,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.refund_usage": "Ishlatilishi: <code>/qaytarish &lt;to'lov_id&gt;</code>",
         "admin.refund_done": "↩️ #{id} qaytarildi va PRO bekor qilindi.",
         "admin.refund_failed": "Telegram qaytarishni rad etdi: {reason}",
+        "admin.refund_cancel_failed": (
+            "Obuna to'xtatilmadi, shuning uchun pul qaytarilmadi: {reason}"
+        ),
         "admin.approve": "✅ Tasdiqlash",
         "admin.reject": "❌ Rad etish",
         # --- Umumiy ---
@@ -240,6 +243,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.refund_usage": "Использование: <code>/qaytarish &lt;id_платежа&gt;</code>",
         "admin.refund_done": "↩️ #{id} возвращён, PRO отменён.",
         "admin.refund_failed": "Telegram отклонил возврат: {reason}",
+        "admin.refund_cancel_failed": (
+            "Подписка не отменена, поэтому возврат не выполнен: {reason}"
+        ),
         "admin.approve": "✅ Подтвердить",
         "admin.reject": "❌ Отклонить",
         "lang.name": "🇷🇺 Русский",
@@ -411,6 +417,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.refund_usage": "Usage: <code>/qaytarish &lt;payment_id&gt;</code>",
         "admin.refund_done": "↩️ #{id} refunded, PRO cancelled.",
         "admin.refund_failed": "Telegram refused the refund: {reason}",
+        "admin.refund_cancel_failed": (
+            "The subscription was not cancelled, so no refund was made: {reason}"
+        ),
         "admin.approve": "✅ Approve",
         "admin.reject": "❌ Reject",
         "lang.name": "🇬🇧 English",

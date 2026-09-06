@@ -120,7 +120,10 @@ async def handle_successful_payment(
 
     try:
         await container.payments.approve(
-            payment_id, admin_id=0, charge_id=payment_info.telegram_payment_charge_id
+            payment_id,
+            admin_id=0,
+            charge_id=payment_info.telegram_payment_charge_id,
+            is_subscription=bool(payment_info.is_recurring),
         )
     except PaymentError as exc:
         logger.warning("Stars to'lovini tasdiqlab bo'lmadi: {}", exc)
@@ -321,13 +324,26 @@ async def refund_payment(
 
     payment_id = int(raw)
     try:
-        tg_id, charge_id = await container.payments.refundable(payment_id)
+        tg_id, charge_id, is_subscription = await container.payments.refundable(payment_id)
     except PaymentError as exc:
         await message.answer(str(exc.detail or exc))
         return
 
     if message.bot is None:  # pragma: no cover
         return
+
+    # Obuna avval to'xtatiladi: pulni qaytarib, obunani qoldirsak
+    # foydalanuvchidan keyingi oy yana pul yechilardi. Bu qadam yiqilsa
+    # qaytarishga umuman o'tilmaydi — kutilmagan hisob eng yomon natija.
+    if is_subscription:
+        try:
+            await message.bot.edit_user_star_subscription(
+                user_id=tg_id, telegram_payment_charge_id=charge_id, is_canceled=True
+            )
+        except TelegramAPIError as exc:
+            logger.warning("Obuna to'xtatilmadi: to'lov={} xato={}", payment_id, exc)
+            await message.answer(t("admin.refund_cancel_failed", reason=str(exc)))
+            return
 
     # Telegram avval chaqiriladi: u rad etsa bazada hech narsa o'zgarmasligi
     # kerak, aks holda pul qaytmagan holda PRO o'chib ketardi.

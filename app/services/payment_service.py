@@ -161,6 +161,7 @@ class PaymentService:
                 amount=amount,
                 currency="XTR",
                 charge_id=charge_id[:128],
+                is_subscription=True,
                 reviewed_at=datetime.now(UTC),
             )
             session.add(payment)
@@ -228,7 +229,12 @@ class PaymentService:
             return payment
 
     async def approve(
-        self, payment_id: int, *, admin_id: int, charge_id: str | None = None
+        self,
+        payment_id: int,
+        *,
+        admin_id: int,
+        charge_id: str | None = None,
+        is_subscription: bool = False,
     ) -> Payment:
         """To'lovni tasdiqlaydi va PRO obunani beradi.
 
@@ -255,6 +261,8 @@ class PaymentService:
             payment.reviewed_at = datetime.now(UTC)
             if charge_id:
                 payment.charge_id = charge_id[:128]
+            if is_subscription:
+                payment.is_subscription = True
             user_id = payment.user_id
             purpose = payment.purpose
             await session.flush()
@@ -319,8 +327,8 @@ class PaymentService:
             logger.info("PRO qaytarildi: user={} to'lov={}", user_id, payment_id)
         return snapshot
 
-    async def refundable(self, payment_id: int) -> tuple[int, str]:
-        """Qaytarish uchun kerakli `(tg_id, charge_id)` juftligi.
+    async def refundable(self, payment_id: int) -> tuple[int, str, bool]:
+        """Qaytarish uchun kerakli `(tg_id, charge_id, obunami)`.
 
         Raises:
             PaymentError: to'lov topilmadi, to'lanmagan, `charge_id` yo'q yoki
@@ -337,13 +345,15 @@ class PaymentService:
                     "charge_id saqlanmagan — bu to'lov qaytarilmaydi", payment_id=payment_id
                 )
             user_id = payment.user_id
+            charge_id = str(payment.charge_id)
+            is_subscription = payment.is_subscription
 
         if user_id is None:
             raise PaymentError("to'lov egasi topilmadi", payment_id=payment_id)
         user = await self._users.by_id(user_id)
         if user is None:
             raise PaymentError("to'lov egasi topilmadi", payment_id=payment_id)
-        return user.tg_id, str(payment.charge_id)
+        return user.tg_id, charge_id, is_subscription
 
     async def pending_review(self, *, limit: int | None = None) -> list[Payment]:
         """Admin ko'rigini kutayotgan to'lovlar (eng eskisi birinchi).

@@ -590,6 +590,86 @@ class TestRefund:
         assert payment.status == PaymentStatus.REFUNDED
         assert await container.users.active_subscription(user.id) is None, "PRO bekor qilinmadi"
 
+    async def test_refunding_a_subscription_stops_it_charging_again(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Pulni qaytarib obunani qoldirish mijozdan yana pul yechardi."""
+        tg_id = USER + 44
+        await dispatcher.feed_update(bot, make_callback("pro:stars", tg_id=tg_id))
+        links = [m for m in telegram_state.sent if m.method == "createInvoiceLink"]
+        payload = str(links[-1].payload["payload"])
+        await dispatcher.feed_update(
+            bot,
+            make_successful_payment(
+                tg_id=tg_id, payload=payload, is_recurring=True, is_first_recurring=True
+            ),
+        )
+        telegram_state.sent.clear()
+
+        payment_id = int(payload.split(":", 1)[1])
+        await dispatcher.feed_update(
+            bot, make_message(f"/qaytarish {payment_id}", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+
+        cancels = [m for m in telegram_state.sent if m.method == "editUserStarSubscription"]
+        assert cancels, "obuna to'xtatilmadi — keyingi oy yana pul yechilardi"
+        assert cancels[-1].payload["is_canceled"] in (True, "true", "True")
+        assert [m for m in telegram_state.sent if m.method == "refundStarPayment"]
+
+    async def test_one_off_payment_is_not_cancelled_as_a_subscription(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        """Bir martalik to'lovda to'xtatadigan obuna yo'q."""
+        await container.settings.set("payments.stars_subscription", False)
+        payment_id = await self._paid(dispatcher, bot, telegram_state, USER + 45)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(
+            bot, make_message(f"/qaytarish {payment_id}", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert not [m for m in telegram_state.sent if m.method == "editUserStarSubscription"]
+        assert [m for m in telegram_state.sent if m.method == "refundStarPayment"]
+
+    async def test_failed_cancel_leaves_the_money_alone(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """To'xtatib bo'lmasa pul qaytarilmasligi kerak.
+
+        Aks holda mijozga puli qaytib, keyingi oy yana hisob qo'yilardi —
+        kutilmagan to'lov eng yomon natija.
+        """
+        tg_id = USER + 46
+        await dispatcher.feed_update(bot, make_callback("pro:stars", tg_id=tg_id))
+        links = [m for m in telegram_state.sent if m.method == "createInvoiceLink"]
+        payload = str(links[-1].payload["payload"])
+        await dispatcher.feed_update(
+            bot,
+            make_successful_payment(
+                tg_id=tg_id, payload=payload, is_recurring=True, is_first_recurring=True
+            ),
+        )
+        telegram_state.sent.clear()
+        telegram_state.fail("editUserStarSubscription", 400, "Bad Request: cannot cancel")
+
+        payment_id = int(payload.split(":", 1)[1])
+        await dispatcher.feed_update(
+            bot, make_message(f"/qaytarish {payment_id}", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+
+        assert not [m for m in telegram_state.sent if m.method == "refundStarPayment"]
+        async with container.session_factory() as session:
+            payment = await session.get(Payment, payment_id)
+        assert payment is not None
+        assert payment.status == PaymentStatus.PAID, "holat o'zgarmasligi kerak"
+
     async def test_payment_without_charge_id_is_refused(
         self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
     ) -> None:
