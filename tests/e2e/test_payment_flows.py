@@ -558,6 +558,21 @@ class TestRefund:
         assert not [m for m in telegram_state.sent if m.method == "refundStarPayment"]
         assert "qaytarilmaydi" in " ".join(_texts(telegram_state, BOOTSTRAP_ADMIN_ID))
 
+    async def test_usage_is_shown_without_an_id(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        """Argumentsiz chaqiruv ko'rsatma berishi kerak.
+
+        Ko'rsatma matni `<code>` ishlatadi, ya'ni bu test `parse_mode`
+        berilganini ham tekshiradi: test serveri teg bo'lib `parse_mode`
+        bo'lmasa yiqiladi.
+        """
+        telegram_state.sent.clear()
+        await dispatcher.feed_update(bot, make_message("/qaytarish", tg_id=BOOTSTRAP_ADMIN_ID))
+
+        texts = " ".join(_texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+        assert "/qaytarish" in texts, "ko'rsatma berilmadi"
+
     async def test_non_admin_cannot_refund(
         self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
     ) -> None:

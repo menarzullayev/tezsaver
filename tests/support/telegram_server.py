@@ -266,12 +266,14 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
         case (
             "sendMessage" | "sendVideo" | "sendAudio" | "sendPhoto" | "sendDocument" | "sendInvoice"
         ):
+            _assert_markup_is_parsed(method, payload)
             chat_id = int(payload["chat_id"])
             message_id = state.next_message_id()
             state.sent.append(SentMessage(method, chat_id, payload, message_id))
             return _message_result(state, method, chat_id, message_id, payload)
 
         case "editMessageText" | "editMessageReplyMarkup" | "editMessageCaption":
+            _assert_markup_is_parsed(method, payload)
             chat_id = int(payload.get("chat_id", 0))
             message_id = int(payload.get("message_id", 0))
             state.sent.append(SentMessage(method, chat_id, payload, message_id))
@@ -470,3 +472,25 @@ class FastClosingSession(AiohttpSession):
         """Ulanishni yopadi, SSL kutishisiz."""
         if self._session is not None and not self._session.closed:
             await self._session.close()
+
+
+#: Kataloglarda ishlatiladigan teglar. `parse_mode` berilmasa Telegram
+#: bularni matn sifatida ko'rsatadi — foydalanuvchi `<code>` so'zini o'qiydi.
+_HTML_TAGS = ("<b>", "<i>", "<u>", "<s>", "<code>", "<pre>", "<a ", "<blockquote")
+
+
+def _assert_markup_is_parsed(method: str, payload: dict[str, Any]) -> None:
+    """Teg yuborilib `parse_mode` berilmagan holatni ushlaydi.
+
+    Bu jimgina nuqson: Telegram xato qaytarmaydi, shunchaki teglarni xom
+    matn qilib chiqaradi. `/qaytarish` xabari aynan shu yo'l bilan
+    foydalanuvchiga `<code>` ko'rsatgan edi.
+    """
+    text = str(payload.get("text") or payload.get("caption") or "")
+    if payload.get("parse_mode"):
+        return
+    found = [tag for tag in _HTML_TAGS if tag in text]
+    if found:
+        raise AssertionError(
+            f"{method}: parse_mode berilmagan, lekin teg bor {found}: {text[:120]!r}"
+        )

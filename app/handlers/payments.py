@@ -260,7 +260,7 @@ async def refund_payment(
 
     raw = (command.args or "").strip()
     if not raw.isdigit() or message.from_user is None:
-        await message.answer(t("admin.refund_usage"))
+        await message.answer(t("admin.refund_usage"), parse_mode="HTML")
         return
 
     admin_id = message.from_user.id
