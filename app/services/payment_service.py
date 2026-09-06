@@ -170,11 +170,18 @@ class PaymentService:
             await session.flush()
             return payment
 
-    async def approve(self, payment_id: int, *, admin_id: int) -> Payment:
+    async def approve(
+        self, payment_id: int, *, admin_id: int, charge_id: str | None = None
+    ) -> Payment:
         """To'lovni tasdiqlaydi va PRO obunani beradi.
 
         Ikki marta tasdiqlash obunani ikki barobar uzaytirib yubormasligi
         uchun holat tekshiriladi.
+
+        `charge_id` — Telegram bergan `telegram_payment_charge_id`. Faqat
+        Stars oqimida keladi va **shu paytda** saqlanishi kerak: keyinchalik
+        uni tiklashning yo'li yo'q, ya'ni saqlanmagan to'lov abadiy
+        qaytarilmaydigan bo'lib qoladi.
 
         Raises:
             PaymentError: to'lov topilmadi yoki allaqachon to'langan.
@@ -189,6 +196,8 @@ class PaymentService:
             payment.status = PaymentStatus.PAID
             payment.reviewed_by = admin_id
             payment.reviewed_at = datetime.now(UTC)
+            if charge_id:
+                payment.charge_id = charge_id[:128]
             user_id = payment.user_id
             purpose = payment.purpose
             await session.flush()
@@ -223,6 +232,61 @@ class PaymentService:
             payment.note = note or None
             await session.flush()
             return payment
+
+    async def mark_refunded(self, payment_id: int, *, admin_id: int) -> Payment:
+        """Qaytarilgan to'lovni belgilaydi va PRO obunani bekor qiladi.
+
+        Telegram API chaqiruvi bu yerda emas — servis bazaga tegadi, bot
+        chaqiruvi handler'da qoladi (qolgan servislar ham shunday).
+
+        Raises:
+            PaymentError: to'lov topilmadi, to'lanmagan yoki `charge_id` yo'q.
+        """
+        async with session_scope(self._session_factory) as session:
+            payment = await session.get(Payment, payment_id)
+            if payment is None:
+                raise PaymentError("to'lov topilmadi", payment_id=payment_id)
+            if payment.status != PaymentStatus.PAID:
+                raise PaymentError("faqat to'langan to'lov qaytariladi", payment_id=payment_id)
+
+            payment.status = PaymentStatus.REFUNDED
+            payment.reviewed_by = admin_id
+            payment.reviewed_at = datetime.now(UTC)
+            user_id = payment.user_id
+            purpose = payment.purpose
+            await session.flush()
+            snapshot = payment
+
+        if purpose == PaymentPurpose.PRO_SUBSCRIPTION and user_id is not None:
+            await self._users.revoke_pro(user_id)
+            logger.info("PRO qaytarildi: user={} to'lov={}", user_id, payment_id)
+        return snapshot
+
+    async def refundable(self, payment_id: int) -> tuple[int, str]:
+        """Qaytarish uchun kerakli `(tg_id, charge_id)` juftligi.
+
+        Raises:
+            PaymentError: to'lov topilmadi, to'lanmagan, `charge_id` yo'q yoki
+                foydalanuvchi o'chirilgan.
+        """
+        async with session_scope(self._session_factory) as session:
+            payment = await session.get(Payment, payment_id)
+            if payment is None:
+                raise PaymentError("to'lov topilmadi", payment_id=payment_id)
+            if payment.status != PaymentStatus.PAID:
+                raise PaymentError("faqat to'langan to'lov qaytariladi", payment_id=payment_id)
+            if not payment.charge_id:
+                raise PaymentError(
+                    "charge_id saqlanmagan — bu to'lov qaytarilmaydi", payment_id=payment_id
+                )
+            user_id = payment.user_id
+
+        if user_id is None:
+            raise PaymentError("to'lov egasi topilmadi", payment_id=payment_id)
+        user = await self._users.by_id(user_id)
+        if user is None:
+            raise PaymentError("to'lov egasi topilmadi", payment_id=payment_id)
+        return user.tg_id, str(payment.charge_id)
 
     async def pending_review(self, *, limit: int | None = None) -> list[Payment]:
         """Admin ko'rigini kutayotgan to'lovlar (eng eskisi birinchi).

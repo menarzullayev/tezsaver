@@ -61,6 +61,12 @@ class Payment(Base, TimestampMixin):
     currency: Mapped[str] = mapped_column(String(8), nullable=False)
 
     external_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    # `telegram_payment_charge_id` — `refundStarPayment` uchun yagona kalit.
+    # `external_id` dan alohida: u pullik media payload'ini saqlaydi, ya'ni
+    # ikkalasini bir ustunga qo'ysak `by_external_id` ikki nom maydonini
+    # aralashtirgan bo'lardi. Bo'sh qiymat "qaytarib bo'lmaydi" degani —
+    # pullik media xaridida Telegram charge id umuman bermaydi.
+    charge_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     receipt_file_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     reviewed_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

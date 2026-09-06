@@ -34,6 +34,7 @@ USER_COMMANDS: tuple[str, ...] = ("start", "help", "tarix", "taklif", "sozlamala
 #: Tavsiflar o'zbekcha: admin ekranlari ham shu tilda.
 ADMIN_COMMANDS: dict[str, str] = {
     "admin": "Admin paneli",
+    "qaytarish": "Stars to'lovini qaytarish",
     "homiylar": "Homiylar ro'yxati",
     "homiy_qoshish": "Yangi homiy qo'shish",
     "kanal_qoshish": "Homiyga kanal biriktirish",

@@ -17,4 +17,13 @@ Manba: **Concepts** forum guruhi (`-1002766317177`), `tezyukla` topic + universa
 
 Tanlangan avatar 512×512 PNG bo'lishi kerak (Telegram `@BotFather` → `/setuserpic`).
 
+## Description banner
+
+| Fayl                                | O'lcham | Maqsad                               |
+| ----------------------------------- | ------- | ------------------------------------ |
+| `../description-banner-640x360.png` | 640×360 | BotFather → Edit Description Picture |
+| `../description-banner-640x360.jpg` | 640×360 | JPG nusxa                            |
+
+BotFather: `/mybots` → **TezSaver** → Edit Bot → **Edit Description Picture** → yuqoridagi faylni yuboring.
+
 Description picture (640×360) — keyingi qadam, tanlangan logo rang palitrasiga mos.

@@ -7,6 +7,8 @@ sotiladi (ADR-003). P2P — chek surati va admin tasdig'i orqali (ADR-015).
 from __future__ import annotations
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramAPIError
+from aiogram.filters import Command, CommandObject
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
@@ -89,7 +91,9 @@ async def handle_successful_payment(
         return
 
     try:
-        await container.payments.approve(payment_id, admin_id=0)
+        await container.payments.approve(
+            payment_id, admin_id=0, charge_id=payment_info.telegram_payment_charge_id
+        )
     except PaymentError as exc:
         logger.warning("Stars to'lovini tasdiqlab bo'lmadi: {}", exc)
         await message.answer(t("error.payment_failed"))
@@ -242,6 +246,62 @@ async def reject_payment(
     await _notify_user(callback, container, payment.user_id, "pay.rejected", note="")
 
 
+async def refund_payment(
+    message: Message,
+    command: CommandObject,
+    container: Container,
+    is_admin: bool,
+    t: BoundTranslator,
+) -> None:
+    """`/qaytarish <id>` — Stars to'lovini qaytaradi va PRO'ni bekor qiladi."""
+    if not is_admin:
+        await message.answer(t("admin.denied"))
+        return
+
+    raw = (command.args or "").strip()
+    if not raw.isdigit() or message.from_user is None:
+        await message.answer(t("admin.refund_usage"))
+        return
+
+    admin_id = message.from_user.id
+
+    payment_id = int(raw)
+    try:
+        tg_id, charge_id = await container.payments.refundable(payment_id)
+    except PaymentError as exc:
+        await message.answer(str(exc.detail or exc))
+        return
+
+    if message.bot is None:  # pragma: no cover
+        return
+
+    # Telegram avval chaqiriladi: u rad etsa bazada hech narsa o'zgarmasligi
+    # kerak, aks holda pul qaytmagan holda PRO o'chib ketardi.
+    try:
+        await message.bot.refund_star_payment(user_id=tg_id, telegram_payment_charge_id=charge_id)
+    except TelegramAPIError as exc:
+        logger.warning("Stars qaytarilmadi: to'lov={} xato={}", payment_id, exc)
+        await message.answer(t("admin.refund_failed", reason=str(exc)))
+        return
+
+    await container.payments.mark_refunded(payment_id, admin_id=admin_id)
+    await message.answer(t("admin.refund_done", id=payment_id))
+    await _notify_refunded(message, container, tg_id)
+
+
+async def _notify_refunded(message: Message, container: Container, tg_id: int) -> None:
+    """Foydalanuvchiga pul qaytarilganini o'z tilida bildiradi."""
+    if message.bot is None:  # pragma: no cover
+        return
+
+    user = await container.users.by_tg_id(tg_id)
+    t = await container.translator.for_user(user_language=user.language if user else None)
+    try:
+        await message.bot.send_message(chat_id=tg_id, text=t("pay.refunded"))
+    except Exception as exc:
+        logger.warning("Foydalanuvchiga xabar yuborilmadi ({}): {}", tg_id, exc)
+
+
 async def _notify_admins(message: Message, container: Container, payment_id: int) -> None:
     """Adminlarga yangi chek kelganini bildiradi."""
     if message.bot is None:  # pragma: no cover
@@ -298,6 +358,7 @@ def build_router() -> Router:
     router.callback_query.register(show_payment_queue, F.data == "adm:payments")
     router.callback_query.register(approve_payment, F.data.startswith("pay:ok:"))
     router.callback_query.register(reject_payment, F.data.startswith("pay:no:"))
+    router.message.register(refund_payment, Command("qaytarish"))
     router.pre_checkout_query.register(confirm_pre_checkout)
     router.message.register(handle_successful_payment, F.successful_payment)
     router.message.register(receive_receipt, PaymentStates.waiting_receipt)

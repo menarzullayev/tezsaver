@@ -143,6 +143,41 @@ class UserService:
             await session.refresh(subscription)
             return subscription
 
+    async def by_id(self, user_id: int) -> User | None:
+        """Ichki `users.id` bo'yicha foydalanuvchi."""
+        async with session_scope(self._session_factory) as session:
+            return await session.get(User, user_id)
+
+    async def revoke_pro(self, user_id: int) -> bool:
+        """Faol PRO obunani bekor qiladi.
+
+        Pul qaytarilganda kirish ham olib qo'yiladi. Obuna to'lov bo'yicha
+        emas, butunlay bekor qilinadi: `grant_pro` uzaytirganda mavjud
+        qatorni o'zgartiradi, ya'ni ikkinchi to'lovni alohida "yechib olish"
+        mumkin emas.
+
+        Returns:
+            Bekor qilingan obuna bo'lsa `True`.
+        """
+        now = datetime.now(UTC)
+        async with session_scope(self._session_factory) as session:
+            active = (
+                (
+                    await session.execute(
+                        select(Subscription).where(
+                            Subscription.user_id == user_id,
+                            Subscription.status == SubscriptionStatus.ACTIVE,
+                            Subscription.expires_at > now,
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            for subscription in active:
+                subscription.status = SubscriptionStatus.CANCELLED
+        return bool(active)
+
     async def expire_stale(self, *, now: datetime | None = None) -> int:
         """Muddati o'tgan obunalarni `expired` holatiga o'tkazadi.
 

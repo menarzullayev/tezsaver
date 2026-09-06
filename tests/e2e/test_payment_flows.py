@@ -475,3 +475,94 @@ class TestProScreenIsConcrete:
         )
         assert "cheksiz" in page, f"cheksizlik so'z bilan aytilmadi: {page[:200]}"
         assert "→ 0" not in page and "→ <b>0</b>" not in page
+
+
+class TestRefund:
+    """Pulni qaytarish.
+
+    `refundStarPayment` faqat `telegram_payment_charge_id` bilan ishlaydi va
+    Telegram uni **faqat bir marta**, to'lov kelganda beradi. Saqlanmasa,
+    o'sha sotuv abadiy qaytarilmaydigan bo'lib qoladi — shuning uchun
+    saqlanishi alohida tekshiriladi.
+    """
+
+    @staticmethod
+    async def _paid(
+        dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState, tg_id: int
+    ) -> int:
+        """To'liq to'langan PRO to'lovini yaratadi va uning ID'sini qaytaradi."""
+        await dispatcher.feed_update(bot, make_callback("pro:stars", tg_id=tg_id))
+        invoices = [m for m in telegram_state.sent if m.method == "sendInvoice"]
+        payload = str(invoices[-1].payload["payload"])
+        await dispatcher.feed_update(bot, make_successful_payment(tg_id=tg_id, payload=payload))
+        return int(payload.split(":", 1)[1])
+
+    async def test_charge_id_is_stored(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Charge id saqlanmasa qaytarish keyinchalik umuman mumkin emas."""
+        payment_id = await self._paid(dispatcher, bot, telegram_state, USER + 40)
+
+        async with container.session_factory() as session:
+            payment = await session.get(Payment, payment_id)
+        assert payment is not None
+        assert payment.charge_id == "test-charge", "charge_id saqlanmadi"
+
+    async def test_refund_returns_stars_and_cancels_pro(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        payment_id = await self._paid(dispatcher, bot, telegram_state, USER + 41)
+        user = await container.users.by_tg_id(USER + 41)
+        assert user is not None
+        assert await container.users.active_subscription(user.id) is not None
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(
+            bot, make_message(f"/qaytarish {payment_id}", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+
+        refunds = [m for m in telegram_state.sent if m.method == "refundStarPayment"]
+        assert refunds, "Telegram'ga qaytarish so'rovi yuborilmadi"
+        assert refunds[-1].payload["telegram_payment_charge_id"] == "test-charge"
+
+        async with container.session_factory() as session:
+            payment = await session.get(Payment, payment_id)
+        assert payment is not None
+        assert payment.status == PaymentStatus.REFUNDED
+        assert await container.users.active_subscription(user.id) is None, "PRO bekor qilinmadi"
+
+    async def test_payment_without_charge_id_is_refused(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        """Eski to'lovlarda charge id yo'q — bot buni aytishi kerak, urinmasligi."""
+        payment_id = await self._paid(dispatcher, bot, telegram_state, USER + 42)
+        async with container.session_factory() as session:
+            payment = await session.get(Payment, payment_id)
+            assert payment is not None
+            payment.charge_id = None
+            await session.commit()
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(
+            bot, make_message(f"/qaytarish {payment_id}", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+
+        assert not [m for m in telegram_state.sent if m.method == "refundStarPayment"]
+        assert "qaytarilmaydi" in " ".join(_texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+    async def test_non_admin_cannot_refund(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        payment_id = await self._paid(dispatcher, bot, telegram_state, USER + 43)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_message(f"/qaytarish {payment_id}", tg_id=USER + 43))
+        assert not [m for m in telegram_state.sent if m.method == "refundStarPayment"]
