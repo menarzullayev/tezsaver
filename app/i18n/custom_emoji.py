@@ -45,11 +45,21 @@ _SUBSTITUTES = {
     "🕘": "🕓",
     "→": "➡️",
     "📋": "🗒",
+    # Packda yo'q, lekin ma'no jihatidan eng yaqini bor.
+    "⏳": "⏲️",
+    "▶": "⏩",
 }
 
 #: Bayroqlar ikki kod nuqtasidan iborat, shuning uchun ular alohida va
 #: uzunroq bo'lgani uchun birinchi qidiriladi.
-_PATTERN = re.compile("[\U0001f1e6-\U0001f1ff]{2}|[\U0001f300-\U0001faff☀-➿←-⇿⬀-⯿]️?")
+_PATTERN = re.compile(
+    # Bayroq — ikkita regional indikator, shuning uchun birinchi qidiriladi.
+    "[\U0001f1e6-\U0001f1ff]{2}"
+    # `\u2300-\u23ff` va `\u25a0-\u25ff` ataylab: `⏳`, `▶` va `⏸`
+    # aynan o'sha bloklarda va ilgari umuman ushlanmasdi.
+    "|[\U0001f300-\U0001faff"
+    "\u2190-\u21ff\u2300-\u23ff\u25a0-\u25ff\u2600-\u27bf\u2b00-\u2bff]\ufe0f?"
+)
 
 
 @lru_cache(maxsize=1)

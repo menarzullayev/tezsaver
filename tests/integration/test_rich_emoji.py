@@ -57,6 +57,39 @@ class TestLookup:
         assert ">🇺🇿</tg-emoji>" in out
 
 
+class TestPatternCoversTheCatalogue:
+    """Regex diapazoni katalogdagi hamma belgini qamrashi kerak.
+
+    Bu jimgina nuqson edi: `⏳` (yuklash indikatori, 18 marta) `\u2300`
+    blokida va dastlabki namuna uni umuman ko'rmasdi — hech qanday xato
+    chiqmasdi, shunchaki bezalmasdi.
+    """
+
+    def test_no_symbol_in_the_catalogue_is_skipped(self) -> None:
+        import unicodedata as ud
+
+        from app.i18n.catalog import CATALOG
+        from app.i18n.custom_emoji import _PATTERN
+
+        missed = set()
+        for entries in CATALOG.values():
+            for value in entries.values():
+                if not isinstance(value, str):
+                    continue
+                for ch in value:
+                    if ord(ch) <= 0x2000 or ud.category(ch) not in ("So", "Sk", "Sm"):
+                        continue
+                    if 0x1F1E6 <= ord(ch) <= 0x1F1FF:  # bayroq juftlikda qidiriladi
+                        continue
+                    if not _PATTERN.match(ch):
+                        missed.add(ch)
+        assert not missed, f"regex ushlamayotgan belgilar: {missed}"
+
+    @pytest.mark.parametrize("emoji", ["⏳", "▶", "⭐", "⬇", "🎁", "🇺🇿"])
+    def test_known_symbols_resolve(self, emoji: str) -> None:
+        assert icon_id(emoji) is not None, emoji
+
+
 class TestSubstitutionMustStayValid:
     """Telegram `<tg-emoji>` ichida **haqiqiy emoji** talab qiladi.
 
