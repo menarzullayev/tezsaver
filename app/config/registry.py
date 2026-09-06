@@ -638,6 +638,16 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=86_400,
     ),
     _spec(
+        key="ui.follow_client_language",
+        type=SettingType.BOOL,
+        default=False,
+        category="ui",
+        description=(
+            "Til tanlanmagan bo'lsa Telegram ilovasining tili ishlatilsin. "
+            "O'chirilganda har doim `ui.default_language` beriladi."
+        ),
+    ),
+    _spec(
         key="ui.active_window_days",
         type=SettingType.INT,
         default=7,

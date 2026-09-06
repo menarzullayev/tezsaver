@@ -25,6 +25,7 @@ from loguru import logger
 from magic_filter import RegexpMode
 from redis.exceptions import RedisError
 
+from app.config.registry import PLATFORM_LABELS
 from app.core.container import Container
 from app.core.errors import DailyLimitReachedError, TezSaverError
 from app.handlers.common import _platform_labels
@@ -98,7 +99,11 @@ async def handle_link(
             platforms = await _platform_labels(container)
             text = t(
                 "error.platform_disabled",
-                platform=prepared.parsed.platform.capitalize(),
+                # `PLATFORM_LABELS` dan: `.capitalize()` "TikTok" ni
+                # "Tiktok" ga, "X (Twitter)" ni esa "X (twitter)" ga aylantirardi.
+                platform=PLATFORM_LABELS.get(
+                    prepared.parsed.platform, prepared.parsed.platform.capitalize()
+                ),
                 platforms=platforms,
             )
             # Ba'zi platformalar bizning qaror bilan emas, tashqi sabab bilan

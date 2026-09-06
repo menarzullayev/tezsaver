@@ -40,8 +40,13 @@ class Translator:
         if user_language in allowed:
             return str(user_language)
 
+        # Telegram ilovasining tili — bozorda telefonlar ko'pincha ruscha
+        # yoki inglizcha sotiladi, ya'ni bu qiymat foydalanuvchining o'qish
+        # afzalligidan ko'ra qurilma sozlamasini aks ettirishi mumkin.
+        # Shuning uchun sukut bo'yicha e'tiborga olinmaydi.
+        #
         # Telegram `ru-RU` kabi qiymat berishi mumkin.
-        if client_language:
+        if client_language and await self._settings.get_bool("ui.follow_client_language"):
             base = client_language.split("-", 1)[0].lower()
             if base in allowed:
                 return base

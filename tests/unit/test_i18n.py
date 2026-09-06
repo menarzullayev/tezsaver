@@ -76,15 +76,36 @@ class TestResolution:
         translator = Translator(settings_service)
         assert await translator.resolve(user_language="ru", client_language="en") == "ru"
 
-    async def test_falls_back_to_client_language(self, settings_service: SettingsService) -> None:
+    async def test_ignores_the_telegram_language_by_default(
+        self, settings_service: SettingsService
+    ) -> None:
+        """Bozor O'zbekiston, telefonlar esa ruscha yoki inglizcha sotiladi.
+
+        Telegram ilovasining tili foydalanuvchining o'qish afzalligidan ko'ra
+        qurilma sozlamasini aks ettirishi mumkin, shuning uchun sukut bo'yicha
+        e'tiborga olinmaydi.
+        """
         translator = Translator(settings_service)
+        assert await translator.resolve(user_language=None, client_language="en") == "uz"
+
+    async def test_follows_the_telegram_language_when_enabled(
+        self, settings_service: SettingsService
+    ) -> None:
+        translator = Translator(settings_service)
+        await settings_service.set("ui.follow_client_language", True)
         assert await translator.resolve(user_language=None, client_language="en") == "en"
 
     async def test_strips_region_from_client_language(
         self, settings_service: SettingsService
     ) -> None:
         translator = Translator(settings_service)
+        await settings_service.set("ui.follow_client_language", True)
         assert await translator.resolve(client_language="ru-RU") == "ru"
+
+    async def test_saved_choice_always_wins(self, settings_service: SettingsService) -> None:
+        """Foydalanuvchi o'zi tanlagan til hech qanday sozlamaga bo'ysunmaydi."""
+        translator = Translator(settings_service)
+        assert await translator.resolve(user_language="ru", client_language="en") == "ru"
 
     async def test_falls_back_to_configured_default(
         self, settings_service: SettingsService

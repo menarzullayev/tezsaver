@@ -36,7 +36,10 @@ class TestDisabledPlatform:
         await dispatcher.feed_update(bot, make_message(TIKTOK, tg_id=USER))
 
         texts = " ".join(_texts(telegram_state, USER))
-        assert "Tiktok" in texts, "qaysi platforma o'chirilgani aytilmadi"
+        # Brend nomi `PLATFORM_LABELS` dan olinadi: `.capitalize()`
+        # "TikTok" ni "Tiktok" ga, "X (Twitter)" ni "X (twitter)" ga
+        # aylantirardi — nom noto'g'ri yozilsa bot havaskor ko'rinadi.
+        assert "TikTok" in texts, "qaysi platforma o'chirilgani aytilmadi"
         assert "tanimadim" not in texts, "havola tanilgan, 'tanimadim' noto'g'ri"
 
     async def test_lists_what_still_works(
