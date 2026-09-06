@@ -228,7 +228,6 @@ async def cache_service(
 # ---------------------------------------------------------------------------
 
 from aiogram import Bot  # noqa: E402
-from aiogram.client.session.aiohttp import AiohttpSession  # noqa: E402
 from aiogram.client.telegram import TelegramAPIServer  # noqa: E402
 from aiohttp.test_utils import TestServer  # noqa: E402
 
@@ -238,7 +237,7 @@ from app.services.payment_service import PaymentService  # noqa: E402
 from app.services.sponsor_service import SponsorService  # noqa: E402
 from app.services.telegram_membership import BotMembershipChecker  # noqa: E402
 from app.services.user_service import UserService  # noqa: E402
-from tests.support.telegram_server import TelegramState, build_app  # noqa: E402
+from tests.support.telegram_server import FastClosingSession, TelegramState, build_app  # noqa: E402
 
 TEST_BOT_TOKEN = "424242:TEST-BOT-TOKEN"
 
@@ -265,7 +264,7 @@ async def bot(telegram_server: TestServer) -> AsyncIterator[Bot]:
     """Lokal serverga yo'naltirilgan haqiqiy aiogram `Bot`."""
     base = f"http://{telegram_server.host}:{telegram_server.port}/bot{{token}}/{{method}}"
     file_url = f"http://{telegram_server.host}:{telegram_server.port}/file/bot{{token}}/{{path}}"
-    session = AiohttpSession(api=TelegramAPIServer(base=base, file=file_url))
+    session = FastClosingSession(api=TelegramAPIServer(base=base, file=file_url))
     instance = Bot(token=TEST_BOT_TOKEN, session=session)
     try:
         yield instance

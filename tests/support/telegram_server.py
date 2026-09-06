@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, get_args
 
+from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.types import (
     AcceptedGiftTypes,
     ChatFullInfo,
@@ -450,3 +451,21 @@ def _message_result(
             "duration": 213,
         }
     return message
+
+
+class FastClosingSession(AiohttpSession):
+    """`AiohttpSession`, lekin yopilishda kutmaydi.
+
+    aiogram'ning `close()` metodi SSL ulanishlari uzilishi uchun qattiq
+    yozilgan `asyncio.sleep(0.25)` bajaradi. Testlarda server oddiy HTTP va
+    localhost'da, ya'ni kutadigan narsa yo'q — lekin `bot` fixture'ini
+    ishlatadigan har bir test shu chorak soniyani to'laydi.
+
+    O'lchandi: ~500 test, har biri 0.25 s — jami ikki daqiqaga yaqin,, ya'ni butun to'plamning
+    ya'ni butun to'plamning yarmidan ko'pi va CI vaqtining aksariyati.
+    """
+
+    async def close(self) -> None:
+        """Ulanishni yopadi, SSL kutishisiz."""
+        if self._session is not None and not self._session.closed:
+            await self._session.close()
