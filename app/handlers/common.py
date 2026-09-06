@@ -13,7 +13,7 @@ from app.config.registry import PLATFORM_LABELS
 from app.core.container import Container
 from app.i18n.catalog import CATALOG
 from app.i18n.translator import BoundTranslator
-from app.keyboards.common import language_keyboard, start_keyboard
+from app.keyboards.common import invite_keyboard, language_keyboard, start_keyboard
 from app.models.user import User
 
 #: `/start ref_123456` — taklif havolasi.
@@ -75,6 +75,7 @@ async def handle_invite(
         t("invite.text", link=link, invited=invited, bonus=bonus, earned=invited * bonus),
         parse_mode="HTML",
         link_preview_options=LinkPreviewOptions(is_disabled=True),
+        reply_markup=invite_keyboard(link, t),
     )
 
 

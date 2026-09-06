@@ -8,6 +8,8 @@ qayta-qayta bosib cheksiz limit yig'ib olardi.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from aiogram import Bot, Dispatcher
 from sqlalchemy import select
@@ -148,6 +150,46 @@ class TestBonusRaisesTheLimit:
         """PRO limiti allaqachon boshqa — ikkalasini qo'shish ma'nosiz."""
         await container.users.get_or_create(INVITER)
         assert await container.downloads._referral_bonus(INVITER, is_pro=True) == 0
+
+
+class TestInviteScreen:
+    """Havolani nusxalash bir tegishda bo'lishi kerak.
+
+    Ilgari ekranda faqat matn bor edi: odam uni belgilab, ushlab turib
+    nusxalashi kerak edi — telefonda bu taklif tizimining eng nozik joyi.
+    """
+
+    async def test_copy_button_carries_the_real_link(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        tg_id = 940_101
+        await dispatcher.feed_update(bot, make_message("/taklif", tg_id=tg_id))
+
+        buttons = [
+            button
+            for message in telegram_state.messages_to(tg_id)
+            if message.payload.get("reply_markup")
+            for row in json.loads(str(message.payload["reply_markup"]))["inline_keyboard"]
+            for button in row
+        ]
+        copies = [b for b in buttons if "copy_text" in b]
+        assert copies, f"nusxalash tugmasi yo'q: {buttons}"
+        assert copies[0]["copy_text"]["text"].endswith(f"?start=ref_{tg_id}"), copies[0]
+
+    async def test_share_button_points_at_telegram_share(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        tg_id = 940_102
+        await dispatcher.feed_update(bot, make_message("/taklif", tg_id=tg_id))
+
+        urls = [
+            button.get("url", "")
+            for message in telegram_state.messages_to(tg_id)
+            if message.payload.get("reply_markup")
+            for row in json.loads(str(message.payload["reply_markup"]))["inline_keyboard"]
+            for button in row
+        ]
+        assert any("t.me/share/url" in url and f"ref_{tg_id}" in url for url in urls), urls
 
 
 class TestQualityIsNotAOneWayDoor:

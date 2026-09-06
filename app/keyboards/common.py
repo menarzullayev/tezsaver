@@ -6,7 +6,9 @@ kodda birorta ham qattiq yozilgan matn yoki variant yo'q.
 
 from __future__ import annotations
 
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from urllib.parse import quote
+
+from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from app.i18n.translator import BoundTranslator
@@ -131,6 +133,22 @@ def quality_choice_keyboard(qualities: list[str], t: BoundTranslator) -> InlineK
         builder.button(text=quality, callback_data=f"setq:{quality}")
     builder.adjust(3)
     builder.row(InlineKeyboardButton(text=t("settings.quality_ask"), callback_data="setq:"))
+    return builder.as_markup()
+
+
+def invite_keyboard(link: str, t: BoundTranslator) -> InlineKeyboardMarkup:
+    """Taklif havolasini bir tegishda nusxalash va ulashish tugmalari.
+
+    `copy_text` mijozning o'zida ishlaydi — botga hech narsa kelmaydi, ya'ni
+    matnni belgilab, ushlab turib nusxalash kerak emas.
+    """
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text=t("invite.copy"), copy_text=CopyTextButton(text=link)))
+    builder.row(
+        InlineKeyboardButton(
+            text=t("invite.share"), url=f"https://t.me/share/url?url={quote(link)}"
+        )
+    )
     return builder.as_markup()
 
 
