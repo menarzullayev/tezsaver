@@ -12,6 +12,7 @@ ro'yxatdan olib tashlasa, u darhol taklif qilinmay qoladi.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from loguru import logger
@@ -72,10 +73,10 @@ class Translator:
                 return key
 
         if not params:
-            return template
+            return _warn_if_templated(key, template)
 
         try:
-            return template.format(**params)
+            return _warn_if_templated(key, template.format(**params))
         except (KeyError, IndexError) as exc:
             # Shablon parametri yetishmasa xabar umuman ketmay qolmasin.
             logger.warning("Tarjima shabloni to'ldirilmadi ({}): {}", key, exc)
@@ -101,3 +102,19 @@ class BoundTranslator:
     def __call__(self, key: str, /, **params: Any) -> str:
         """`t("start.greeting", name="Ali")` ko'rinishida ishlatiladi."""
         return self._translator.get(key, self.language, **params)
+
+
+_PLACEHOLDER = re.compile(r"\{[a-z_]+\}")
+
+
+def _warn_if_templated(key: str, text: str) -> str:
+    """To'ldirilmagan shablon foydalanuvchiga ketayotganini logga yozadi.
+
+    `str.format()` notanish kalitni xato bermasdan joyida qoldiradi, handler
+    esa parametr bermasa umuman chaqirilmaydi — ikkala holda ham odam
+    xabarda `{platforms}` so'zini ko'radi.
+    """
+    leftover = _PLACEHOLDER.findall(text)
+    if leftover:
+        logger.warning("Tarjima shabloni to'ldirilmadi ({}): {}", key, ", ".join(leftover))
+    return text

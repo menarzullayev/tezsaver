@@ -6,6 +6,7 @@ import re
 import string
 
 import pytest
+from loguru import logger
 
 from app.config.registry import LANGUAGE_CHOICES, get_spec
 from app.handlers.download import _titled_caption
@@ -150,6 +151,23 @@ class TestLookup:
         translator = Translator(settings_service)
         result = translator.get("start.greeting", "uz", name="Ali")
         assert result
+
+    def test_unfilled_placeholder_is_logged(self, settings_service: SettingsService) -> None:
+        """Handler parametr bermasa shablon jimgina o'z holicha ketardi.
+
+        `/help` aynan shu yo'ldan `{platforms}` so'zini foydalanuvchiga
+        ko'rsatgan edi — endi hech bo'lmasa logda ko'rinadi.
+        """
+        translator = Translator(settings_service)
+        records: list[str] = []
+        sink = logger.add(records.append, level="WARNING", format="{message}")
+        try:
+            result = translator.get("start.greeting", "uz")
+        finally:
+            logger.remove(sink)
+
+        assert "{platforms}" in result, "matn baribir ketishi kerak"
+        assert any("platforms" in line for line in records)
 
     async def test_bound_translator_is_callable(self, settings_service: SettingsService) -> None:
         translator = Translator(settings_service)
