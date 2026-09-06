@@ -16,6 +16,8 @@ from loguru import logger
 from pydantic import ValidationError
 
 from app.config.settings import BASE_DIR, BootstrapSettings
+from app.core.errors import ConfigurationError
+from app.main import main, make_bot
 from tests.conftest import SettingsFactory
 
 pytestmark = pytest.mark.unit
@@ -381,3 +383,67 @@ class TestFixtureIsolation:
         """Log va ma'lumot fayllari repo ichiga yozilmasin."""
         assert str(BASE_DIR) not in str(bootstrap_settings.DATA_DIR)
         assert str(BASE_DIR) not in str(bootstrap_settings.LOG_FILE_PATH)
+
+
+class TestBotConstruction:
+    """`make_bot` — lokal Bot API serveriga ulanish.
+
+    URL shabloni noto'g'ri bo'lsa har bir chaqiruv yiqiladi, ya'ni bot
+    umuman ishlamaydi. Bu tarmoqsiz tekshiriladi: faqat qurilgan manzil.
+    """
+
+    def test_default_uses_telegram(self, bootstrap_settings: BootstrapSettings) -> None:
+        bot = make_bot(bootstrap_settings)
+        assert "api.telegram.org" in bot.session.api.base
+
+    def test_local_server_url_is_built_for_both_methods_and_files(
+        self, bootstrap_settings: BootstrapSettings
+    ) -> None:
+        """Fayl manzili alohida shablon — u yodda qolmasa yuklab bo'lmaydi."""
+        local = bootstrap_settings.model_copy(update={"BOT_API_URL": "http://127.0.0.1:8082/"})
+        bot = make_bot(local)
+
+        assert bot.session.api.base == "http://127.0.0.1:8082/bot{token}/{method}"
+        assert bot.session.api.file == "http://127.0.0.1:8082/file/bot{token}/{path}"
+
+    def test_trailing_slash_does_not_double_up(self, bootstrap_settings: BootstrapSettings) -> None:
+        without = make_bot(bootstrap_settings.model_copy(update={"BOT_API_URL": "http://x:8082"}))
+        with_slash = make_bot(
+            bootstrap_settings.model_copy(update={"BOT_API_URL": "http://x:8082/"})
+        )
+        assert without.session.api.base == with_slash.session.api.base
+
+
+class TestCliEntryPoint:
+    """`main()` — sozlama xatosi tushunarli chiqishi kerak.
+
+    Konfiguratsiya xatosi eng ko'p uchraydigan ishga tushmaslik sababi;
+    traceback o'rniga bitta satr va nolga teng bo'lmagan kod berilishi
+    kerak, aks holda systemd qayta-qayta urinaveradi.
+    """
+
+    def test_configuration_error_prints_and_fails(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        async def _boom() -> None:
+            raise ConfigurationError("Konfiguratsiya xatosi: BOT_TOKEN yo'q")
+
+        monkeypatch.setattr("app.main.run", _boom)
+        code = main()
+
+        assert code == 1
+        assert "BOT_TOKEN" in capsys.readouterr().err
+
+    def test_clean_run_returns_zero(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        async def _fine() -> None:
+            return None
+
+        monkeypatch.setattr("app.main.run", _fine)
+        assert main() == 0
+
+    def test_keyboard_interrupt_is_a_clean_stop(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        async def _stop() -> None:
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr("app.main.run", _stop)
+        assert main() == 0
