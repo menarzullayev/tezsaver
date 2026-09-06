@@ -614,3 +614,106 @@ class TestHowPeopleActuallyWrite:
     ) -> None:
         await dispatcher.feed_update(bot, make_forwarded_media("shunchaki izoh", tg_id=6_100_002))
         assert not telegram_state.messages_to(6_100_002)
+
+
+class TestScreensReachableByButton:
+    """Tugmalar bilan ochiladigan ekranlar.
+
+    Bularning har biri buyruq bilan ham ochiladi va o'sha yo'l sinalgan edi,
+    lekin tugma yo'li alohida funksiya — `callback.message` `Message` emas
+    bo'lsa jimgina hech narsa qilmaydi.
+    """
+
+    async def test_settings_open_from_the_start_screen(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        tg_id = 950_101
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=tg_id))
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_callback("set:open", tg_id=tg_id))
+        assert _texts(telegram_state, tg_id), "sozlamalar ochilmadi"
+
+    async def test_history_opens_from_the_start_screen(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        tg_id = 950_102
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=tg_id))
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_callback("hist:open", tg_id=tg_id))
+        assert any("hech narsa" in text.lower() for text in _texts(telegram_state, tg_id))
+
+    async def test_pro_opens_from_the_gate(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        """Gate'da to'silgan odam uchun bu — sotuvga yagona yo'l."""
+        tg_id = 950_103
+        await container.settings.set("pro.price_stars", 175)
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=tg_id))
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_callback("pro:open", tg_id=tg_id))
+        assert any("175" in text for text in _texts(telegram_state, tg_id))
+
+    async def test_language_choice_is_offered(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        tg_id = 950_104
+        await dispatcher.feed_update(bot, make_message("/sozlamalar", tg_id=tg_id))
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_callback("set:language", tg_id=tg_id))
+        buttons = [
+            button.get("callback_data", "")
+            for message in telegram_state.messages_to(tg_id)
+            if message.payload.get("reply_markup")
+            for row in json.loads(str(message.payload["reply_markup"]))["inline_keyboard"]
+            for button in row
+        ]
+        assert any(b.startswith("lang:") for b in buttons), f"til tugmalari yo'q: {buttons}"
+
+
+class TestQualityRejection:
+    async def test_unknown_quality_is_not_saved(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        session_factory: async_sessionmaker[AsyncSession],
+        telegram_state: TelegramState,
+    ) -> None:
+        """`setq:` callback'i tashqaridan kelishi mumkin.
+
+        Reyestrda yo'q sifat saqlansa, keyingi yuklashda bot mavjud bo'lmagan
+        formatni so'rab yiqilardi.
+        """
+        tg_id = 950_105
+        await dispatcher.feed_update(bot, make_message("/sozlamalar", tg_id=tg_id))
+        await dispatcher.feed_update(bot, make_callback("setq:4320p", tg_id=tg_id))
+
+        async with session_factory() as session:
+            user = (await session.execute(select(User).where(User.tg_id == tg_id))).scalar_one()
+        assert user.preferred_quality is None, "reyestrda yo'q sifat saqlanib qoldi"
+
+
+class TestProScreenForSubscribers:
+    async def test_active_subscriber_sees_the_expiry_not_the_price(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """To'lagan odamga yana narx ko'rsatish — sotib bo'lingan narsani sotish."""
+        tg_id = 950_106
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=tg_id))
+        user = await container.users.by_tg_id(tg_id)
+        assert user is not None
+        subscription = await container.users.grant_pro(user.id)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_message("/pro", tg_id=tg_id))
+        page = " ".join(_texts(telegram_state, tg_id))
+        assert subscription.expires_at.strftime("%Y-%m-%d") in page, page
+        assert "⭐" not in page, "PRO foydalanuvchiga narx ko'rsatildi"
