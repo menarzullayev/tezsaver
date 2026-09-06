@@ -73,6 +73,10 @@ jobs:
       # ishchi o'z Redis bazasini oladi (`tests/conftest.py`).
       - name: Testlar (tez, qamrov bilan)
         if: matrix.python-version == '3.12'
+        # `sysmon` — Python 3.12 dagi `sys.monitoring` asosidagi qamrov;
+        # eski trace usulidan tezroq va natija bir xil.
+        env:
+          COVERAGE_CORE: sysmon
         run: pytest -q -n 4 --cov=app --cov-report=term-missing
 
       - name: Testlar (tez)
