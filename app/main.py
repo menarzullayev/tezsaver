@@ -32,6 +32,7 @@ from app.handlers import (
     user_settings,
 )
 from app.middlewares import ContextMiddleware, MaintenanceMiddleware
+from app.services.bot_profile_service import BotProfileService
 
 
 def make_bot(bootstrap: BootstrapSettings) -> Bot:
@@ -99,6 +100,12 @@ async def run() -> None:
     await container.settings.start_listener()
     # Oldingi ishlash paytida yarim qolgan fayllarni supuradi.
     await container.extractor.sweep_temp_files()
+
+    dynamic = await container.settings.get_list("service.admin_ids")
+    await BotProfileService(container.translator).sync_commands(
+        bot,
+        admin_ids=sorted({*bootstrap.BOOTSTRAP_ADMIN_IDS, *(int(i) for i in dynamic)}),
+    )
 
     dispatcher = build_dispatcher(container)
     logger.info("TezSaver ishga tushmoqda (muhit: {})", bootstrap.APP_ENV)

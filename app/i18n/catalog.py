@@ -59,6 +59,11 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Qo'llab-quvvatlanadi: {platforms}"
         ),
         "start.choose_language": "Tilni tanlang:",
+        "cmd.start": "Boshlash",
+        "cmd.help": "Yordam va qo'llab-quvvatlanadigan platformalar",
+        "cmd.tarix": "Yuklaganlarim",
+        "cmd.sozlamalar": "Sifat va til",
+        "cmd.pro": "PRO — gate va reklamasiz",
         "help.text": (
             "<b>Qanday ishlataman?</b>\n\n"
             "Havolani shunchaki yuboring. Sifatni tanlaysiz — men yuklab beraman.\n\n"
@@ -204,6 +209,11 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Поддерживаются: {platforms}"
         ),
         "start.choose_language": "Выберите язык:",
+        "cmd.start": "Начать",
+        "cmd.help": "Помощь и поддерживаемые платформы",
+        "cmd.tarix": "Мои загрузки",
+        "cmd.sozlamalar": "Качество и язык",
+        "cmd.pro": "PRO — без подписок и рекламы",
         "help.text": (
             "<b>Как пользоваться?</b>\n\n"
             "Просто отправьте ссылку. Выберите качество — я скачаю.\n\n"
@@ -342,6 +352,11 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Supported: {platforms}"
         ),
         "start.choose_language": "Choose your language:",
+        "cmd.start": "Start",
+        "cmd.help": "Help and supported platforms",
+        "cmd.tarix": "My downloads",
+        "cmd.sozlamalar": "Quality and language",
+        "cmd.pro": "PRO — no gate, no ads",
         "help.text": (
             "<b>How to use</b>\n\n"
             "Just send a link. Pick a quality and I will download it.\n\n"
