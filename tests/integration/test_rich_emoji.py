@@ -12,6 +12,7 @@ import json
 
 import pytest
 from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from app.i18n.custom_emoji import decorate, icon_id
@@ -54,6 +55,28 @@ class TestLookup:
         out = decorate("🇺🇿")
         assert out.count("<tg-emoji") == 1, out
         assert ">🇺🇿</tg-emoji>" in out
+
+
+class TestSubstitutionMustStayValid:
+    """Telegram `<tg-emoji>` ichida **haqiqiy emoji** talab qiladi.
+
+    Jonli sinovda `✓` (U+2713) va `→` (U+2192) `ENTITY_TEXT_INVALID` berdi:
+    ular Unicode'da matn belgisi, emoji emas. Ular ichkarida qolsa butun
+    xabar ketmaydi — `/pro` umuman kelmagan edi.
+    """
+
+    @pytest.mark.parametrize(("src", "shown"), [("✓", "✔️"), ("→", "➡️")])
+    def test_non_emoji_symbol_is_replaced_in_the_text(self, src: str, shown: str) -> None:
+        out = decorate(src)
+        assert f">{shown}</tg-emoji>" in out, out
+        assert f">{src}</tg-emoji>" not in out, "emoji bo'lmagan belgi ichkarida qoldi"
+
+    def test_every_substitute_is_itself_in_the_pack(self) -> None:
+        """Almashtirish nishoni packda bo'lmasa, hech qanday foyda yo'q."""
+        from app.i18n.custom_emoji import _SUBSTITUTES
+
+        for src, swap in _SUBSTITUTES.items():
+            assert icon_id(swap) is not None, f"{src} → {swap}: nishon packda yo'q"
 
 
 class TestMiddleware:
@@ -105,3 +128,31 @@ class TestMiddleware:
         await bot.send_video(chat_id=CHAT, video="FILEID", caption="🎉 tayyor", parse_mode="HTML")
         sent = [m for m in telegram_state.messages_to(CHAT) if m.method == "sendVideo"][-1]
         assert "<tg-emoji" in str(sent.payload["caption"])
+
+    async def test_rejected_entity_falls_back_to_plain_text(
+        self, bot: Bot, rich: None, telegram_state: TelegramState
+    ) -> None:
+        """Bezak tufayli butun xabarni yo'qotish bezakdan voz kechishdan yomon.
+
+        Katalogga yangi belgi qo'shilsa u shartni buzishi mumkin; bunday
+        holatda xabar bezaksiz baribir yetib borishi kerak.
+        """
+        telegram_state.fail("sendMessage", 400, "Bad Request: ENTITY_TEXT_INVALID")
+        telegram_state.call_counts.clear()
+
+        with pytest.raises(TelegramBadRequest):
+            await bot.send_message(chat_id=CHAT, text="❌ xato", parse_mode="HTML")
+
+        assert telegram_state.call_counts.get("sendMessage") == 2, "bezaksiz qayta urinish bo'lmadi"
+
+    async def test_other_errors_are_not_retried(
+        self, bot: Bot, rich: None, telegram_state: TelegramState
+    ) -> None:
+        """Faqat entity xatosi qayta uriladi — qolgani ikki marta ketmasin."""
+        telegram_state.fail("sendMessage", 400, "Bad Request: chat not found")
+        telegram_state.call_counts.clear()
+
+        with pytest.raises(TelegramBadRequest):
+            await bot.send_message(chat_id=CHAT, text="❌ xato", parse_mode="HTML")
+
+        assert telegram_state.call_counts.get("sendMessage") == 1

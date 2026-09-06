@@ -64,12 +64,26 @@ def load_seed() -> dict[str, str]:
 
 def icon_id(emoji: str) -> str | None:
     """Emoji uchun `custom_emoji_id`; topilmasa `None`."""
+    return _resolve(emoji)[0]
+
+
+def _resolve(emoji: str) -> tuple[str | None, str]:
+    """`(custom_emoji_id, ko'rinadigan matn)`.
+
+    Almashtirilganda ko'rinadigan matn ham almashadi. Telegram `<tg-emoji>`
+    ichida **haqiqiy emoji** talab qiladi va `✓` (U+2713) bilan `→` (U+2192)
+    emoji emas — matn belgisi. Ularni o'z holicha qoldirish
+    `ENTITY_TEXT_INVALID` beradi, ya'ni butun xabar ketmaydi.
+    """
     table = load_seed()
     key = emoji.translate(_VS)
     if key in table:
-        return table[key]
+        return table[key], emoji
     swap = _SUBSTITUTES.get(key)
-    return table.get(swap.translate(_VS)) if swap else None
+    if swap is None:
+        return None, emoji
+    cid = table.get(swap.translate(_VS))
+    return (cid, swap) if cid else (None, emoji)
 
 
 def decorate(text: str) -> str:
@@ -81,7 +95,7 @@ def decorate(text: str) -> str:
 
     def _wrap(match: re.Match[str]) -> str:
         raw = match.group(0)
-        cid = icon_id(raw)
-        return f'<tg-emoji emoji-id="{cid}">{raw}</tg-emoji>' if cid else raw
+        cid, shown = _resolve(raw)
+        return f'<tg-emoji emoji-id="{cid}">{shown}</tg-emoji>' if cid else raw
 
     return _PATTERN.sub(_wrap, text)
