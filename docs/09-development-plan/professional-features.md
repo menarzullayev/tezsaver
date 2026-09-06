@@ -1,6 +1,6 @@
 # Professional darajaga chiqish — holat
 
-> Tuzildi 2026-09-05, bajarildi 2026-09-06 (19 commit, 937 test).
+> Tuzildi 2026-09-05, bajarildi 2026-09-06 (39 commit, 1033 test).
 > Manba: Bot API changelog (8.3 → 10.3), `/home/nsn/Telegram` dagi qo'shni
 > loyihalar tahlili, TezSaver kodini o'lchash.
 
@@ -35,7 +35,8 @@ A5 (`link_preview_options`) A4 bilan birga hal bo'ldi.
 | B2 | Admin statistika ekrani **biznes paneliga** aylandi: foydalanuvchi, yuklash, uch xil daromad, Stars balansi. Ilgari faqat kesh raqamlari bor edi. | `d4b8ee3` |
 | — | Sotuv raqamlari: platforma va til ulushi, faol soatlar, gate konversiyasi. | `eab950a` |
 
-B3 (`giftPremiumSubscription`) qilinmadi.
+B3 (`giftPremiumSubscription`) qilinmadi — **tavsifi noto'g'ri edi**,
+pastga qarang.
 
 ### C. Gate
 
@@ -49,6 +50,30 @@ B3 (`giftPremiumSubscription`) qilinmadi.
 | — | Slot muddati tugaganda adminga uzaytirish taklifi. Rejalashtiruvchisiz: tekshiruv yuklash oqimiga ilingan, Redis kaliti bilan soatiga bir marta. | `e41a32a` |
 | — | Bloklash va qayta ochish yoziladi. `is_blocked` ustuni loyiha boshidan bor edi va hech qachon yozilmagan. | `2f716e2` |
 | — | A'zolik yangilanishlari Redis orqali filtrlanadi — begona chat bazaga yetmaydi. | `e76e9c5` |
+
+### D. UI/UX va Telegram imkoniyatlari
+
+Foydalanuvchi ko'radigan har bir ekran qayta ko'rildi. Ro'yxatning yarmi
+**yo'qolgan qo'llab-quvvatlash** edi, yaxshilanish emas.
+
+| Nima qilindi | Commit |
+| --- | --- |
+| Havola xabarning **istalgan joyidan** va caption'dan topiladi. `F.text.regexp()` `re.match` ishlatadi, ya'ni "Mana: https://…" jimgina e'tiborsiz qolardi. | `cffd613` |
+| Havola oxiridagi tinish belgilari kesiladi. `(https://youtu.be/x)` → `media_id` `x)` bo'lib rad etilardi; qavslar balansi saqlanadi. | `9e32391` |
+| Buyruq menyusi (`setMyCommands`) — til bo'yicha, adminlarga alohida ro'yxat. | `6448b2d` |
+| Bot profili: tavsif, qisqa tavsif — Start bosilmasdan oldin ko'rinadigan ekran. | `807127d` |
+| TikTok uchun alohida xabar: "bloklangan" deyish, "xato" deyishdan foydaliroq. | `e62f5fd` |
+| Standart til — o'zbek. Platforma nomlari to'g'ri yozildi (`Tiktok` → `TikTok`). | `ea86a8b` |
+| Yuklash davomida progress ko'rsatkichi va `chat_action`. | `79ea72f` |
+| `/start` va `/help` haqiqiy mazmun oldi; `/help` dagi nosozlik bo'limi **yig'iladigan sitatada**. | `b78c2c7` |
+| Inline rejim — ilgari `answerInlineQuery` chaqirilmasdi, so'rov osilib qolardi. | `1bcd44a` |
+| Homiy kanalda **hech qanday admin huquqi so'ralmaydi** — gate faqat `getChatMember` ga muhtoj. Kanal va guruh scope'lari **alohida**: birinchi urinishda faqat guruh tozalangan edi. | `d9c1dc7` |
+| Xato sababi aytiladi (geo-blok, avtorizatsiya, platforma limiti) va "qayta urinish" **faqat qayta urinsa bo'ladigan** xatoda chiqadi. | `fcadbce` |
+| Tarix birinchi sahifadan nariga o'tadi: `hist:{page}`, sana, umumiy son. | `e42ccc1` |
+| PRO ekrani sozlamalardan **haqiqiy raqamlarni** oladi; limit 0 bo'lsa "cheksiz" deyiladi. | `21e3a10` |
+| Sifat tanlovini **bekor qilish** mumkin — ilgari bir marta tanlagan odam har safar so'ralishiga qaytolmasdi. | `59356ad` |
+| Taklif tizimi: `?start=ref_<id>`, `/taklif`, bonus kunlik limitga qo'shiladi (2 ta, shifti 20 ta). | `0cf8fff` |
+
 
 ---
 
@@ -89,6 +114,17 @@ Bepul foydalanuvchida o'chirib PRO'da qoldirish varianti ham rad etildi:
 botni almashtirish narxi nolga teng, o'nlab bir xil bot bor, va bunday cheklov
 jazo bo'lib qabul qilinadi.
 
+### B3. `giftPremiumSubscription` — tavsif noto'g'ri edi
+
+Ro'yxatga "do'stingga PRO sovg'a qil" deb yozilgandi. Metod aslida
+**Telegram Premium** sovg'a qiladi: `month_count` faqat 3/6/12, `star_count`
+mos ravishda 1000/1500/2500 — va u **bizning** Stars balansimizdan yechiladi.
+Ya'ni bu o'sish vositasi emas, ~$20 lik sovg'a byudjeti; balansimiz 0.
+
+O'zimizning PRO'ni birovga sovg'a qilish — butunlay boshqa ish (Stars
+invoice'ini boshqa `tg_id` ga bog'lash). Qilinmadi: pullik foydalanuvchi 0 ta,
+va "do'stingni olib kel" turtkisini endi taklif tizimi (`0cf8fff`) qoplaydi.
+
 ### Ikki raqam bir-biriga mos kelmasligi — ataylab
 
 Botni bloklagan foydalanuvchi admin panelidagi hisobdan chiqadi, lekin homiy
@@ -108,13 +144,13 @@ serverga ko'chish buni hal qilmaydi. Proxy qo'shish hozircha rad etildi.
 
 | Nima | Holat |
 | --- | --- |
-| B3 — `giftPremiumSubscription` | Qilinmadi: 3 ta foydalanuvchi bilan sovg'a qiladigan odam yo'q |
-| C3 — Rich Messages | Estetik, shoshilinch emas |
+| B3 — `giftPremiumSubscription` | **Rad etildi** — Telegram Premium sovg'a qiladi, bizning PRO'ni emas |
+| C3 — Rich Messages | Kerakli qismi olindi: yig'iladigan sitata (`b78c2c7`). Qolgani estetik |
 | D1 — TelePlay parallel yuklash | Lokal Bot API serveridan keyingi qadam |
 | D2 — VectorGuard ko'p-bot | Oq-yorliq sotuvi bo'lsa kerak bo'ladi |
 | D3 — tgplatform homiy kabineti | Homiylar soni 3–5 taga yetgach |
 | D4 — tezkinobot `core/` ajratish | Mini App qo'shilganda |
-| D5 — StoryFetchBot | Ikkita yuklovchi bot yonma-yon. Birlashtirish yoki modul almashish **alohida qaror talab qiladi** |
+| D5 — StoryFetchBot | **Qaror qabul qilindi**: muzlatiladi, alohida qoladi |
 | Click / Payme | MChJ yoki YaTT yo'q |
 
 ---

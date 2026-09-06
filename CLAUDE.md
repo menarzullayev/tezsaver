@@ -49,8 +49,8 @@ admin panelga tegish kerak emas (u reyestrdan quriladi).
 | Reklama broadcast (tezlik chegarasi bilan) | |
 | arq worker (`service.use_worker` bilan yoqiladi) | |
 | Handler'lar: start/til/yuklash/gate/sozlama/tarix/PRO/admin | |
-| i18n: uz/ru/en (94 kalit) | |
-| 15 toifadagi 937 test (qamrov 89%) | |
+| i18n: uz/ru/en (94 kalit), buyruq menyusi, bot profili | |
+| 15 toifadagi 1033 test (qamrov 89%) | |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 

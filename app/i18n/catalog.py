@@ -78,7 +78,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Video va musiqa yuklovchi. Suv belgisiz, 2 GB gacha, sifat tanlash bilan. YouTube, Instagram va boshqalar."
         ),
         "help.text": (
-            "<b>Havolani yuboring — tamom.</b>\nSifatni tanlaysiz, men yuklab beraman.\n\n<b>Bilish foydali</b>\n• 2 GB gacha fayl yuboriladi\n• Sifat: 360p dan 1080p gacha yoki faqat audio\n• Instagram karuseli to'liq keladi — barcha rasm va videolar\n• Bir marta yuklangan fayl keyingi safar darhol keladi\n• Havola gap ichida bo'lsa ham, forward qilingan postda ham ishlaydi\n\n<b>Ishlamayaptimi?</b>\n• Yopiq akkaunt yoki o'chirilgan post — yuklab bo'lmaydi\n• TikTok O'zbekistonda tarmoq darajasida bloklangan\n• Juda katta fayl bo'lsa pastroq sifatni tanlang\n\nQo'llab-quvvatlanadi: {platforms}"
+            "<b>Havolani yuboring — tamom.</b>\nSifatni tanlaysiz, men yuklab beraman.\n\n<b>Bilish foydali</b>\n• 2 GB gacha fayl yuboriladi\n• Sifat: 360p dan 1080p gacha yoki faqat audio\n• Instagram karuseli to'liq keladi — barcha rasm va videolar\n• Bir marta yuklangan fayl keyingi safar darhol keladi\n• Havola gap ichida bo'lsa ham, forward qilingan postda ham ishlaydi\n\n<blockquote expandable><b>Ishlamayaptimi?</b>\n• Yopiq akkaunt yoki o'chirilgan post — yuklab bo'lmaydi\n• TikTok O'zbekistonda tarmoq darajasida bloklangan\n• Juda katta fayl bo'lsa pastroq sifatni tanlang</blockquote>\n\nQo'llab-quvvatlanadi: {platforms}"
         ),
         # --- Yuklash ---
         "download.detecting": "🔎 Havola tekshirilmoqda…",
@@ -242,7 +242,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Загрузчик видео и музыки. Без водяных знаков, до 2 ГБ, с выбором качества. YouTube, Instagram и другие."
         ),
         "help.text": (
-            "<b>Пришлите ссылку — и всё.</b>\nВыберете качество, я загружу.\n\n<b>Полезно знать</b>\n• Файлы до 2 ГБ\n• Качество: от 360p до 1080p или только звук\n• Карусель Instagram приходит целиком — все фото и видео\n• Уже загруженный файл в следующий раз приходит мгновенно\n• Ссылка работает и внутри текста, и в пересланном посте\n\n<b>Не работает?</b>\n• Закрытый аккаунт или удалённый пост — скачать нельзя\n• TikTok заблокирован на сетевом уровне в Узбекистане\n• Если файл слишком большой — выберите качество ниже\n\nПоддерживаются: {platforms}"
+            "<b>Пришлите ссылку — и всё.</b>\nВыберете качество, я загружу.\n\n<b>Полезно знать</b>\n• Файлы до 2 ГБ\n• Качество: от 360p до 1080p или только звук\n• Карусель Instagram приходит целиком — все фото и видео\n• Уже загруженный файл в следующий раз приходит мгновенно\n• Ссылка работает и внутри текста, и в пересланном посте\n\n<blockquote expandable><b>Не работает?</b>\n• Закрытый аккаунт или удалённый пост — скачать нельзя\n• TikTok заблокирован на сетевом уровне в Узбекистане\n• Если файл слишком большой — выберите качество ниже</blockquote>\n\nПоддерживаются: {platforms}"
         ),
         "download.detecting": "🔎 Проверяю ссылку…",
         "download.queued": "⏳ В очереди…",
@@ -399,7 +399,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Video and music downloader. No watermarks, up to 2 GB, with quality choice. YouTube, Instagram and more."
         ),
         "help.text": (
-            "<b>Send a link — that's it.</b>\nYou pick the quality, I do the rest.\n\n<b>Worth knowing</b>\n• Files up to 2 GB\n• Quality: 360p to 1080p, or audio only\n• Instagram carousels arrive whole — every photo and video\n• Anything downloaded once comes back instantly next time\n• Links work inside a sentence and in forwarded posts\n\n<b>Not working?</b>\n• Private accounts and deleted posts cannot be fetched\n• TikTok is blocked at the network level in Uzbekistan\n• If a file is too large, pick a lower quality\n\nSupported: {platforms}"
+            "<b>Send a link — that's it.</b>\nYou pick the quality, I do the rest.\n\n<b>Worth knowing</b>\n• Files up to 2 GB\n• Quality: 360p to 1080p, or audio only\n• Instagram carousels arrive whole — every photo and video\n• Anything downloaded once comes back instantly next time\n• Links work inside a sentence and in forwarded posts\n\n<blockquote expandable><b>Not working?</b>\n• Private accounts and deleted posts cannot be fetched\n• TikTok is blocked at the network level in Uzbekistan\n• If a file is too large, pick a lower quality</blockquote>\n\nSupported: {platforms}"
         ),
         "download.detecting": "🔎 Checking the link…",
         "download.queued": "⏳ Queued…",
