@@ -37,6 +37,14 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.usage": "Foydalanish:\n<code>{usage}</code>",
         "pay.stars_title": "TezSaver PRO",
         "pay.stars_description": "{days} kun: cheklovsiz yuklash, gate va reklamasiz.",
+        "pay.subscription_description": "Oyiga {stars} ⭐ — cheklovsiz yuklash, gate va reklamasiz.",
+        "pay.subscription_offer": (
+            "<b>PRO obuna</b>\n\n"
+            "Oyiga {stars} ⭐, har oy o'zi uzayadi.\n"
+            "Istalgan payt Telegram sozlamalaridan bekor qilasiz."
+        ),
+        "pay.subscription_button": "⭐ Obuna bo'lish",
+        "pay.renewed": "🔄 PRO obunangiz uzaytirildi. Amal qiladi: <b>{expires}</b>",
         "pay.method_p2p": "💳 Karta orqali o'tkazma",
         "pay.p2p_instructions": "💳 <b>Karta orqali to'lov</b>\n\nKarta: <code>{card}</code>\nEgasi: <b>{holder}</b>\nSumma: <b>{amount} so'm</b>\n\nTo'lovdan so'ng <b>chek suratini shu yerga yuboring</b>. Admin tekshirgach PRO faollashadi.",
         "pay.p2p_not_configured": "❌ Karta orqali to'lov hozircha sozlanmagan.",
@@ -206,6 +214,14 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.usage": "Использование:\n<code>{usage}</code>",
         "pay.stars_title": "TezSaver PRO",
         "pay.stars_description": "{days} дней: без лимитов, без каналов и рекламы.",
+        "pay.subscription_description": "{stars} ⭐ в месяц — без лимитов, без каналов и рекламы.",
+        "pay.subscription_offer": (
+            "<b>PRO подписка</b>\n\n"
+            "{stars} ⭐ в месяц, продлевается автоматически.\n"
+            "Отменить можно в любой момент в настройках Telegram."
+        ),
+        "pay.subscription_button": "⭐ Подписаться",
+        "pay.renewed": "🔄 Подписка PRO продлена. Действует до: <b>{expires}</b>",
         "pay.method_p2p": "💳 Перевод на карту",
         "pay.p2p_instructions": "💳 <b>Оплата картой</b>\n\nКарта: <code>{card}</code>\nВладелец: <b>{holder}</b>\nСумма: <b>{amount} сум</b>\n\nПосле оплаты <b>отправьте сюда фото чека</b>. Администратор проверит и активирует PRO.",
         "pay.p2p_not_configured": "❌ Оплата картой пока не настроена.",
@@ -367,6 +383,14 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.usage": "Usage:\n<code>{usage}</code>",
         "pay.stars_title": "TezSaver PRO",
         "pay.stars_description": "{days} days: unlimited downloads, no gate, no ads.",
+        "pay.subscription_description": "{stars} ⭐ a month — unlimited downloads, no gate, no ads.",
+        "pay.subscription_offer": (
+            "<b>PRO subscription</b>\n\n"
+            "{stars} ⭐ a month, renews on its own.\n"
+            "Cancel any time from your Telegram settings."
+        ),
+        "pay.subscription_button": "⭐ Subscribe",
+        "pay.renewed": "🔄 Your PRO subscription was renewed. Valid until: <b>{expires}</b>",
         "pay.method_p2p": "💳 Card transfer",
         "pay.p2p_instructions": "💳 <b>Card payment</b>\n\nCard: <code>{card}</code>\nHolder: <b>{holder}</b>\nAmount: <b>{amount} UZS</b>\n\nAfter paying, <b>send the receipt photo here</b>. An administrator will check it and activate PRO.",
         "pay.p2p_not_configured": "❌ Card payment is not configured yet.",

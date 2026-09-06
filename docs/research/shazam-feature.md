@@ -271,7 +271,7 @@ class TrackMatch:
     spotify_url: str | None
     apple_music_url: str | None
     youtube_search_query: str  # yt-dlp qidiruv uchun
-    provider: str              # "shazamio" | "audd"
+    provider: str  # "shazamio" | "audd"
     confidence: float | None
 ```
 

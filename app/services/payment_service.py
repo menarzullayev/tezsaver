@@ -120,6 +120,41 @@ class PaymentService:
             await session.flush()
             return payment
 
+    async def record_renewal(self, *, user_id: int, amount: int, charge_id: str) -> Payment:
+        """Obuna yangilanishini yangi to'lov sifatida yozadi va PRO'ni uzaytiradi.
+
+        Telegram takrorlanuvchi to'lovda invoice'ning **o'sha payload'ini**
+        qaytaradi, ya'ni birinchi to'lov yozuvi ko'rsatiladi. Uni qayta
+        tasdiqlash "allaqachon to'langan" xatosini berardi va daromad
+        yozilmasdan qolardi — shuning uchun har yangilanish alohida yozuv
+        oladi. Har birining o'z `charge_id` si bor, ya'ni alohida
+        qaytarilishi ham mumkin.
+        """
+        async with session_scope(self._session_factory) as session:
+            payment = Payment(
+                user_id=user_id,
+                provider=PaymentProvider.STARS,
+                purpose=PaymentPurpose.PRO_SUBSCRIPTION,
+                status=PaymentStatus.PAID,
+                amount=amount,
+                currency="XTR",
+                charge_id=charge_id[:128],
+                reviewed_at=datetime.now(UTC),
+            )
+            session.add(payment)
+            await session.flush()
+            payment_id = payment.id
+            snapshot = payment
+
+        subscription = await self._users.grant_pro(user_id, payment_id=payment_id)
+        logger.info(
+            "Obuna yangilandi: user={} to'lov={} tugash={}",
+            user_id,
+            payment_id,
+            subscription.expires_at,
+        )
+        return snapshot
+
     async def record_paid_media(self, *, tg_id: int, payload: str) -> Payment | None:
         """Stars evaziga sotilgan faylni daromad sifatida yozadi.
 

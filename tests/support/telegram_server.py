@@ -295,6 +295,12 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
             state.sent.append(SentMessage(method, int(payload.get("chat_id", 0)), payload, 0))
             return True
 
+        case "createInvoiceLink":
+            # Telegram to'lov havolasini qaytaradi; `subscription_period`
+            # payload'da qoladi, ya'ni test uni tekshira oladi.
+            state.sent.append(SentMessage(method, 0, payload, 0))
+            return f"https://t.me/invoice/{payload.get('payload', 'x')}"
+
         case "getFile":
             return {"file_id": payload["file_id"], "file_unique_id": "u", "file_path": "a/b.mp4"}
 

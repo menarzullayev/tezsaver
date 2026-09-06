@@ -17,6 +17,7 @@ from aiogram.types import (
     LabeledPrice,
     Message,
     PreCheckoutQuery,
+    SuccessfulPayment,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from loguru import logger
@@ -26,6 +27,10 @@ from app.core.errors import PaymentError
 from app.i18n.translator import BoundTranslator
 from app.models.payment import PaymentProvider
 from app.models.user import User
+
+#: Telegram takrorlanuvchi to'lov uchun boshqa davrni qabul qilmaydi.
+_SUBSCRIPTION_DAYS = 30
+_SUBSCRIPTION_PERIOD = _SUBSCRIPTION_DAYS * 24 * 60 * 60
 
 
 class PaymentStates(StatesGroup):
@@ -49,6 +54,28 @@ async def start_stars_payment(
         await callback.answer()
         return
 
+    prices = [LabeledPrice(label=t("pay.stars_title"), amount=price.stars)]
+    if await _subscription_allowed(container, price.days):
+        # Takrorlanuvchi to'lov faqat havola orqali beriladi: `sendInvoice`
+        # `subscription_period` ni qabul qilmaydi.
+        link = await callback.message.bot.create_invoice_link(
+            title=t("pay.stars_title"),
+            description=t("pay.subscription_description", stars=price.stars),
+            payload=f"pro:{payment.id}",
+            currency="XTR",
+            prices=prices,
+            subscription_period=_SUBSCRIPTION_PERIOD,
+        )
+        await callback.message.answer(
+            t("pay.subscription_offer", stars=price.stars),
+            parse_mode="HTML",
+            reply_markup=InlineKeyboardBuilder()
+            .row(InlineKeyboardButton(text=t("pay.subscription_button"), url=link))
+            .as_markup(),
+        )
+        await callback.answer()
+        return
+
     await callback.message.bot.send_invoice(
         chat_id=user.tg_id,
         title=t("pay.stars_title"),
@@ -56,10 +83,30 @@ async def start_stars_payment(
         # Stars uchun provider_token bo'sh bo'lishi shart.
         provider_token="",
         currency="XTR",
-        prices=[LabeledPrice(label=t("pay.stars_title"), amount=price.stars)],
+        prices=prices,
         payload=f"pro:{payment.id}",
     )
     await callback.answer()
+
+
+async def _subscription_allowed(container: Container, days: int) -> bool:
+    """Takrorlanuvchi obuna shu sozlamalarda mumkinmi.
+
+    Telegram `subscription_period` uchun faqat 30 kunni qabul qiladi. Agar
+    admin `pro.duration_days` ni boshqa qiymatga qo'ysa, obuna har oy pul
+    yechib, boshqa muddat berardi — shuning uchun bir martalik to'lovga
+    qaytiladi.
+    """
+    if not await container.settings.get_bool("payments.stars_subscription"):
+        return False
+    if days != _SUBSCRIPTION_DAYS:
+        logger.info(
+            "Obuna o'chirildi: pro.duration_days={} (Telegram faqat {} kunga ruxsat beradi)",
+            days,
+            _SUBSCRIPTION_DAYS,
+        )
+        return False
+    return True
 
 
 async def confirm_pre_checkout(query: PreCheckoutQuery) -> None:
@@ -77,6 +124,10 @@ async def handle_successful_payment(
     """Stars to'lovi muvaffaqiyatli bo'lganda PRO beradi."""
     payment_info = message.successful_payment
     if payment_info is None:  # pragma: no cover — filtr kafolatlaydi
+        return
+
+    if payment_info.is_recurring and not payment_info.is_first_recurring:
+        await _handle_renewal(message, container, payment_info, t)
         return
 
     payload = payment_info.invoice_payload or ""
@@ -107,6 +158,32 @@ async def handle_successful_payment(
 
     expires = subscription.expires_at.strftime("%Y-%m-%d") if subscription else "—"
     await message.answer(t("pro.activated", expires=expires), parse_mode="HTML")
+
+
+async def _handle_renewal(
+    message: Message, container: Container, payment: SuccessfulPayment, t: BoundTranslator
+) -> None:
+    """Obuna yangilanganda PRO'ni uzaytiradi.
+
+    Telegram yangilanishda birinchi invoice'ning payload'ini qaytaradi, ya'ni
+    unga qarab ish ko'rsak har oy bir xil yozuvni tasdiqlashga urinardik.
+    """
+    if message.from_user is None:  # pragma: no cover — filtr kafolatlaydi
+        return
+
+    user = await container.users.by_tg_id(message.from_user.id)
+    if user is None:
+        logger.warning("Obuna yangilandi, lekin foydalanuvchi topilmadi: {}", message.from_user.id)
+        return
+
+    await container.payments.record_renewal(
+        user_id=user.id,
+        amount=payment.total_amount,
+        charge_id=payment.telegram_payment_charge_id,
+    )
+    subscription = await container.users.active_subscription(user.id)
+    expires = subscription.expires_at.strftime("%Y-%m-%d") if subscription else "—"
+    await message.answer(t("pay.renewed", expires=expires), parse_mode="HTML")
 
 
 async def start_p2p_payment(

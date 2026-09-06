@@ -433,6 +433,17 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=3650,
     ),
     _spec(
+        key="payments.stars_subscription",
+        type=SettingType.BOOL,
+        default=True,
+        category="payments",
+        description=(
+            "PRO'ni takrorlanuvchi Stars obunasi qilib sotish. "
+            "Telegram faqat 30 kunlik davrga ruxsat beradi, shuning uchun "
+            "`pro.duration_days` 30 bo'lmasa bir martalik to'lovga qaytiladi."
+        ),
+    ),
+    _spec(
         key="payments.methods_enabled",
         type=SettingType.LIST_STR,
         default=["stars", "click", "payme", "p2p_card"],

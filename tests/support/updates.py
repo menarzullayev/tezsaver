@@ -108,6 +108,8 @@ def make_successful_payment(
     amount: int = 150,
     currency: str = "XTR",
     charge_id: str = "test-charge",
+    is_recurring: bool | None = None,
+    is_first_recurring: bool | None = None,
 ) -> Update:
     """Telegram Stars to'lovi muvaffaqiyatli tugagandagi yangilanish.
 
@@ -127,6 +129,8 @@ def make_successful_payment(
             invoice_payload=payload,
             telegram_payment_charge_id=charge_id,
             provider_payment_charge_id="",
+            is_recurring=is_recurring,
+            is_first_recurring=is_first_recurring,
         ),
     )
     return Update(update_id=next(_ids), message=message)

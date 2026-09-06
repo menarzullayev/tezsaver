@@ -12,6 +12,7 @@ import pytest
 from aiogram import Bot, Dispatcher
 from aiogram.types import Chat, Message, PhotoSize, Update
 from aiogram.types import User as TgUser
+from sqlalchemy import select
 
 from app.core.container import Container
 from app.models.payment import Payment, PaymentProvider, PaymentStatus
@@ -52,6 +53,16 @@ def _texts(state: TelegramState, chat_id: int) -> list[str]:
 
 
 class TestStarsFlow:
+    """Bir martalik invoice yo'li.
+
+    Obuna standart holatda yoqilgan, shuning uchun bu yerda ataylab
+    o'chiriladi: bu testlar aynan zaxira yo'lni tekshiradi.
+    """
+
+    @pytest.fixture(autouse=True)
+    async def _one_off(self, container: Container) -> None:
+        await container.settings.set("payments.stars_subscription", False)
+
     async def test_invoice_is_sent_with_configured_price(
         self,
         dispatcher: Dispatcher,
@@ -296,9 +307,10 @@ class TestStarsMoneyArrives:
     ) -> str:
         """Invoice yuborib, undagi payload'ni qaytaradi."""
         await dispatcher.feed_update(bot, make_callback("pro:stars", tg_id=tg_id))
-        invoices = [m for m in telegram_state.sent if m.method == "sendInvoice"]
-        assert invoices, "invoice yuborilmadi"
-        return str(invoices[-1].payload["payload"])
+        # Standart yo'l — obuna havolasi; sozlama o'chirilganda `sendInvoice`.
+        sent = [m for m in telegram_state.sent if m.method in ("createInvoiceLink", "sendInvoice")]
+        assert sent, "invoice yuborilmadi"
+        return str(sent[-1].payload["payload"])
 
     async def test_payment_grants_pro(
         self,
@@ -492,8 +504,8 @@ class TestRefund:
     ) -> int:
         """To'liq to'langan PRO to'lovini yaratadi va uning ID'sini qaytaradi."""
         await dispatcher.feed_update(bot, make_callback("pro:stars", tg_id=tg_id))
-        invoices = [m for m in telegram_state.sent if m.method == "sendInvoice"]
-        payload = str(invoices[-1].payload["payload"])
+        sent = [m for m in telegram_state.sent if m.method in ("createInvoiceLink", "sendInvoice")]
+        payload = str(sent[-1].payload["payload"])
         await dispatcher.feed_update(bot, make_successful_payment(tg_id=tg_id, payload=payload))
         return int(payload.split(":", 1)[1])
 
@@ -581,3 +593,138 @@ class TestRefund:
 
         await dispatcher.feed_update(bot, make_message(f"/qaytarish {payment_id}", tg_id=USER + 43))
         assert not [m for m in telegram_state.sent if m.method == "refundStarPayment"]
+
+
+class TestStarsSubscription:
+    """Takrorlanuvchi Stars obunasi.
+
+    Ilgari PRO har oy foydalanuvchining faol harakatiga bog'liq edi, ya'ni
+    churn standart holat edi. Obuna buni teskarisiga o'giradi.
+    """
+
+    async def test_subscription_link_is_offered(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        telegram_state: TelegramState,
+    ) -> None:
+        await dispatcher.feed_update(bot, make_callback("pro:stars", tg_id=USER + 50))
+
+        links = [m for m in telegram_state.sent if m.method == "createInvoiceLink"]
+        assert links, "obuna havolasi yaratilmadi"
+        assert int(links[-1].payload["subscription_period"]) == 2_592_000, "davr 30 kun kerak"
+        assert not [m for m in telegram_state.sent if m.method == "sendInvoice"]
+
+    async def test_non_monthly_duration_falls_back_to_one_off(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Telegram faqat 30 kunni qabul qiladi.
+
+        Admin muddatni o'zgartirsa, obuna har oy pul yechib boshqa muddat
+        berardi — bu jimgina noto'g'ri hisob bo'lardi.
+        """
+        await container.settings.set("pro.duration_days", 7)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_callback("pro:stars", tg_id=USER + 51))
+
+        assert not [m for m in telegram_state.sent if m.method == "createInvoiceLink"]
+        assert [m for m in telegram_state.sent if m.method == "sendInvoice"], (
+            "zaxira yo'l ishlamadi"
+        )
+
+    async def test_setting_off_falls_back_to_one_off(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("payments.stars_subscription", False)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_callback("pro:stars", tg_id=USER + 52))
+        assert [m for m in telegram_state.sent if m.method == "sendInvoice"]
+
+    async def test_disabling_stars_blocks_the_link_too(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Usul o'chirilsa **ikkala** yo'l ham yopilishi kerak.
+
+        Tekshiruv obuna tarmog'idan oldin turadi; u keyinroq ko'chsa, admin
+        Stars'ni o'chirgan holda obuna sotilaverardi.
+        """
+        await container.settings.set("payments.methods_enabled", ["click"])
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_callback("pro:stars", tg_id=USER + 54))
+        assert not [
+            m for m in telegram_state.sent if m.method in ("createInvoiceLink", "sendInvoice")
+        ]
+
+    async def test_renewal_extends_pro_without_reusing_the_first_payment(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Yangilanishda Telegram birinchi invoice payload'ini qaytaradi.
+
+        Shuning uchun uni oddiy yo'lga yuborish "allaqachon to'langan"
+        xatosini berib, daromadni yozmasdan qoldirardi.
+        """
+        tg_id = USER + 53
+        await dispatcher.feed_update(bot, make_callback("pro:stars", tg_id=tg_id))
+        links = [m for m in telegram_state.sent if m.method == "createInvoiceLink"]
+        payload = str(links[-1].payload["payload"])
+
+        await dispatcher.feed_update(
+            bot,
+            make_successful_payment(
+                tg_id=tg_id, payload=payload, is_recurring=True, is_first_recurring=True
+            ),
+        )
+        user = await container.users.by_tg_id(tg_id)
+        assert user is not None
+        first = await container.users.active_subscription(user.id)
+        assert first is not None, "birinchi to'lov PRO bermadi"
+
+        await dispatcher.feed_update(
+            bot,
+            make_successful_payment(
+                tg_id=tg_id,
+                payload=payload,
+                charge_id="renewal-charge",
+                is_recurring=True,
+                is_first_recurring=False,
+            ),
+        )
+
+        extended = await container.users.active_subscription(user.id)
+        assert extended is not None
+        assert extended.expires_at > first.expires_at, "yangilanish muddatni uzaytirmadi"
+
+        async with container.session_factory() as session:
+            rows = (
+                (
+                    await session.execute(
+                        select(Payment).where(
+                            Payment.user_id == user.id,
+                            Payment.status == PaymentStatus.PAID,
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        assert len(rows) == 2, "yangilanish alohida daromad yozuvi bo'lishi kerak"
+        assert {r.charge_id for r in rows} == {"test-charge", "renewal-charge"}
