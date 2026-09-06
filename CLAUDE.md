@@ -44,13 +44,13 @@ admin panelga tegish kerak emas (u reyestrdan quriladi).
 | Admin biznes paneli: daromad, auditoriya, konversiya | |
 | Tarixdan qayta yuklash (egalik tekshiruvi bilan) | |
 | Sifat tanlash: hajm bilan, yuklashdan oldin | |
-| To'lovlar: Stars invoice + P2P chek va admin navbati | |
+| To'lovlar: Stars obunasi (takrorlanuvchi) + P2P chek + qaytarish | |
 | Homiy boshqaruvi: kanal, slot ijarasi, hisobot | |
 | Reklama broadcast (tezlik chegarasi bilan) | |
 | arq worker (`service.use_worker` bilan yoqiladi) | |
 | Handler'lar: start/til/yuklash/gate/sozlama/tarix/PRO/admin | |
 | i18n: uz/ru/en (94 kalit), buyruq menyusi, bot profili | |
-| 15 toifadagi 1033 test (qamrov 89%) | |
+| 15 toifadagi 1048 test (qamrov 89%) | |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 

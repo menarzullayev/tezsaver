@@ -1,6 +1,6 @@
 # Professional darajaga chiqish — holat
 
-> Tuzildi 2026-09-05, bajarildi 2026-09-06 (43 commit, 1035 test).
+> Tuzildi 2026-09-05, bajarildi 2026-09-06 (48 commit, 1048 test).
 > Manba: Bot API changelog (8.3 → 10.3), `/home/nsn/Telegram` dagi qo'shni
 > loyihalar tahlili, TezSaver kodini o'lchash.
 
@@ -73,6 +73,33 @@ Foydalanuvchi ko'radigan har bir ekran qayta ko'rildi. Ro'yxatning yarmi
 | PRO ekrani sozlamalardan **haqiqiy raqamlarni** oladi; limit 0 bo'lsa "cheksiz" deyiladi. | `21e3a10` |
 | Sifat tanlovini **bekor qilish** mumkin — ilgari bir marta tanlagan odam har safar so'ralishiga qaytolmasdi. | `59356ad` |
 | Taklif tizimi: `?start=ref_<id>`, `/taklif`, bonus kunlik limitga qo'shiladi (2 ta, shifti 20 ta). | `0cf8fff` |
+
+
+### E. Takrorlanuvchi daromad (2026-09-06, kechqurun)
+
+PRO har oy foydalanuvchining **faol harakati** bilan yangilanardi, ya'ni
+churn standart natija edi. Obuna buni teskarisiga o'giradi: ketish endi
+harakat talab qiladi.
+
+| Nima qilindi | Commit |
+| --- | --- |
+| `telegram_payment_charge_id` saqlanadi. Telegram uni **faqat bir marta** — to'lov kelganda beradi, `refundStarPayment` esa boshqa hech narsani qabul qilmaydi. Saqlanmagani uchun `PaymentStatus.REFUNDED` hech qachon yetib bo'lmaydigan enum edi va **har bir sotuv abadiy qaytarilmaydigan** bo'lardi. | `172e2ab` |
+| `/qaytarish <id>`: avval Telegram, keyin baza — rad javobi foydalanuvchini pulsiz va PRO'siz qoldirmasligi uchun. | `172e2ab` |
+| Stars obunasi (`createInvoiceLink` + `subscription_period`). | `3bed311` |
+| Takrorlanuvchi to'lov **bosishdan oldin** aytiladi: qaror `PriceQuote.recurring` da, ekran ham, tugma ham, invoice ham shunga qaraydi. | `0056781` |
+
+**Ikkita tuzoq** (ikkalasi ham jimgina noto'g'ri ishlagan bo'lardi):
+
+1. **Yangilanishda Telegram birinchi invoice payload'ini qaytaradi.** Oddiy
+   yo'lga yuborsak, har oy o'sha yozuvni tasdiqlashga urinib "allaqachon
+   to'langan" xatosiga tushardik — **daromad umuman yozilmasdan**. Endi har
+   yangilanish o'z yozuvini va o'z `charge_id` sini oladi, ya'ni alohida
+   qaytarilishi ham mumkin.
+
+2. **`subscription_period` faqat 30 kunni qabul qiladi.** Admin
+   `pro.duration_days` ni o'zgartirsa, obuna har oy pul yechib boshqa muddat
+   bergan bo'lardi. Bunday holatda bir martalik to'lovga qaytiladi va sabab
+   logga yoziladi.
 
 
 ---
@@ -158,6 +185,8 @@ serverga ko'chish buni hal qilmaydi. Proxy qo'shish hozircha rad etildi.
 | Nima | Holat |
 | --- | --- |
 | B3 — `giftPremiumSubscription` | **Rad etildi** — Telegram Premium sovg'a qiladi, bizning PRO'ni emas |
+| `getStarTransactions` | Kutmoqda: admin panel daromadni o'z bazasidan va `getMyStarBalance` dan beryapti |
+| Mini App (`setChatMenuButton`) | **Serverga ko'chishdan keyin** — barqaror HTTPS kerak, nsn-pc svet bilan o'chadi |
 | C3 — Rich Messages | Kerakli qismi olindi: yig'iladigan sitata (`b78c2c7`). Qolgani estetik |
 | D1 — TelePlay parallel yuklash | Lokal Bot API serveridan keyingi qadam |
 | D2 — VectorGuard ko'p-bot | Oq-yorliq sotuvi bo'lsa kerak bo'ladi |
