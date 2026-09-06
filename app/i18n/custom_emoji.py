@@ -47,7 +47,8 @@ _SUBSTITUTES = {
     "📋": "🗒",
     # Packda yo'q, lekin ma'no jihatidan eng yaqini bor.
     "⏳": "⏲️",
-    "▶": "⏩",
+    # `⏩` "1x tezlik" ikonkasi bo'lib chiqdi — namuna uchun film kadri to'g'riroq.
+    "▶": "🎞",
 }
 
 #: Bayroqlar ikki kod nuqtasidan iborat, shuning uchun ular alohida va
