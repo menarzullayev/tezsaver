@@ -1,6 +1,6 @@
 # Professional darajaga chiqish — holat
 
-> Tuzildi 2026-09-05, bajarildi 2026-09-06 (41 commit, 1034 test).
+> Tuzildi 2026-09-05, bajarildi 2026-09-06 (43 commit, 1035 test).
 > Manba: Bot API changelog (8.3 → 10.3), `/home/nsn/Telegram` dagi qo'shni
 > loyihalar tahlili, TezSaver kodini o'lchash.
 
@@ -99,9 +99,14 @@ Uchalasi ham **integratsiya** nuqsoni: qismlar to'g'ri, ulanish noto'g'ri.
 4. **`/help` foydalanuvchiga `{platforms}` so'zini ko'rsatardi.** Xato
    xabarlarida bu `d30d343` da tuzatilgan edi, lekin `/help` handleri
    `container` olmasdi, ya'ni ro'yxatni to'ldiradigan joyi yo'q edi.
-   `str.format()` notanish shablonni **xato bermasdan** joyida qoldiradi —
-   shuning uchun 1033 test ham buni ko'rmadi. Jonli yuborish ko'rsatdi
-   (`fdc6bab` dan keyin).
+   Sabab ikki qavatli: `get()` handler **umuman** parametr bermasa
+   shablonni o'z holicha qaytarardi, `str.format()` esa notanish kalitni
+   **xato bermasdan** joyida qoldiradi. Ikkala yo'l ham jim edi — shuning
+   uchun 1033 test ham ko'rmadi. Jonli yuborish ko'rsatdi (`ade8ab7`).
+
+   Endi tarjimon o'zi shikoyat qiladi: matnda jingalak qavs qolsa, kaliti
+   bilan logga yoziladi (`72dfbcb`). Qolgan 48 ta shablonli satr o'zini
+   o'zi ushlaydi — kimdir ekranni o'qib chiqishini kutmaydi.
 
 Umumiy saboq: test serveri aynan biz kutgan narsani qaytaradi, shuning uchun
 ulanish nuqsonini ko'rsatmaydi. Uchtasi **yangi handler qo'shilganda**,
@@ -172,7 +177,9 @@ caption boshida, o'lchamlar 1280×720, `effect_id` qaytdi. Sifat pickerida
 paneli haqiqiy Stars balansini va auditoriya kesimlarini berdi. Loglar toza.
 
 `/help` da nosozlik bo'limi yig'iladigan sitatada keladi (`expandable: true`)
-va platformalar ro'yxati to'liq to'ldiriladi.
+va platformalar ro'yxati to'liq to'ldiriladi. Oltita ekran — `/start`,
+`/help`, `/pro`, `/tarix`, `/sozlamalar`, `/taklif` — ketma-ket aylanib
+chiqildi: logda bitta ham shablon ogohlantirishi yoki xato yo'q.
 
 `start_timestamp` ni Telegram javobda qaytarmaydi — u parser darajasida
 tekshirildi (`?t=142` va `?t=2m22s` ikkalasi ham 142 soniya).
