@@ -136,3 +136,53 @@ class TestRetryReachesTheUser:
         buttons = self._buttons(telegram_state, 9_500_002)
         assert buttons, "limit ekranida umuman tugma yo'q"
         assert not [cb for cb in buttons.values() if cb.startswith("retry:")]
+
+
+class TestNoTemplateLeaksIntoTheMessage:
+    """Shablon o'rniga qo'yilmasa foydalanuvchi `{platforms}` so'zini ko'radi.
+
+    Jonli sinovda aynan shu topildi: tanilmagan havolaga javob
+    "Qo'llab-quvvatlanadi: {platforms}" bo'lib chiqdi.
+    """
+
+    async def test_unsupported_link_lists_real_platforms(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("platforms.enabled", ["youtube", "instagram"])
+
+        await dispatcher.feed_update(
+            bot, make_message("https://example.com/video/1", tg_id=9_600_001)
+        )
+
+        page = " ".join(
+            str(m.payload.get("text") or "") for m in telegram_state.messages_to(9_600_001)
+        )
+        assert "{platforms}" not in page, f"shablon o'rniga qo'yilmadi: {page}"
+        assert "YouTube" in page
+
+    @pytest.mark.parametrize("language", ["uz", "ru", "en"])
+    def test_every_error_template_is_fillable(self, language: str) -> None:
+        """Har bir xato matnining o'rin egallovchilari ma'lum bo'lishi kerak."""
+        import string
+
+        from app.i18n.catalog import CATALOG
+
+        known = {
+            "platforms",
+            "platform",
+            "limit",
+            "size",
+            "seconds",
+            "detail",
+            "maximum",
+            "bot_username",
+        }
+        for key, template in CATALOG[language].items():
+            if not key.startswith("error."):
+                continue
+            fields = {name for _, name, _, _ in string.Formatter().parse(template) if name}
+            assert fields <= known, f"{language}/{key}: noma'lum o'rin egallovchi {fields - known}"

@@ -290,7 +290,7 @@ async def _offer_paid_after_limit(
     yo'qotmaydi, faqat qo'shimcha yo'l ko'rsatilmaydi.
     """
     stars = await container.paid_media.price()
-    text = _error_text(error, t)
+    text = _error_text(error, t, platforms=await _platform_labels(container))
     if stars <= 0:
         await notice.edit_text(text)
         return
@@ -571,7 +571,7 @@ async def _fail(
     media qayta urinishda ham o'zgarmaydi — ishlamaydigan tugma yo'q
     tugmadan yomonroq va botni ahmoq ko'rsatadi.
     """
-    text = _error_text(exc, t)
+    text = _error_text(exc, t, platforms=await _platform_labels(container))
     if not exc.retriable:
         await _set_notice(notice, text)
         return
@@ -1128,9 +1128,16 @@ def _attach(
         )
 
 
-def _error_text(exc: TezSaverError, t: BoundTranslator) -> str:
-    """Xatolikni foydalanuvchi tiliga aylantiradi."""
+def _error_text(exc: TezSaverError, t: BoundTranslator, *, platforms: str = "") -> str:
+    """Xatolikni foydalanuvchi tiliga aylantiradi.
+
+    `platforms` — ba'zi matnlar qo'llab-quvvatlanadigan platformalar
+    ro'yxatini so'raydi. Berilmasa shablon o'rniga qo'yilmay, foydalanuvchi
+    xabarda `{platforms}` so'zini ko'rardi.
+    """
     context = dict(exc.context)
+    if platforms:
+        context.setdefault("platforms", platforms)
     if exc.message_key == "error.rate_limited":
         context["seconds"] = round(float(context.get("retry_after", 0)), 1)
     if exc.message_key == "error.media_too_large":
