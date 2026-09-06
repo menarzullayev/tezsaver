@@ -1,6 +1,6 @@
 # Professional darajaga chiqish — holat
 
-> Tuzildi 2026-09-05, bajarildi 2026-09-06 (39 commit, 1033 test).
+> Tuzildi 2026-09-05, bajarildi 2026-09-06 (41 commit, 1034 test).
 > Manba: Bot API changelog (8.3 → 10.3), `/home/nsn/Telegram` dagi qo'shni
 > loyihalar tahlili, TezSaver kodini o'lchash.
 
@@ -96,9 +96,17 @@ Uchalasi ham **integratsiya** nuqsoni: qismlar to'g'ri, ulanish noto'g'ri.
    beradi va **hech kim** hech narsa yuklay olmaydi. Bunday holatda
    `my_chat_member` ham kelmaydi, ya'ni o'z-o'zidan tuzalmaydi (`ee7c752`).
 
+4. **`/help` foydalanuvchiga `{platforms}` so'zini ko'rsatardi.** Xato
+   xabarlarida bu `d30d343` da tuzatilgan edi, lekin `/help` handleri
+   `container` olmasdi, ya'ni ro'yxatni to'ldiradigan joyi yo'q edi.
+   `str.format()` notanish shablonni **xato bermasdan** joyida qoldiradi —
+   shuning uchun 1033 test ham buni ko'rmadi. Jonli yuborish ko'rsatdi
+   (`fdc6bab` dan keyin).
+
 Umumiy saboq: test serveri aynan biz kutgan narsani qaytaradi, shuning uchun
-ulanish nuqsonini ko'rsatmaydi. Uchalasi ham **yangi handler qo'shilganda**
-ochildi.
+ulanish nuqsonini ko'rsatmaydi. Uchtasi **yangi handler qo'shilganda**,
+to'rtinchisi **jonli yuborishda** ochildi — ikkinchisi endi testga aylandi
+(`/start` va `/help` chiqishida jingalak qavs bo'lmasligi tekshiriladi).
 
 ---
 
@@ -162,6 +170,9 @@ YouTube posteri bilan to'ldi, `show_caption_above_media: true`, sarlavha
 caption boshida, o'lchamlar 1280×720, `effect_id` qaytdi. Sifat pickerida
 `1080p · ⭐ 15 Stars` pullik yo'lga ketdi, qolganlari bepul qoldi. Admin
 paneli haqiqiy Stars balansini va auditoriya kesimlarini berdi. Loglar toza.
+
+`/help` da nosozlik bo'limi yig'iladigan sitatada keladi (`expandable: true`)
+va platformalar ro'yxati to'liq to'ldiriladi.
 
 `start_timestamp` ni Telegram javobda qaytarmaydi — u parser darajasida
 tekshirildi (`?t=142` va `?t=2m22s` ikkalasi ham 142 soniya).
