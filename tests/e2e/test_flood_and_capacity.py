@@ -153,18 +153,44 @@ class TestSendEffect:
         assert sent, "video yuborilmadi"
         assert sent[0].payload.get("message_effect_id") == "5104841245755180586"
 
-    async def test_empty_setting_sends_no_effect(
+    async def test_empty_setting_replaces_the_notice_instead(
         self,
         dispatcher: Dispatcher,
         bot: Bot,
         container: Container,
         telegram_state: TelegramState,
     ) -> None:
+        """Effektsiz rejimda kutish xabari videoning o'ziga aylanadi.
+
+        Ikkalasi bir vaqtda bo'lolmaydi: `editMessageMedia` da
+        `message_effect_id` yo'q. Sozlama qaysi birini tanlashni aytadi.
+        """
         await _cached(container, USER + 11)
         await container.settings.set("ui.send_effect_id", "")
 
         await dispatcher.feed_update(bot, make_message(LINK, tg_id=USER + 11))
 
-        sent = [m for m in telegram_state.messages_to(USER + 11) if m.method == "sendVideo"]
-        assert sent, "video yuborilmadi"
-        assert not sent[0].payload.get("message_effect_id")
+        edits = [m for m in telegram_state.sent if m.method == "editMessageMedia"]
+        assert edits, "kutish xabari almashtirilmadi"
+        assert not [m for m in telegram_state.sent if m.method == "sendVideo"], (
+            "video alohida xabar bo'lib ketdi"
+        )
+        assert not [m for m in telegram_state.sent if m.method == "deleteMessage"], (
+            "almashtirilgan xabar ustiga o'chirish ham yuborildi"
+        )
+
+    async def test_effect_mode_still_sends_a_new_message(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Effekt yoqilganda eski yo'l saqlanadi: yuborish + o'chirish."""
+        await _cached(container, USER + 12)
+        await container.settings.set("ui.send_effect_id", "5104841245755180586")
+
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=USER + 12))
+
+        assert [m for m in telegram_state.sent if m.method == "sendVideo"]
+        assert not [m for m in telegram_state.sent if m.method == "editMessageMedia"]

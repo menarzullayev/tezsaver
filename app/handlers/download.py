@@ -22,6 +22,8 @@ from aiogram.types import (
     CallbackQuery,
     FSInputFile,
     InlineKeyboardMarkup,
+    InputMediaAudio,
+    InputMediaVideo,
     InputPaidMediaVideo,
     Message,
     PaidMediaPurchased,
@@ -752,7 +754,7 @@ async def send_batch(
         await drop_notice()
         return
 
-    await _send_single(
+    replaced = await _send_single(
         bot=bot,
         chat_id=chat_id,
         container=container,
@@ -763,8 +765,10 @@ async def send_batch(
         caption=caption,
         attempts=attempts,
         effect_id=effect_id,
+        notice_message_id=notice_message_id,
     )
-    await drop_notice()
+    if not replaced:
+        await drop_notice()
 
 
 async def _send_with_effect(
@@ -838,6 +842,84 @@ async def _send_with_retry(call: Callable[[], Awaitable[_T]], *, attempts: int) 
     raise AssertionError("yetib bo'lmaydigan tarmoq")  # pragma: no cover
 
 
+async def _replace_notice(
+    *,
+    bot: Bot,
+    chat_id: int,
+    message_id: int,
+    container: Container,
+    item: DownloadResult,
+    parsed: ParsedUrl,
+    quality: str,
+    caption: str,
+) -> bool:
+    """Kutish xabarini medianing o'ziga aylantiradi.
+
+    Bot API 10.3 dan matn xabarini media bilan almashtirish mumkin. Bu yangi
+    xabar yubormaydi: "yuklanmoqda" yozuvi turgan joyda videoga aylanadi.
+    Bir vaqtda bir nechta havola yuborilganda muhim — javob o'z so'roviga
+    yopishib qoladi, hammasi oxiriga tartibsiz to'planmaydi.
+
+    Effekt bilan birga ishlamaydi: `editMessageMedia` da `message_effect_id`
+    yo'q. Chaqiruvchi shuni tekshiradi.
+    """
+    source: str | FSInputFile
+    path: Path | None = None
+    if item.file_id is not None:
+        source = item.file_id
+    elif item.file_path is not None:
+        path = Path(item.file_path)
+        source = FSInputFile(path, filename=path.name)
+    else:  # pragma: no cover — mantiqan yetib bo'lmaydi
+        return False
+
+    media: InputMediaAudio | InputMediaVideo
+    if item.media_type == "audio":
+        media = InputMediaAudio(media=source, caption=caption, parse_mode="HTML", title=item.title)
+    else:
+        media = InputMediaVideo(
+            media=source,
+            caption=caption,
+            parse_mode="HTML",
+            duration=item.duration_s,
+            width=item.width,
+            height=item.height,
+            cover=_cover(item),
+            start_timestamp=parsed.start_s,
+            show_caption_above_media=True,
+            supports_streaming=True,
+        )
+
+    try:
+        edited = await bot.edit_message_media(chat_id=chat_id, message_id=message_id, media=media)
+    except TelegramAPIError as exc:
+        # Xabar o'chirilgan yoki juda eski — oddiy yuborishga qaytamiz.
+        logger.warning("Kutish xabari almashtirilmadi: {}", exc)
+        return False
+
+    if isinstance(edited, Message):
+        sent = edited.video or edited.audio
+        if sent is not None and item.file_id is None:
+            await container.downloads.remember_file_id(
+                download_id=item.download_id,
+                parsed=parsed,
+                quality=quality,
+                file_id=sent.file_id,
+                file_unique_id=sent.file_unique_id,
+                file_size=getattr(sent, "file_size", None),
+                media_type=item.media_type,
+                title=item.title,
+                duration_s=item.duration_s,
+                item_index=item.item_index,
+            )
+
+    if path is not None:
+        await asyncio.to_thread(path.unlink, True)
+    if item.cover_path is not None:
+        await asyncio.to_thread(item.cover_path.unlink, True)
+    return True
+
+
 async def _send_single(
     *,
     bot: Bot,
@@ -850,8 +932,27 @@ async def _send_single(
     caption: str,
     attempts: int,
     effect_id: str,
-) -> None:
-    """Bitta media elementni yuboradi."""
+    notice_message_id: int | None = None,
+) -> bool:
+    """Bitta media elementni yuboradi.
+
+    Returns:
+        Kutish xabari media bilan almashtirilgan bo'lsa `True` — u holda uni
+        o'chirish shart emas, u allaqachon javobning o'zi.
+    """
+    if notice_message_id is not None and not effect_id:
+        if await _replace_notice(
+            bot=bot,
+            chat_id=chat_id,
+            message_id=notice_message_id,
+            container=container,
+            item=item,
+            parsed=parsed,
+            quality=quality,
+            caption=caption,
+        ):
+            return True
+
     if item.file_id is not None:
         # Kesh hit: fayl Telegram serverida, qayta yuklanmaydi.
         file_id = item.file_id
@@ -881,11 +982,11 @@ async def _send_single(
                 effect_id=effect_id,
                 attempts=attempts,
             )
-        return
+        return False
 
     if item.file_path is None:  # pragma: no cover — mantiqan yetib bo'lmaydi
         await bot.send_message(chat_id=chat_id, text=t("error.unknown"))
-        return
+        return False
 
     path = Path(item.file_path)
     upload = FSInputFile(path, filename=path.name)
@@ -943,6 +1044,7 @@ async def _send_single(
     await asyncio.to_thread(path.unlink, True)
     if item.cover_path is not None:
         await asyncio.to_thread(item.cover_path.unlink, True)
+    return False
 
 
 async def _send_paid(

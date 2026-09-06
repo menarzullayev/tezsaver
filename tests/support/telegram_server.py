@@ -10,6 +10,7 @@ fayl identifikatorlari. Test shu holatni to'g'ridan-to'g'ri o'qiy oladi.
 
 from __future__ import annotations
 
+import json
 import secrets
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -271,6 +272,17 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
             message_id = state.next_message_id()
             state.sent.append(SentMessage(method, chat_id, payload, message_id))
             return _message_result(state, method, chat_id, message_id, payload)
+
+        case "editMessageMedia":
+            # Telegram tahrirlangan xabarni qaytaradi; media turi `media`
+            # payload'idagi `type` dan olinadi.
+            chat_id = int(payload.get("chat_id", 0))
+            message_id = int(payload.get("message_id", 0))
+            state.sent.append(SentMessage(method, chat_id, payload, message_id))
+            raw = payload.get("media")
+            spec = json.loads(raw) if isinstance(raw, str) else (raw or {})
+            kind = "sendAudio" if spec.get("type") == "audio" else "sendVideo"
+            return _message_result(state, kind, chat_id, message_id, payload)
 
         case "editMessageText" | "editMessageReplyMarkup" | "editMessageCaption":
             _assert_markup_is_parsed(method, payload)
