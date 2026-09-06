@@ -739,6 +739,17 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=365,
     ),
     _spec(
+        key="ui.done_reaction",
+        type=SettingType.STR,
+        default="✅",
+        category="ui",
+        description=(
+            "Yuklash tugagach foydalanuvchi havolasiga qo'yiladigan reaksiya. "
+            "Bo'sh qoldirilsa reaksiya qo'yilmaydi. Telegram faqat o'zi "
+            "ruxsat etgan emojilarni qabul qiladi."
+        ),
+    ),
+    _spec(
         key="ui.rich_emoji",
         type=SettingType.BOOL,
         default=True,

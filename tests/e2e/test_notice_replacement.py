@@ -11,6 +11,8 @@ yo'q, shuning uchun `ui.send_effect_id` qaysi yo'l tanlanishini aytadi.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from aiogram import Bot, Dispatcher
 
@@ -110,3 +112,83 @@ class TestReplacement:
         await dispatcher.feed_update(bot, make_message(LINK, tg_id=USER + 3))
 
         assert not [m for m in telegram_state.sent if m.method == "deleteMessage"]
+
+
+class TestDoneReaction:
+    """Tugagach foydalanuvchi havolasiga reaksiya qo'yiladi.
+
+    Bir vaqtda bir nechta havola yuborilganda qaysi biri tayyor ekanini
+    ko'rsatadi — bunda yangi xabar yubormaydi.
+    """
+
+    async def test_successful_download_gets_a_reaction(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await _ready(container, USER + 40)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=USER + 40))
+
+        reactions = [m for m in telegram_state.sent if m.method == "setMessageReaction"]
+        assert reactions, "reaksiya qo'yilmadi"
+        assert json.loads(str(reactions[-1].payload["reaction"]))[0]["emoji"] == "✅"
+
+    async def test_failed_download_gets_none(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Yiqilgan yuklashga "tayyor" belgisi qo'yish yolg'on bo'lardi.
+
+        `0` cheksiz degani, shuning uchun chegara `1` qilinadi va ikkinchi
+        yuklash limitga uriladi.
+        """
+        await _ready(container, USER + 41)
+        await container.settings.set("limits.free_daily_downloads", 1)
+
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=USER + 41))
+        telegram_state.sent.clear()
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=USER + 41))
+
+        delivered = [
+            m
+            for m in telegram_state.messages_to(USER + 41)
+            if m.method in ("editMessageMedia", "sendVideo")
+        ]
+        assert not delivered, "ikkinchi so'rov o'tib ketdi — test chegarani sinamayapti"
+        assert not [m for m in telegram_state.sent if m.method == "setMessageReaction"]
+
+    async def test_empty_setting_disables_it(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await _ready(container, USER + 42)
+        await container.settings.set("ui.done_reaction", "")
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=USER + 42))
+        assert not [m for m in telegram_state.sent if m.method == "setMessageReaction"]
+
+    async def test_rejected_reaction_does_not_break_delivery(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Telegram ruxsat etilgan reaksiyalarni o'zi belgilaydi."""
+        await _ready(container, USER + 43)
+        telegram_state.fail("setMessageReaction", 400, "Bad Request: REACTION_INVALID")
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=USER + 43))
+        assert [m for m in telegram_state.messages_to(USER + 43) if m.method == "editMessageMedia"]

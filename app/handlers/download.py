@@ -27,6 +27,7 @@ from aiogram.types import (
     InputPaidMediaVideo,
     Message,
     PaidMediaPurchased,
+    ReactionTypeEmoji,
     Video,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -160,7 +161,7 @@ async def handle_link(
     #   * o'rnatilmagan bo'lsa — hajm bilan picker ko'rsatiladi (standart tajriba).
     # Ikkalasi ziddiyatsiz: picker standart, eslab qolish esa ixtiyoriy qisqartma.
     if user.preferred_quality:
-        await _run_download(
+        delivered = await _run_download(
             notice=notice,
             container=container,
             user=user,
@@ -169,6 +170,8 @@ async def handle_link(
             parsed=prepared.parsed,
             quality=prepared.quality,
         )
+        if delivered:
+            await _mark_done(message, container)
         return
 
     await _offer_quality(
@@ -604,6 +607,28 @@ async def _fail(
     await _set_notice(notice, text, reply_markup=builder.as_markup())
 
 
+async def _mark_done(message: Message, container: Container) -> None:
+    """Foydalanuvchi havolasiga "tayyor" reaksiyasini qo'yadi.
+
+    Bir vaqtda bir nechta havola yuborilganda qaysi biri tugaganini
+    ko'rsatadi — xabar yubormasdan. Sozlama bo'sh bo'lsa o'tkazib
+    yuboriladi.
+    """
+    emoji = (await container.settings.get_str("ui.done_reaction")).strip()
+    if not emoji or message.bot is None:
+        return
+    try:
+        await message.bot.set_message_reaction(
+            chat_id=message.chat.id,
+            message_id=message.message_id,
+            reaction=[ReactionTypeEmoji(emoji=emoji)],
+        )
+    except TelegramAPIError as exc:
+        # Telegram ruxsat etilgan reaksiyalar ro'yxatini o'zi belgilaydi —
+        # noto'g'ri emoji yuklashni bekor qilish uchun sabab emas.
+        logger.warning("Reaksiya qo'yilmadi ({}): {}", emoji, exc)
+
+
 async def _run_download(
     *,
     notice: Message,
@@ -614,8 +639,12 @@ async def _run_download(
     parsed: ParsedUrl,
     quality: str,
     paid_stars: int = 0,
-) -> None:
+) -> bool:
     """Yuklashni bajaradi va natijani yuboradi.
+
+    Returns:
+        Fayl haqiqatan yetkazilgan bo'lsa `True`. Chaqiruvchi shunga qarab
+        foydalanuvchi xabariga reaksiya qo'yadi.
 
     `paid_stars` noldan katta bo'lsa fayl `sendPaidMedia` orqali, ya'ni blur
     ostida yuboriladi va to'lovdan keyin ochiladi.
@@ -639,7 +668,7 @@ async def _run_download(
     )
     if queued is not None:
         await _set_notice(notice, t("download.queued"))
-        return
+        return False
 
     await _set_notice(notice, t("download.working"))
 
@@ -657,15 +686,15 @@ async def _run_download(
             )
     except TezSaverError as exc:
         await _fail(notice, container, user, t, exc, url=parsed.original_url, quality=quality)
-        return
+        return False
     except Exception:
         logger.exception("Yuklashda kutilmagan xatolik: {}", parsed.canonical_url)
         await _set_notice(notice, t("error.unknown"))
-        return
+        return False
 
     await _set_notice(notice, t("download.uploading"))
     if notice.bot is None:  # pragma: no cover — aiogram har doim biriktiradi
-        return
+        return False
     try:
         await send_batch(
             bot=notice.bot,
@@ -686,6 +715,8 @@ async def _run_download(
             "Tezlik chegarasi yengib bo'lmadi ({}s): {}", exc.retry_after, parsed.media_id
         )
         await _set_notice(notice, t("error.bot_busy"))
+        return False
+    return True
 
 
 async def send_batch(
