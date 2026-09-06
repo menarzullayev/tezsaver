@@ -27,6 +27,7 @@ def start_keyboard(t: BoundTranslator, *, demo: bool) -> InlineKeyboardMarkup | 
         InlineKeyboardButton(text=t("start.history_button"), callback_data="hist:open"),
         InlineKeyboardButton(text=t("start.settings_button"), callback_data="set:open"),
     )
+    builder.row(InlineKeyboardButton(text=t("start.invite_button"), callback_data="invite:open"))
     builder.row(InlineKeyboardButton(text=t("gate.pro_button"), callback_data="pro:open"))
     return builder.as_markup()
 

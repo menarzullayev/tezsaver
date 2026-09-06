@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
+
 from aiogram import F, Router
-from aiogram.filters import Command, CommandStart
-from aiogram.types import CallbackQuery, ChatMemberUpdated, Message
+from aiogram.filters import Command, CommandObject, CommandStart
+from aiogram.types import CallbackQuery, ChatMemberUpdated, LinkPreviewOptions, Message
 from loguru import logger
 
 from app.config.registry import PLATFORM_LABELS
@@ -14,11 +16,20 @@ from app.i18n.translator import BoundTranslator
 from app.keyboards.common import language_keyboard, start_keyboard
 from app.models.user import User
 
+#: `/start ref_123456` — taklif havolasi.
+_REFERRAL = re.compile(r"^ref_(\d{5,15})$")
+
 
 async def handle_start(
-    message: Message, container: Container, user: User, t: BoundTranslator
+    message: Message,
+    command: CommandObject,
+    container: Container,
+    user: User,
+    t: BoundTranslator,
 ) -> None:
     """Botni ishga tushirish. Til tanlanmagan bo'lsa avval shuni so'raydi."""
+    await _claim_referral(container, user, command.args)
+
     if user.language is None:
         languages = await container.translator.available()
         if len(languages) > 1:
@@ -35,6 +46,45 @@ async def handle_start(
         parse_mode="HTML",
         reply_markup=start_keyboard(t, demo=demo),
     )
+
+
+async def _claim_referral(container: Container, user: User, payload: str | None) -> None:
+    """`/start ref_<id>` payloadidan taklifni yozadi.
+
+    Yozuv faqat bir marta va faqat o'zini o'zi taklif qilmaganda amalga
+    oshadi — tekshiruv `UserService` ichida, chunki poyga holatini faqat
+    bazaning o'zi to'g'ri hal qila oladi.
+    """
+    match = _REFERRAL.match((payload or "").strip())
+    if match is None:
+        return
+    if await container.users.record_referral(
+        invited_tg_id=user.tg_id, inviter_tg_id=int(match.group(1))
+    ):
+        logger.info("Taklif yozildi: {} → {}", match.group(1), user.tg_id)
+
+
+async def handle_invite(
+    message: Message, container: Container, user: User, t: BoundTranslator
+) -> None:
+    """Foydalanuvchining taklif havolasi va uning natijasi."""
+    bonus = await container.settings.get_int("limits.referral_bonus_downloads")
+    invited = await container.users.referral_count(user.id)
+    link = f"https://t.me/{container.bootstrap.BOT_USERNAME}?start=ref_{user.tg_id}"
+    await message.answer(
+        t("invite.text", link=link, invited=invited, bonus=bonus, earned=invited * bonus),
+        parse_mode="HTML",
+        link_preview_options=LinkPreviewOptions(is_disabled=True),
+    )
+
+
+async def handle_invite_button(
+    callback: CallbackQuery, container: Container, user: User, t: BoundTranslator
+) -> None:
+    """`/start` ekranidagi tugmadan taklif havolasini ochadi."""
+    if isinstance(callback.message, Message):
+        await handle_invite(callback.message, container, user, t)
+    await callback.answer()
 
 
 async def handle_help(message: Message, t: BoundTranslator) -> None:
@@ -84,7 +134,11 @@ def build_router() -> Router:
     """
     router = Router(name="common")
     router.my_chat_member.register(track_block, F.chat.type == "private")
+    # `deep_link=True` YO'Q: u faqat payload bo'lganda mos keladi va
+    # oddiy `/start` javobsiz qolardi. Payload `command.args` da keladi.
     router.message.register(handle_start, CommandStart())
+    router.message.register(handle_invite, Command("taklif", "invite"))
+    router.callback_query.register(handle_invite_button, F.data == "invite:open")
     router.message.register(handle_help, Command("help"))
     router.callback_query.register(handle_language_choice, F.data.startswith("lang:"))
     return router

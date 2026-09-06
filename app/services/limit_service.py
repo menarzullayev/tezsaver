@@ -97,13 +97,16 @@ class LimitService:
                 retry_after=max(0.0, retry_ms / 1000) if retry_ms and retry_ms > 0 else window,
             )
 
-    async def check_daily(self, user_id: int, *, is_pro: bool) -> None:
+    async def check_daily(self, user_id: int, *, is_pro: bool, bonus: int = 0) -> None:
         """Kunlik limitni tekshiradi (hisoblagichni oshirmaydi).
+
+        `bonus` — takliflardan qo'shilgan yuklashlar. Chaqiruvchi uzatadi,
+        chunki u foydalanuvchini allaqachon o'qigan; bu yerda baza yo'q.
 
         Raises:
             DailyLimitReachedError: bugungi limit tugagan.
         """
-        limit = await self._daily_limit(is_pro=is_pro)
+        limit = await self._daily_limit(is_pro=is_pro, bonus=bonus)
         if limit == 0:
             return
         used = int(await self._redis.get(self._daily_key(user_id)) or 0)
@@ -114,13 +117,13 @@ class LimitService:
 
     # --------------------------------------------------------------- hisoblash
 
-    async def consume_daily(self, user_id: int, *, is_pro: bool) -> int:
+    async def consume_daily(self, user_id: int, *, is_pro: bool, bonus: int = 0) -> int:
         """Kunlik hisoblagichni bittaga oshiradi va yangi qiymatni qaytaradi.
 
         Raises:
             DailyLimitReachedError: oshirilgandan keyin limitdan oshib ketsa.
         """
-        limit = await self._daily_limit(is_pro=is_pro)
+        limit = await self._daily_limit(is_pro=is_pro, bonus=bonus)
         key = self._daily_key(user_id)
         # Oshirish va muddat o'rnatish bitta yuborishda — poyga holati bo'lmasin.
         pipe = self._redis.pipeline()
@@ -217,9 +220,14 @@ class LimitService:
 
     # ----------------------------------------------------------------- ichki
 
-    async def _daily_limit(self, *, is_pro: bool) -> int:
+    async def _daily_limit(self, *, is_pro: bool, bonus: int = 0) -> int:
         key = "limits.pro_daily_downloads" if is_pro else "limits.free_daily_downloads"
-        return await self._settings.get_int(key)
+        limit = await self._settings.get_int(key)
+        # Chegarasiz limit (0) bonus bilan ham chegarasiz qoladi.
+        if limit == 0 or bonus <= 0:
+            return limit
+        cap = await self._settings.get_int("limits.referral_bonus_cap")
+        return limit + (min(bonus, cap) if cap > 0 else bonus)
 
     async def _concurrent_limit(self, *, is_pro: bool) -> int:
         key = "limits.pro_concurrent_jobs" if is_pro else "limits.free_concurrent_jobs"

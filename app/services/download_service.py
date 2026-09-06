@@ -22,12 +22,13 @@ from enum import StrEnum
 from pathlib import Path
 
 from loguru import logger
-from sqlalchemy import select, tuple_
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import session_scope
 from app.core.errors import UnsupportedUrlError
 from app.models.media import Download, DownloadStatus, MediaCache
+from app.models.user import User
 from app.services import url_parser
 from app.services.cache_service import CacheService
 from app.services.extractor import Extractor
@@ -123,6 +124,27 @@ class DownloadService:
 
     # -------------------------------------------------------- tayyorgarlik
 
+    async def _referral_bonus(self, tg_id: int, *, is_pro: bool) -> int:
+        """Takliflardan qo'shiladigan kunlik yuklashlar.
+
+        PRO obunachiga qo'shilmaydi: uning limiti allaqachon boshqa va
+        ikkalasini qo'shish "cheksiz + bonus" degan ma'nosiz holat berardi.
+        """
+        if is_pro:
+            return 0
+        per_referral = await self._settings.get_int("limits.referral_bonus_downloads")
+        if per_referral <= 0:
+            return 0
+        async with self._session_factory() as session:
+            invited = await session.scalar(
+                select(func.count())
+                .select_from(User)
+                .where(
+                    User.invited_by == select(User.id).where(User.tg_id == tg_id).scalar_subquery()
+                )
+            )
+        return int(invited or 0) * per_referral
+
     async def prepare(
         self,
         *,
@@ -159,7 +181,9 @@ class DownloadService:
                 is_pro=is_pro,
             )
 
-        await self._limits.check_daily(tg_id, is_pro=is_pro)
+        await self._limits.check_daily(
+            tg_id, is_pro=is_pro, bonus=await self._referral_bonus(tg_id, is_pro=is_pro)
+        )
 
         chosen = quality or await self._settings.get_str("downloader.default_quality")
         return PreparedRequest(Outcome.READY, parsed=parsed, quality=chosen, is_pro=is_pro)
@@ -197,7 +221,9 @@ class DownloadService:
             parsed.platform, parsed.media_id, quality, is_paid=paid
         )
         if cached:
-            await self._limits.consume_daily(tg_id, is_pro=is_pro)
+            await self._limits.consume_daily(
+                tg_id, is_pro=is_pro, bonus=await self._referral_bonus(tg_id, is_pro=is_pro)
+            )
             await self._record_finish(
                 download_id=download,
                 status=DownloadStatus.DONE,
@@ -254,7 +280,9 @@ class DownloadService:
                 )
                 raise
 
-        await self._limits.consume_daily(tg_id, is_pro=is_pro)
+        await self._limits.consume_daily(
+            tg_id, is_pro=is_pro, bonus=await self._referral_bonus(tg_id, is_pro=is_pro)
+        )
         total_size = sum(f.size for f in downloaded)
         await self._record_finish(
             download_id=download,

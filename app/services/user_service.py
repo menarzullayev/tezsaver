@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import session_scope
@@ -177,6 +177,44 @@ class UserService:
         async with session_scope(self._session_factory) as session:
             await session.execute(
                 update(User).where(User.tg_id == tg_id).values(preferred_quality=quality)
+            )
+
+    async def record_referral(self, *, invited_tg_id: int, inviter_tg_id: int) -> bool:
+        """Kim kimni taklif qilganini yozadi.
+
+        Faqat bir marta va faqat hali hech kim tomonidan taklif qilinmagan
+        foydalanuvchi uchun. Aks holda bitta odam havolani qayta-qayta bosib,
+        taklif qilganga cheksiz mukofot yig'ib berardi.
+
+        Returns:
+            Yozuv haqiqatan qo'shilgan bo'lsa `True`.
+        """
+        if invited_tg_id == inviter_tg_id:
+            return False
+
+        async with session_scope(self._session_factory) as session:
+            invited = (
+                await session.execute(select(User).where(User.tg_id == invited_tg_id))
+            ).scalar_one_or_none()
+            if invited is None or invited.invited_by is not None:
+                return False
+
+            inviter_id = await session.scalar(select(User.id).where(User.tg_id == inviter_tg_id))
+            if inviter_id is None or inviter_id == invited.id:
+                return False
+
+            invited.invited_by = inviter_id
+            await session.flush()
+            return True
+
+    async def referral_count(self, user_id: int) -> int:
+        """Shu foydalanuvchi nechta odamni taklif qilgan."""
+        async with self._session_factory() as session:
+            return int(
+                await session.scalar(
+                    select(func.count()).select_from(User).where(User.invited_by == user_id)
+                )
+                or 0
             )
 
     async def set_blocked(self, tg_id: int, *, blocked: bool) -> bool:

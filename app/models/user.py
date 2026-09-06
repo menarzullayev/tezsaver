@@ -31,6 +31,12 @@ class User(Base, TimestampMixin):
     preferred_quality: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Kim taklif qilgan (`users.id`). Faqat birinchi `/start` da yoziladi va
+    # keyin o'zgarmaydi — aks holda bir odam bir necha marta "yangi taklif"
+    # bo'lib hisoblanardi.
+    invited_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     subscriptions: Mapped[list[Subscription]] = relationship(

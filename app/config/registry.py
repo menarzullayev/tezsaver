@@ -298,6 +298,30 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         ),
     ),
     _spec(
+        key="limits.referral_bonus_downloads",
+        type=SettingType.INT,
+        default=2,
+        category="limits",
+        description=(
+            "Har bir taklif qilingan foydalanuvchi uchun kunlik limitga "
+            "qo'shiladigan yuklash. 0 — taklif tizimi mukofotsiz ishlaydi."
+        ),
+        minimum=0,
+        maximum=100,
+    ),
+    _spec(
+        key="limits.referral_bonus_cap",
+        type=SettingType.INT,
+        default=20,
+        category="limits",
+        description=(
+            "Takliflardan olinadigan qo'shimcha yuklashlarning eng ko'p soni. "
+            "Chegarasiz bo'lsa bitta odam limitni butunlay chetlab o'tardi."
+        ),
+        minimum=0,
+        maximum=1000,
+    ),
+    _spec(
         key="limits.min_free_disk_mb",
         type=SettingType.INT,
         default=5000,
