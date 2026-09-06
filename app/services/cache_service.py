@@ -119,6 +119,45 @@ class CacheService:
             item_index=row.item_index,
         )
 
+    async def lookup_any(self, platform: str, media_id: str) -> CachedMedia | None:
+        """Sifatdan qat'i nazar keshdagi birinchi nusxani qaytaradi.
+
+        Inline rejim uchun: u yerda javob 15 soniyada berilishi kerak, ya'ni
+        yuklash mumkin emas va qaysi sifat borligi muhim emas — qaysi biri
+        bo'lsa ham darhol yuborish kifoya.
+
+        Sotilgan nusxalar chiqarib tashlanadi: ular pulga olingan va inline
+        orqali bepul tarqalmasligi kerak.
+        """
+        if not await self._settings.get_bool("cache.enabled"):
+            return None
+        async with self._session_factory() as session:
+            row = (
+                await session.execute(
+                    select(MediaCache)
+                    .where(
+                        MediaCache.platform == platform,
+                        MediaCache.media_id == media_id,
+                        MediaCache.is_paid.is_(False),
+                        MediaCache.item_index == 0,
+                    )
+                    .order_by(MediaCache.last_used_at.desc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+        if row is None or await self._is_expired(row):
+            return None
+        return CachedMedia(
+            file_id=row.file_id,
+            file_unique_id=row.file_unique_id,
+            file_size=row.file_size,
+            media_type=row.media_type,
+            title=row.title,
+            duration_s=row.duration_s,
+            hits=row.hits,
+            item_index=row.item_index,
+        )
+
     async def lookup_group(
         self, platform: str, media_id: str, quality: str, *, is_paid: bool = False
     ) -> list[CachedMedia]:

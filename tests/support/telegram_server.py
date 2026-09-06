@@ -280,6 +280,7 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
             "answerCallbackQuery"
             | "sendChatAction"
             | "deleteMessage"
+            | "answerInlineQuery"
             | "setMyCommands"
             | "setMyDescription"
             | "setMyShortDescription"

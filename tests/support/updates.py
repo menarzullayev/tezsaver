@@ -19,6 +19,7 @@ from aiogram.types import (
     ChatMemberMember,
     ChatMemberUnion,
     ChatMemberUpdated,
+    InlineQuery,
     Message,
     PreCheckoutQuery,
     SuccessfulPayment,
@@ -156,6 +157,19 @@ def make_join_request(*, chat_id: int, tg_id: int = 1_000_001) -> Update:
             from_user=make_user(tg_id),
             user_chat_id=tg_id,
             date=datetime.now(UTC),
+        ),
+    )
+
+
+def make_inline_query(query: str, *, tg_id: int = 1_000_001) -> Update:
+    """`inline_query` — istalgan chatda `@bot <matn>`."""
+    return Update(
+        update_id=next(_ids),
+        inline_query=InlineQuery(
+            id=str(next(_ids)),
+            from_user=make_user(tg_id),
+            query=query,
+            offset="",
         ),
     )
 

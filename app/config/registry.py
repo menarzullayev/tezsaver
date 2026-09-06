@@ -626,6 +626,17 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=86_400,
     ),
     _spec(
+        key="cache.inline_seconds",
+        type=SettingType.INT,
+        default=300,
+        category="cache",
+        description=(
+            "Telegram inline natijani shu muddat keshda saqlaydi. 0 — har safar bizdan so'raydi."
+        ),
+        minimum=0,
+        maximum=86_400,
+    ),
+    _spec(
         key="cache.known_chats_ttl_seconds",
         type=SettingType.INT,
         default=300,

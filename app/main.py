@@ -27,6 +27,7 @@ from app.handlers import (
     broadcast,
     common,
     download,
+    inline,
     payments,
     sponsors,
     user_settings,
@@ -73,6 +74,7 @@ def build_dispatcher(container: Container, *, storage: BaseStorage | None = None
         dispatcher.chat_join_request,
         dispatcher.chat_member,
         dispatcher.my_chat_member,
+        dispatcher.inline_query,
         dispatcher.purchased_paid_media,
     ):
         observer.middleware(context)
@@ -87,6 +89,7 @@ def build_dispatcher(container: Container, *, storage: BaseStorage | None = None
     dispatcher.include_router(common.build_router())
     dispatcher.include_router(user_settings.build_router())
     dispatcher.include_router(download.build_router())
+    dispatcher.include_router(inline.build_router())
     return dispatcher
 
 
