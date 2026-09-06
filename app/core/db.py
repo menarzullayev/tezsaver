@@ -25,12 +25,31 @@ def make_engine(
 ) -> AsyncEngine:
     """Ulanish URL'iga mos engine yaratadi.
 
-    SQLite havza (pool) parametrlarini qo'llab-quvvatlamaydi, shuning uchun
-    ular faqat server bazalari uchun uzatiladi.
+    Xotiradagi SQLite `StaticPool` ishlatadi va havza parametrlarini qabul
+    qilmaydi. Fayl-asosidagi SQLite esa oddiy navbatli havzaga ega —
+    parametrlarsiz u SQLAlchemy sukutiga (5 + 10) qoladi, ya'ni testlardagi
+    parallel yuklama o'sha chegaraga urilib, 30 soniyalik kutishdan keyin
+    yiqilardi.
     """
     kwargs: dict[str, object] = {"echo": echo, "future": True}
-    if not url.startswith("sqlite"):
-        kwargs |= {"pool_size": pool_size, "max_overflow": max_overflow, "pool_pre_ping": True}
+    # Xotiradagi SQLite `StaticPool` ishlatadi va havza parametrlarining
+    # bittasini ham qabul qilmaydi — `pool_timeout` ham shu jumlada.
+    pooled = ":memory:" not in url
+    if pooled:
+        kwargs |= {"pool_size": pool_size, "max_overflow": max_overflow}
+    if url.startswith("sqlite"):
+        # SQLite bir vaqtda bitta yozuvchiga ruxsat beradi. Kutish vaqtisiz
+        # ikkinchi yozuvchi darhol "database is locked" bilan yiqiladi;
+        # u bilan esa navbatda turadi — MySQL'dagi xatti-harakatga yaqin.
+        kwargs["connect_args"] = {"timeout": 30}
+        # Havza navbatining sukut chegarasi 30 s. Yuklama testlari yuzlab
+        # parallel so'rov yuboradi va sekin runner'da navbat shu vaqtga
+        # sig'masdi — natijada test kodni emas, mashina tezligini o'lchardi.
+        # MySQL'da tegilmaydi: u yerda havza tugashi haqiqiy signal.
+        if pooled:
+            kwargs["pool_timeout"] = 120
+    else:
+        kwargs["pool_pre_ping"] = True
     return create_async_engine(url, **kwargs)
 
 

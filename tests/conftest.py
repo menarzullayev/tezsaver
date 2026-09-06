@@ -103,7 +103,33 @@ from app.services.limit_service import LimitService  # noqa: E402
 from app.services.settings_service import SettingsService  # noqa: E402
 
 #: Testlar uchun Redis manzili. CI'da `TEST_REDIS_URL` orqali almashtiriladi.
-TEST_REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:6399/15")
+_BASE_REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:6399/15")
+
+
+def _worker_redis_url() -> str:
+    """Har bir `pytest-xdist` ishchisiga alohida Redis bazasi.
+
+    Redis fixture'i har testdan oldin `flushdb` qiladi. Parallel ishlaganda
+    ishchilar bitta bazani bo'lishsa, biri ikkinchisining ma'lumotini
+    o'chirib yuborardi — va bu tasodifiy, takrorlanmaydigan yiqilishlarga
+    olib kelardi.
+
+    Redis'da sukut bo'yicha 16 ta baza bor (0-15). Ishchilar 15 dan pastga
+    qarab taqsimlanadi; chegaradan oshsa asosiy bazaga qaytamiz, chunki
+    noto'g'ri baza raqami butun to'plamni yiqitardi.
+    """
+    worker = os.getenv("PYTEST_XDIST_WORKER", "")
+    if not worker.startswith("gw"):
+        return _BASE_REDIS_URL
+    index = int(worker.removeprefix("gw") or 0)
+    base, _, current = _BASE_REDIS_URL.rpartition("/")
+    if not current.isdigit():
+        return _BASE_REDIS_URL
+    db = int(current) - index
+    return f"{base}/{db}" if 0 <= db <= 15 else _BASE_REDIS_URL
+
+
+TEST_REDIS_URL = _worker_redis_url()
 
 
 @pytest.fixture

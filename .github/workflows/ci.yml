@@ -45,8 +45,14 @@ jobs:
             requirements.txt
             requirements-dev.txt
 
+      # `apt-get update` vaqtning katta qismini oladi va runner obrazidagi
+      # paket indeksi odatda yetarli. Yangilash faqat o'rnatish yiqilsa
+      # bajariladi — ya'ni odatiy yo'lda ~10 s tejaladi.
       - name: ffmpeg o'rnatish
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        run: |
+          sudo apt-get install -y --no-install-recommends ffmpeg \
+            || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; }
+          ffmpeg -version | head -1
 
       - name: Bog'liqliklarni o'rnatish
         run: |
@@ -62,8 +68,16 @@ jobs:
       - name: Tip tekshiruvi (mypy)
         run: mypy
 
+      # Qamrov faqat bitta versiyada hisoblanadi: ikkinchisida natija bir xil
+      # va vaqt bekorga ketadi. `-n 4` bilan testlar parallel ketadi, har
+      # ishchi o'z Redis bazasini oladi (`tests/conftest.py`).
+      - name: Testlar (tez, qamrov bilan)
+        if: matrix.python-version == '3.12'
+        run: pytest -q -n 4 --cov=app --cov-report=term-missing
+
       - name: Testlar (tez)
-        run: pytest -q --cov=app --cov-report=term-missing
+        if: matrix.python-version != '3.12'
+        run: pytest -q -n 4
 
       - name: Smoke tekshiruvi
         run: pytest -q -m smoke --override-ini="addopts="
@@ -99,8 +113,14 @@ jobs:
             requirements.txt
             requirements-dev.txt
 
+      # `apt-get update` vaqtning katta qismini oladi va runner obrazidagi
+      # paket indeksi odatda yetarli. Yangilash faqat o'rnatish yiqilsa
+      # bajariladi — ya'ni odatiy yo'lda ~10 s tejaladi.
       - name: ffmpeg o'rnatish
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        run: |
+          sudo apt-get install -y --no-install-recommends ffmpeg \
+            || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; }
+          ffmpeg -version | head -1
 
       - name: Bog'liqliklarni o'rnatish
         run: |

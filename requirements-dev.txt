@@ -6,6 +6,7 @@
 pytest==9.1.1
 pytest-asyncio==1.4.0
 pytest-cov==7.1.0
+pytest-xdist==3.8.0
 
 # Testlar haqiqiy baza bilan ishlaydi (mock yo'q). SQLite async drayveri faqat
 # testlarda kerak — ishlab chiqarishda MySQL (aiomysql) ishlatiladi.
