@@ -87,9 +87,10 @@ async def handle_invite_button(
     await callback.answer()
 
 
-async def handle_help(message: Message, t: BoundTranslator) -> None:
+async def handle_help(message: Message, container: Container, t: BoundTranslator) -> None:
     """Yordam matni."""
-    await message.answer(t("help.text"), parse_mode="HTML")
+    platforms = await _platform_labels(container)
+    await message.answer(t("help.text", platforms=platforms), parse_mode="HTML")
 
 
 async def handle_language_choice(callback: CallbackQuery, container: Container, user: User) -> None:

@@ -126,6 +126,20 @@ class TestOnboarding:
         assert "Ishlamayaptimi" in page, "nosozlik bo'limi yo'q"
         assert "/tarix" not in page, "buyruqlar ro'yxati menyuni takrorlaydi"
 
+    async def test_no_screen_leaks_a_template_placeholder(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        """`{platforms}` foydalanuvchiga yetib borgani ikki marta takrorlandi.
+
+        Katalogdagi shablon kaliti handler'da to'ldirilmasa, `.format()`
+        xato bermaydi — o'rniga jingalak qavs matnda qolib ketadi.
+        """
+        for command in ("/start", "/help"):
+            telegram_state.sent.clear()
+            await dispatcher.feed_update(bot, make_message(command, tg_id=USER))
+            for text in _texts(telegram_state, USER):
+                assert "{" not in text, f"{command}: to'ldirilmagan shablon — {text!r}"
+
     async def test_start_offers_something_to_do(
         self,
         dispatcher: Dispatcher,
