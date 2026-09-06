@@ -281,6 +281,7 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
             | "sendChatAction"
             | "deleteMessage"
             | "answerInlineQuery"
+            | "setMyDefaultAdministratorRights"
             | "setMyCommands"
             | "setMyDescription"
             | "setMyShortDescription"

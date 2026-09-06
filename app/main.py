@@ -111,6 +111,7 @@ async def run() -> None:
         admin_ids=sorted({*bootstrap.BOOTSTRAP_ADMIN_IDS, *(int(i) for i in dynamic)}),
     )
     await profile.sync_profile(bot)
+    await profile.sync_admin_rights(bot)
 
     dispatcher = build_dispatcher(container)
     logger.info("TezSaver ishga tushmoqda (muhit: {})", bootstrap.APP_ENV)

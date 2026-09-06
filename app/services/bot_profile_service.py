@@ -13,7 +13,12 @@ o'zgarsa keyingi restartda yetkaziladi.
 from __future__ import annotations
 
 from aiogram import Bot
-from aiogram.types import BotCommand, BotCommandScopeChat, BotCommandScopeDefault
+from aiogram.types import (
+    BotCommand,
+    BotCommandScopeChat,
+    BotCommandScopeDefault,
+    ChatAdministratorRights,
+)
 from loguru import logger
 
 from app.i18n.catalog import FALLBACK_LANGUAGE
@@ -102,6 +107,46 @@ class BotProfileService:
             logger.warning("Buyruqlar menyusi o'rnatilmadi: {}", exc)
             return
         logger.info("Buyruqlar menyusi o'rnatildi ({} admin)", len(admin_ids))
+
+    @staticmethod
+    async def sync_admin_rights(bot: Bot) -> None:
+        """Kanalga qo'shilganda so'raladigan huquqlarni bo'shatadi.
+
+        Sukut bo'yicha Telegram story joylash, adminlarni ko'tarish va
+        ma'lumotni o'zgartirish huquqlarini so'raydi. Yuklovchi botga
+        bularning bittasi ham kerak emas: a'zolikni o'qish uchun **admin
+        bo'lishning o'zi** kifoya — sinov kanalida tasdiqlangan, va
+        `approveChatJoinRequest` ham oddiy admin huquqi bilan ishlagan.
+
+        Homiy botni kanaliga qo'shayotganda aynan shu ro'yxatni ko'radi.
+        Ortiqcha huquq so'rash sotuvdagi eng noqulay lahzada savol tug'diradi.
+        """
+        # Telegram ikkita alohida to'plam saqlaydi: guruh va kanal uchun.
+        # Homiy botni aynan **kanalga** qo'shadi, ya'ni faqat birinchisini
+        # o'rnatish yetarli emas — ikkinchisi eski holida qolardi.
+        try:
+            for for_channels in (False, True):
+                await bot.set_my_default_administrator_rights(
+                    for_channels=for_channels,
+                    rights=ChatAdministratorRights(
+                        is_anonymous=False,
+                        can_manage_chat=False,
+                        can_delete_messages=False,
+                        can_manage_video_chats=False,
+                        can_restrict_members=False,
+                        can_promote_members=False,
+                        can_change_info=False,
+                        can_invite_users=False,
+                        can_post_stories=False,
+                        can_edit_stories=False,
+                        can_delete_stories=False,
+                        can_send_welcome_messages=False,
+                    ),
+                )
+        except Exception as exc:  # pragma: no cover — Telegram tomonidagi nosozlik
+            logger.warning("Standart admin huquqlari o'rnatilmadi: {}", exc)
+            return
+        logger.info("Standart admin huquqlari bo'shatildi")
 
     def _user_commands(self, language: str) -> list[BotCommand]:
         """Bitta til uchun foydalanuvchi menyusi."""

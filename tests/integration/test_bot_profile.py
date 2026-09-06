@@ -122,3 +122,35 @@ class TestDescriptions:
     ) -> None:
         telegram_state.fail("setMyDescription", code=400, description="Bad Request")
         await BotProfileService(Translator(settings_service)).sync_profile(bot)
+
+
+class TestAdminRights:
+    """Kanalga qo'shilganda so'raladigan huquqlar.
+
+    Homiy botni admin qilayotganda aynan shu ro'yxatni ko'radi. Sukut
+    bo'yicha Telegram story joylash va adminlarni ko'tarish huquqlarini
+    so'raydi — yuklovchi botga bularning bittasi ham kerak emas, va ortiqcha
+    so'rov sotuvdagi eng noqulay lahzada savol tug'diradi.
+    """
+
+    async def test_asks_for_nothing(self, bot: Bot, telegram_state: TelegramState) -> None:
+        await BotProfileService.sync_admin_rights(bot)
+
+        sent = [m for m in telegram_state.sent if m.method == "setMyDefaultAdministratorRights"]
+        assert sent, "huquqlar umuman o'rnatilmadi"
+        for call in sent:
+            raw = call.payload["rights"]
+            rights = json.loads(raw) if isinstance(raw, str) else raw
+            granted = [name for name, value in rights.items() if value is True]
+            assert not granted, f"ortiqcha huquq so'raldi: {granted}"
+
+        # Telegram guruh va kanal uchun alohida to'plam saqlaydi. Homiy botni
+        # kanalga qo'shadi, ya'ni faqat guruhni o'rnatish yetarli emas.
+        scopes = {str(call.payload.get("for_channels")) for call in sent}
+        assert len(scopes) == 2, f"ikkala doira ham o'rnatilmadi: {scopes}"
+
+    async def test_a_failure_does_not_stop_the_bot(
+        self, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        telegram_state.fail("setMyDefaultAdministratorRights", code=400, description="Bad")
+        await BotProfileService.sync_admin_rights(bot)
