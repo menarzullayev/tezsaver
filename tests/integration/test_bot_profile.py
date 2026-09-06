@@ -8,6 +8,7 @@ bilishning yo'li yo'q edi.
 from __future__ import annotations
 
 import json
+from typing import ClassVar
 
 import pytest
 from aiogram import Bot
@@ -78,3 +79,46 @@ class TestCommandMenu:
         """Menyusiz bot ham ishlaydi — bu yiqilish sababi emas."""
         telegram_state.fail("setMyCommands", code=400, description="Bad Request")
         await BotProfileService(Translator(settings_service)).sync_commands(bot, admin_ids=[ADMIN])
+
+
+class TestDescriptions:
+    """Start bosilishidan oldingi matn.
+
+    `description` — botni birinchi marta ochgan odam ko'radigan yagona matn.
+    U bo'sh bo'lsa ekran quruq qoladi va odam nima olishini bilmaydi.
+    Telegram chegaralari qat'iy: 512 va 120 belgi.
+    """
+
+    LIMITS: ClassVar[dict[str, int]] = {
+        "profile.description": 512,
+        "profile.short_description": 120,
+    }
+
+    @pytest.mark.parametrize("language", ["uz", "ru", "en"])
+    @pytest.mark.parametrize("key", ["profile.description", "profile.short_description"])
+    def test_fits_the_telegram_limit(self, key: str, language: str) -> None:
+        from app.i18n.catalog import CATALOG
+
+        text = CATALOG[language][key]
+        assert text.strip(), f"{language}/{key} bo'sh"
+        assert len(text) <= self.LIMITS[key], f"{language}/{key}: {len(text)} > {self.LIMITS[key]}"
+
+    async def test_both_descriptions_are_sent_for_every_language(
+        self, bot: Bot, settings_service: SettingsService, telegram_state: TelegramState
+    ) -> None:
+        await BotProfileService(Translator(settings_service)).sync_profile(bot)
+
+        long_ = [m for m in telegram_state.sent if m.method == "setMyDescription"]
+        short = [m for m in telegram_state.sent if m.method == "setMyShortDescription"]
+        languages = await Translator(settings_service).available()
+
+        # Har til + tilsiz zaxira ro'yxat.
+        assert len(long_) == len(languages) + 1
+        assert len(short) == len(languages) + 1
+        assert all(str(m.payload.get("description") or "").strip() for m in long_)
+
+    async def test_a_telegram_failure_does_not_stop_the_bot(
+        self, bot: Bot, settings_service: SettingsService, telegram_state: TelegramState
+    ) -> None:
+        telegram_state.fail("setMyDescription", code=400, description="Bad Request")
+        await BotProfileService(Translator(settings_service)).sync_profile(bot)

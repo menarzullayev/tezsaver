@@ -64,6 +64,12 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "cmd.tarix": "Yuklaganlarim",
         "cmd.sozlamalar": "Sifat va til",
         "cmd.pro": "PRO — gate va reklamasiz",
+        "profile.description": (
+            "Ijtimoiy tarmoqlardan video va musiqani yuklab beradi.\n\n✓ Suv belgisiz, original sifatda\n✓ 2 GB gacha fayl\n✓ Sifatni o'zingiz tanlaysiz — 360p dan 1080p gacha yoki faqat audio\n✓ Instagram karuseli to'liq: barcha rasm va videolar\n✓ Yuklaganlaringiz tarixda qoladi, qayta yuklash bepul\n\nYouTube · Instagram · Facebook · X · VK · Pinterest\n\nHavolani tashlang — tamom."
+        ),
+        "profile.short_description": (
+            "Video va musiqa yuklovchi. Suv belgisiz, 2 GB gacha, sifat tanlash bilan. YouTube, Instagram va boshqalar."
+        ),
         "help.text": (
             "<b>Qanday ishlataman?</b>\n\n"
             "Havolani shunchaki yuboring. Sifatni tanlaysiz — men yuklab beraman.\n\n"
@@ -214,6 +220,12 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "cmd.tarix": "Мои загрузки",
         "cmd.sozlamalar": "Качество и язык",
         "cmd.pro": "PRO — без подписок и рекламы",
+        "profile.description": (
+            "Скачивает видео и музыку из соцсетей.\n\n✓ Без водяных знаков, в оригинальном качестве\n✓ Файлы до 2 ГБ\n✓ Качество выбираете сами — от 360p до 1080p или только звук\n✓ Карусель Instagram целиком: все фото и видео\n✓ История сохраняется, повторная загрузка бесплатна\n\nYouTube · Instagram · Facebook · X · VK · Pinterest\n\nПришлите ссылку — и всё."
+        ),
+        "profile.short_description": (
+            "Загрузчик видео и музыки. Без водяных знаков, до 2 ГБ, с выбором качества. YouTube, Instagram и другие."
+        ),
         "help.text": (
             "<b>Как пользоваться?</b>\n\n"
             "Просто отправьте ссылку. Выберите качество — я скачаю.\n\n"
@@ -357,6 +369,12 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "cmd.tarix": "My downloads",
         "cmd.sozlamalar": "Quality and language",
         "cmd.pro": "PRO — no gate, no ads",
+        "profile.description": (
+            "Downloads video and music from social networks.\n\n✓ No watermarks, original quality\n✓ Files up to 2 GB\n✓ You pick the quality — 360p to 1080p, or audio only\n✓ Full Instagram carousels: every photo and video\n✓ History is kept, re-downloads are free\n\nYouTube · Instagram · Facebook · X · VK · Pinterest\n\nSend a link — that's it."
+        ),
+        "profile.short_description": (
+            "Video and music downloader. No watermarks, up to 2 GB, with quality choice. YouTube, Instagram and more."
+        ),
         "help.text": (
             "<b>How to use</b>\n\n"
             "Just send a link. Pick a quality and I will download it.\n\n"

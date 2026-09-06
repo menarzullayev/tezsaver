@@ -281,6 +281,9 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
             | "sendChatAction"
             | "deleteMessage"
             | "setMyCommands"
+            | "setMyDescription"
+            | "setMyShortDescription"
+            | "setChatMenuButton"
             | "answerPreCheckoutQuery"
         ):
             state.sent.append(SentMessage(method, int(payload.get("chat_id", 0)), payload, 0))

@@ -102,10 +102,12 @@ async def run() -> None:
     await container.extractor.sweep_temp_files()
 
     dynamic = await container.settings.get_list("service.admin_ids")
-    await BotProfileService(container.translator).sync_commands(
+    profile = BotProfileService(container.translator)
+    await profile.sync_commands(
         bot,
         admin_ids=sorted({*bootstrap.BOOTSTRAP_ADMIN_IDS, *(int(i) for i in dynamic)}),
     )
+    await profile.sync_profile(bot)
 
     dispatcher = build_dispatcher(container)
     logger.info("TezSaver ishga tushmoqda (muhit: {})", bootstrap.APP_ENV)
