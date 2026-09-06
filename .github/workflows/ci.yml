@@ -77,7 +77,11 @@ jobs:
         # eski trace usulidan tezroq va natija bir xil.
         env:
           COVERAGE_CORE: sysmon
-        run: pytest -q -n 4 --cov=app --cov-report=term-missing
+        # `--cov-fail-under` shart: usiz qamrov soni chop etiladi va hech
+        # narsani to'xtatmaydi — ya'ni har push'da yarim daqiqa hech kim
+        # o'qimaydigan raqam uchun ketadi. Chegara hozirgi darajadan pastroq:
+        # maqsad o'sishni majburlash emas, qulashni tutish.
+        run: pytest -q -n 4 --cov=app --cov-report=term-missing --cov-fail-under=85
 
       - name: Testlar (tez)
         if: matrix.python-version != '3.12'

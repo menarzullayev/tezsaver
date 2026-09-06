@@ -114,9 +114,11 @@ def _worker_redis_url() -> str:
     o'chirib yuborardi — va bu tasodifiy, takrorlanmaydigan yiqilishlarga
     olib kelardi.
 
-    Redis'da sukut bo'yicha 16 ta baza bor (0-15). Ishchilar 15 dan pastga
-    qarab taqsimlanadi; chegaradan oshsa asosiy bazaga qaytamiz, chunki
-    noto'g'ri baza raqami butun to'plamni yiqitardi.
+    Redis'da sukut bo'yicha 16 ta baza bor (0-15), ishchilar esa 15 dan
+    pastga qarab taqsimlanadi. Undan ko'p ishchi so'ralsa **xato beriladi**:
+    umumiy bazaga qaytish testlarni jimgina buzardi — o'lchandi, 24 ishchi
+    bilan 11 ta test tasodifiy yiqildi. Aniq xabar bunday holatda ancha
+    foydaliroq.
     """
     worker = os.getenv("PYTEST_XDIST_WORKER", "")
     if not worker.startswith("gw"):
@@ -126,7 +128,13 @@ def _worker_redis_url() -> str:
     if not current.isdigit():
         return _BASE_REDIS_URL
     db = int(current) - index
-    return f"{base}/{db}" if 0 <= db <= 15 else _BASE_REDIS_URL
+    if db < 0:
+        raise RuntimeError(
+            f"pytest-xdist ishchisi {worker} uchun alohida Redis bazasi yo'q "
+            f"(mavjud: {int(current) + 1} ta). Ishchilar sonini kamaytiring: "
+            f"pytest -n {int(current) + 1}"
+        )
+    return f"{base}/{db}"
 
 
 TEST_REDIS_URL = _worker_redis_url()
