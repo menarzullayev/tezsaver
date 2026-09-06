@@ -22,15 +22,22 @@ def upgrade() -> None:
     """Upgrade schema."""
     # `SET NULL`: taklif qilgan odam o'chirilsa, taklif qilinganlar
     # yo'qolmasligi kerak — ular mustaqil foydalanuvchilar.
+    #
+    # FK faqat SQLite'dan tashqarida: SQLite `ALTER TABLE` bilan constraint
+    # qo'sha olmaydi, `batch_alter_table` esa `users` ni DROP+RENAME bilan
+    # qayta quradi va CASCADE bola qatorlarni o'chirib yuboradi. SQLite bu
+    # yerda faqat testda ishlatiladi, ishlab chiqarish MySQL'da.
     op.add_column("users", sa.Column("invited_by", sa.BigInteger(), nullable=True))
     op.create_index("ix_users_invited_by", "users", ["invited_by"])
-    op.create_foreign_key(
-        "fk_users_invited_by", "users", "users", ["invited_by"], ["id"], ondelete="SET NULL"
-    )
+    if op.get_bind().dialect.name != "sqlite":
+        op.create_foreign_key(
+            "fk_users_invited_by", "users", "users", ["invited_by"], ["id"], ondelete="SET NULL"
+        )
 
 
 def downgrade() -> None:
     """Downgrade schema."""
-    op.drop_constraint("fk_users_invited_by", "users", type_="foreignkey")
+    if op.get_bind().dialect.name != "sqlite":
+        op.drop_constraint("fk_users_invited_by", "users", type_="foreignkey")
     op.drop_index("ix_users_invited_by", table_name="users")
     op.drop_column("users", "invited_by")

@@ -30,6 +30,20 @@ def _database_url() -> str:
     return BootstrapSettings().DB_URL
 
 
+def _skip_sqlite_foreign_keys(
+    _object: object, _name: str | None, type_: str, _reflected: bool, _compare_to: object
+) -> bool:
+    """SQLite'da tashqi kalitlarni solishtirmaydi.
+
+    SQLite `ALTER TABLE` bilan constraint qo'sha olmaydi va `users` kabi ota
+    jadvalni `batch_alter_table` bilan qayta qurish CASCADE orqali bola
+    qatorlarni o'chiradi. Ya'ni SQLite'da FK farqi migratsiya bilan
+    tuzatilmaydi — uni `alembic check` ga solishtirtirish faqat testni
+    yiqitadi. Ishlab chiqarish MySQL'da, u yerda solishtiruv to'liq qoladi.
+    """
+    return type_ != "foreign_key_constraint"
+
+
 def run_migrations_offline() -> None:
     """SQL skriptini generatsiya qilish (bazaga ulanmasdan)."""
     context.configure(
@@ -39,6 +53,9 @@ def run_migrations_offline() -> None:
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
         compare_server_default=True,
+        include_object=(
+            _skip_sqlite_foreign_keys if _database_url().startswith("sqlite") else None
+        ),
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -51,6 +68,7 @@ def do_run_migrations(connection: Connection) -> None:
         target_metadata=target_metadata,
         compare_type=True,
         compare_server_default=True,
+        include_object=(_skip_sqlite_foreign_keys if connection.dialect.name == "sqlite" else None),
     )
     with context.begin_transaction():
         context.run_migrations()

@@ -209,7 +209,14 @@ class TestSoak:
     async def test_repeated_cycles_do_not_grow_memory(
         self, cache_service: CacheService, settings_service: SettingsService
     ) -> None:
-        """20 sikl, har birida 100 amal — obyektlar soni barqaror qolishi kerak."""
+        """20 sikl, har birida 40 amal — obyektlar soni barqaror qolishi kerak.
+
+        Ilgari 100 ta edi va CI'da pool navbati `pool_timeout` dan oshib
+        ketardi: har bir `lookup` o'z sessiyasini ochadi va hit'da `hits` ni
+        yozadi, SQLite esa yozuvni ketma-ket bajaradi. Bu yerda o'lchanayotgan
+        narsa parallellik emas, sikllar bo'ylab xotira o'sishi — parallellik
+        uchun `TestSpike` bor.
+        """
         await cache_service.store(
             platform="instagram", media_id="soak", quality="720p", file_id="F"
         )
@@ -219,7 +226,7 @@ class TestSoak:
 
         for _ in range(20):
             await asyncio.gather(
-                *(cache_service.lookup("instagram", "soak", "720p") for _ in range(100))
+                *(cache_service.lookup("instagram", "soak", "720p") for _ in range(40))
             )
             await settings_service.get("gate.slots")
 
