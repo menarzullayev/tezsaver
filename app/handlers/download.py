@@ -1096,6 +1096,49 @@ def _error_text(exc: TezSaverError, t: BoundTranslator) -> str:
     return t(exc.message_key, **context)
 
 
+async def handle_demo(
+    callback: CallbackQuery,
+    container: Container,
+    user: User,
+    is_pro: bool,
+    t: BoundTranslator,
+) -> None:
+    """`/start` ekranidagi "namunani ko'rish" tugmasi.
+
+    Namuna gate'dan o'tkazilmaydi: bu botning nima qilishini **ko'rsatuvchi**
+    harakat, va birinchi tanishuvda to'siq qo'yish uni ma'nosiz qiladi. Birinchi
+    bosishdan keyin fayl keshda qoladi, ya'ni keyingilari `file_id` bilan
+    darhol va bepul keladi.
+    """
+    if not isinstance(callback.message, Message):
+        await callback.answer()
+        return
+
+    url = (await container.settings.get_str("ui.demo_url")).strip()
+    if not url:
+        await callback.answer()
+        return
+
+    try:
+        parsed = url_parser.parse(url)
+    except TezSaverError:
+        logger.warning("Namuna havolasi noto'g'ri: {}", url)
+        await callback.answer(t("error.unknown"), show_alert=True)
+        return
+
+    await callback.answer()
+    notice = await callback.message.answer(t("download.detecting"))
+    await _run_download(
+        notice=notice,
+        container=container,
+        user=user,
+        is_pro=is_pro,
+        t=t,
+        parsed=parsed,
+        quality=await container.settings.get_str("downloader.default_quality"),
+    )
+
+
 async def handle_paid_choice(
     callback: CallbackQuery,
     container: Container,
@@ -1207,5 +1250,6 @@ def build_router() -> Router:
     router.callback_query.register(handle_redownload, F.data.startswith("re:"))
     router.callback_query.register(handle_quality_choice, F.data.startswith("dl:"))
     router.callback_query.register(handle_paid_choice, F.data.startswith("pay:"))
+    router.callback_query.register(handle_demo, F.data == "demo:play")
     router.purchased_paid_media.register(handle_paid_purchase)
     return router

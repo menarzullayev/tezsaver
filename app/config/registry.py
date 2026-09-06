@@ -638,6 +638,17 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=86_400,
     ),
     _spec(
+        key="ui.demo_url",
+        type=SettingType.STR,
+        default="https://youtu.be/wm5CWUjxiyY",
+        category="ui",
+        description=(
+            '"Namunani ko\'rish" tugmasi shu havolani yuklaydi. Birinchi '
+            "bosishdan keyin u keshda qoladi va darhol keladi. "
+            "Bo'sh qoldirilsa tugma ko'rsatilmaydi."
+        ),
+    ),
+    _spec(
         key="ui.progress_interval_seconds",
         type=SettingType.INT,
         default=4,

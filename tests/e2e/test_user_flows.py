@@ -8,6 +8,8 @@ Yagona chegara — Telegram serveri, u ham haqiqiy HTTP server
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from aiogram import Bot, Dispatcher
 from sqlalchemy import select
@@ -44,6 +46,23 @@ async def _prefer_quality(container: Container, tg_id: int, quality: str = "720p
     """
     await container.users.get_or_create(tg_id)
     await container.users.set_quality(tg_id, quality)
+
+
+def _all_buttons(state: TelegramState, chat_id: int) -> dict[str, str]:
+    """Oxirgi klaviaturali xabardan {tugma_matni: callback_data}."""
+    for message in reversed(state.messages_to(chat_id)):
+        markup = message.payload.get("reply_markup")
+        if not markup:
+            continue
+        data = json.loads(markup) if isinstance(markup, str) else markup
+        buttons = {
+            b.get("text", ""): b.get("callback_data", "")
+            for row in data.get("inline_keyboard", [])
+            for b in row
+        }
+        if buttons:
+            return buttons
+    return {}
 
 
 class TestOnboarding:
@@ -91,11 +110,40 @@ class TestOnboarding:
         await dispatcher.feed_update(bot, make_message("/start", tg_id=USER))
         assert any("Salom" in text for text in _texts(telegram_state, USER))
 
-    async def test_help_command_answers(
+    async def test_help_explains_rather_than_lists_commands(
         self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
     ) -> None:
+        """Buyruqlar endi Telegram menyusida — ularni takrorlash joyni yeydi.
+
+        `/help` o'rniga foydalanuvchi biladigan narsalarni aytishi kerak:
+        chegara, sifat, nima ishlamasligi mumkin.
+        """
         await dispatcher.feed_update(bot, make_message("/help", tg_id=USER))
-        assert any("/start" in text for text in _texts(telegram_state, USER))
+        page = " ".join(_texts(telegram_state, USER))
+
+        assert "2 GB" in page, "hajm chegarasi aytilmadi"
+        assert "1080p" in page, "sifat variantlari aytilmadi"
+        assert "Ishlamayaptimi" in page, "nosozlik bo'limi yo'q"
+        assert "/tarix" not in page, "buyruqlar ro'yxati menyuni takrorlaydi"
+
+    async def test_start_offers_something_to_do(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Yangi odam havola qidirib ketmasligi kerak."""
+        await container.users.get_or_create(USER + 77)
+        await container.users.set_language(USER + 77, "uz")
+
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=USER + 77))
+
+        buttons = _all_buttons(telegram_state, USER + 77)
+        assert "demo:play" in buttons.values(), f"namuna tugmasi yo'q: {buttons}"
+        assert any("youtu.be" in t for t in _texts(telegram_state, USER + 77)), (
+            "misol havola ko'rsatilmadi"
+        )
 
 
 class TestDownloadFromCache:

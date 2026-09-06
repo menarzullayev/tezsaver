@@ -11,7 +11,7 @@ from app.config.registry import PLATFORM_LABELS
 from app.core.container import Container
 from app.i18n.catalog import CATALOG
 from app.i18n.translator import BoundTranslator
-from app.keyboards.common import language_keyboard
+from app.keyboards.common import language_keyboard, start_keyboard
 from app.models.user import User
 
 
@@ -29,9 +29,11 @@ async def handle_start(
             return
 
     platforms = await _platform_labels(container)
+    demo = bool((await container.settings.get_str("ui.demo_url")).strip())
     await message.answer(
         t("start.greeting", name=user.full_name or "", platforms=platforms),
         parse_mode="HTML",
+        reply_markup=start_keyboard(t, demo=demo),
     )
 
 

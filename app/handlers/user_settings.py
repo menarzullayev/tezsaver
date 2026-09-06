@@ -35,6 +35,24 @@ async def open_settings(
     )
 
 
+async def open_settings_button(
+    callback: CallbackQuery, container: Container, user: User, t: BoundTranslator
+) -> None:
+    """`/start` ekranidagi tugmadan sozlamalarni ochadi."""
+    if isinstance(callback.message, Message):
+        await open_settings(callback.message, container, user, t)
+    await callback.answer()
+
+
+async def show_history_button(
+    callback: CallbackQuery, container: Container, user: User, t: BoundTranslator
+) -> None:
+    """`/start` ekranidagi tugmadan tarixni ochadi."""
+    if isinstance(callback.message, Message):
+        await show_history(callback.message, container, user, t)
+    await callback.answer()
+
+
 async def ask_quality(callback: CallbackQuery, container: Container, t: BoundTranslator) -> None:
     """Standart sifatni tanlash."""
     qualities = await container.settings.get_list("downloader.offered_qualities")
@@ -147,6 +165,8 @@ def build_router() -> Router:
     """
     router = Router(name="user_settings")
     router.message.register(open_settings, Command("sozlamalar", "settings"))
+    router.callback_query.register(open_settings_button, F.data == "set:open")
+    router.callback_query.register(show_history_button, F.data == "hist:open")
     router.callback_query.register(ask_quality, F.data == "set:quality")
     router.callback_query.register(save_quality, F.data.startswith("setq:"))
     router.callback_query.register(ask_language, F.data == "set:language")

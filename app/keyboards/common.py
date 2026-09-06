@@ -13,6 +13,24 @@ from app.i18n.translator import BoundTranslator
 from app.services.gate_service import GateChannel
 
 
+def start_keyboard(t: BoundTranslator, *, demo: bool) -> InlineKeyboardMarkup | None:
+    """`/start` ostidagi tugmalar.
+
+    Namuna alohida qatorda: u yagona "botni ko'rsatadigan" harakat, qolgan
+    uchtasi esa buyruqlar menyusida ham bor — shuning uchun ular pastda va
+    kichikroq ahamiyatda turadi.
+    """
+    builder = InlineKeyboardBuilder()
+    if demo:
+        builder.row(InlineKeyboardButton(text=t("start.demo_button"), callback_data="demo:play"))
+    builder.row(
+        InlineKeyboardButton(text=t("start.history_button"), callback_data="hist:open"),
+        InlineKeyboardButton(text=t("start.settings_button"), callback_data="set:open"),
+    )
+    builder.row(InlineKeyboardButton(text=t("gate.pro_button"), callback_data="pro:open"))
+    return builder.as_markup()
+
+
 def language_keyboard(languages: list[str], names: dict[str, str]) -> InlineKeyboardMarkup:
     """Til tanlash klaviaturasi."""
     builder = InlineKeyboardBuilder()

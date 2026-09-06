@@ -54,11 +54,12 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         # --- Umumiy ---
         "lang.name": "🇺🇿 O'zbekcha",
         "start.greeting": (
-            "Salom, {name}!\n\n"
-            "Menga havola yuboring — video yoki musiqani yuklab beraman.\n\n"
-            "Qo'llab-quvvatlanadi: {platforms}"
+            "Salom, {name}!\n\nHavolani shu yerga tashlang — video yoki musiqani yuklab beraman.\n\nMasalan: <code>https://youtu.be/wm5CWUjxiyY</code>\n\n{platforms}"
         ),
         "start.choose_language": "Tilni tanlang:",
+        "start.demo_button": "▶️ Namunani ko'rish",
+        "start.history_button": "🕘 Tarix",
+        "start.settings_button": "⚙️ Sozlamalar",
         "cmd.start": "Boshlash",
         "cmd.help": "Yordam va qo'llab-quvvatlanadigan platformalar",
         "cmd.tarix": "Yuklaganlarim",
@@ -71,14 +72,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Video va musiqa yuklovchi. Suv belgisiz, 2 GB gacha, sifat tanlash bilan. YouTube, Instagram va boshqalar."
         ),
         "help.text": (
-            "<b>Qanday ishlataman?</b>\n\n"
-            "Havolani shunchaki yuboring. Sifatni tanlaysiz — men yuklab beraman.\n\n"
-            "<b>Buyruqlar</b>\n"
-            "/start — boshlash\n"
-            "/tarix — yuklashlar tarixi\n"
-            "/sozlamalar — sifat va til\n"
-            "/pro — cheklovsiz foydalanish\n"
-            "/help — shu yordam"
+            "<b>Havolani yuboring — tamom.</b>\nSifatni tanlaysiz, men yuklab beraman.\n\n<b>Bilish foydali</b>\n• 2 GB gacha fayl yuboriladi\n• Sifat: 360p dan 1080p gacha yoki faqat audio\n• Instagram karuseli to'liq keladi — barcha rasm va videolar\n• Bir marta yuklangan fayl keyingi safar darhol keladi\n• Havola gap ichida bo'lsa ham, forward qilingan postda ham ishlaydi\n\n<b>Ishlamayaptimi?</b>\n• Yopiq akkaunt yoki o'chirilgan post — yuklab bo'lmaydi\n• TikTok O'zbekistonda tarmoq darajasida bloklangan\n• Juda katta fayl bo'lsa pastroq sifatni tanlang\n\nQo'llab-quvvatlanadi: {platforms}"
         ),
         # --- Yuklash ---
         "download.detecting": "🔎 Havola tekshirilmoqda…",
@@ -212,11 +206,12 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.reject": "❌ Отклонить",
         "lang.name": "🇷🇺 Русский",
         "start.greeting": (
-            "Привет, {name}!\n\n"
-            "Отправьте ссылку — я скачаю видео или музыку.\n\n"
-            "Поддерживаются: {platforms}"
+            "Здравствуйте, {name}!\n\nПришлите ссылку — скачаю видео или музыку.\n\nНапример: <code>https://youtu.be/wm5CWUjxiyY</code>\n\n{platforms}"
         ),
         "start.choose_language": "Выберите язык:",
+        "start.demo_button": "▶️ Посмотреть пример",
+        "start.history_button": "🕘 История",
+        "start.settings_button": "⚙️ Настройки",
         "cmd.start": "Начать",
         "cmd.help": "Помощь и поддерживаемые платформы",
         "cmd.tarix": "Мои загрузки",
@@ -229,14 +224,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Загрузчик видео и музыки. Без водяных знаков, до 2 ГБ, с выбором качества. YouTube, Instagram и другие."
         ),
         "help.text": (
-            "<b>Как пользоваться?</b>\n\n"
-            "Просто отправьте ссылку. Выберите качество — я скачаю.\n\n"
-            "<b>Команды</b>\n"
-            "/start — начать\n"
-            "/tarix — история загрузок\n"
-            "/sozlamalar — качество и язык\n"
-            "/pro — без ограничений\n"
-            "/help — эта справка"
+            "<b>Пришлите ссылку — и всё.</b>\nВыберете качество, я загружу.\n\n<b>Полезно знать</b>\n• Файлы до 2 ГБ\n• Качество: от 360p до 1080p или только звук\n• Карусель Instagram приходит целиком — все фото и видео\n• Уже загруженный файл в следующий раз приходит мгновенно\n• Ссылка работает и внутри текста, и в пересланном посте\n\n<b>Не работает?</b>\n• Закрытый аккаунт или удалённый пост — скачать нельзя\n• TikTok заблокирован на сетевом уровне в Узбекистане\n• Если файл слишком большой — выберите качество ниже\n\nПоддерживаются: {platforms}"
         ),
         "download.detecting": "🔎 Проверяю ссылку…",
         "download.queued": "⏳ В очереди…",
@@ -363,11 +351,12 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.reject": "❌ Reject",
         "lang.name": "🇬🇧 English",
         "start.greeting": (
-            "Hi, {name}!\n\n"
-            "Send me a link and I will download the video or music.\n\n"
-            "Supported: {platforms}"
+            "Hello, {name}!\n\nSend me a link — I'll download the video or the audio.\n\nFor example: <code>https://youtu.be/wm5CWUjxiyY</code>\n\n{platforms}"
         ),
         "start.choose_language": "Choose your language:",
+        "start.demo_button": "▶️ See an example",
+        "start.history_button": "🕘 History",
+        "start.settings_button": "⚙️ Settings",
         "cmd.start": "Start",
         "cmd.help": "Help and supported platforms",
         "cmd.tarix": "My downloads",
@@ -380,14 +369,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Video and music downloader. No watermarks, up to 2 GB, with quality choice. YouTube, Instagram and more."
         ),
         "help.text": (
-            "<b>How to use</b>\n\n"
-            "Just send a link. Pick a quality and I will download it.\n\n"
-            "<b>Commands</b>\n"
-            "/start — begin\n"
-            "/tarix — download history\n"
-            "/sozlamalar — quality and language\n"
-            "/pro — unlimited access\n"
-            "/help — this help"
+            "<b>Send a link — that's it.</b>\nYou pick the quality, I do the rest.\n\n<b>Worth knowing</b>\n• Files up to 2 GB\n• Quality: 360p to 1080p, or audio only\n• Instagram carousels arrive whole — every photo and video\n• Anything downloaded once comes back instantly next time\n• Links work inside a sentence and in forwarded posts\n\n<b>Not working?</b>\n• Private accounts and deleted posts cannot be fetched\n• TikTok is blocked at the network level in Uzbekistan\n• If a file is too large, pick a lower quality\n\nSupported: {platforms}"
         ),
         "download.detecting": "🔎 Checking the link…",
         "download.queued": "⏳ Queued…",
