@@ -1,6 +1,6 @@
 # Professional darajaga chiqish — holat
 
-> Tuzildi 2026-09-05, bajarildi 2026-09-06 (52 commit, 1068 test).
+> Tuzildi 2026-09-05, bajarildi 2026-09-06 (56 commit, 1099 test).
 > Manba: Bot API changelog (8.3 → 10.3), `/home/nsn/Telegram` dagi qo'shni
 > loyihalar tahlili, TezSaver kodini o'lchash.
 
@@ -90,6 +90,9 @@ harakat talab qiladi.
 | Qaytarish obunani ham to'xtatadi (`editUserStarSubscription`). Ilgari pul qaytib, **keyingi oy yana yechilardi**. | `56bebf6` |
 | `sponsors.py` qamrovi 70% → 92%: to'rtta handler umuman sinalmagan edi. | `e597d19` |
 | Taklif havolasi bir tegishda nusxalanadi (`CopyTextButton`) va ulashiladi. | `6a46d61` |
+| `user_settings.py` 72% → 93%: tugma bilan ochiladigan ekranlar sinalmagan edi. | `8fde6e5` |
+| `run()` dan `startup()` ajratildi — ishga tushish ketma-ketligi endi haqiqiy komponentlar bilan sinaladi (`main.py` 62% → 84%). | `9fdc73b` |
+| `download.py` 75% → 81%: qayta urinish, namuna va pullik tanlov tugmalari **hech qachon bosilmagan** edi. | `36bf738` |
 
 **Ikkita tuzoq** (ikkalasi ham jimgina noto'g'ri ishlagan bo'lardi):
 
@@ -125,6 +128,12 @@ Uchalasi ham **integratsiya** nuqsoni: qismlar to'g'ri, ulanish noto'g'ri.
    yoki admin bo'lmagan bot bazaga tushsa, `getChatMember` "chat not found"
    beradi va **hech kim** hech narsa yuklay olmaydi. Bunday holatda
    `my_chat_member` ham kelmaydi, ya'ni o'z-o'zidan tuzalmaydi (`ee7c752`).
+
+5. **Kutish xabarini yangilash butun yuklashni yiqitardi.** Telegram matn
+   va klaviatura aynan bir xil bo'lsa `edit_text` ni xato bilan rad etadi.
+   `_set_notice` aynan shu uchun yozilgan, lekin **to'qqizta** boshqa chaqiruv
+   uni chetlab o'tardi — jumladan fayl allaqachon yuklab bo'lingandan keyin
+   ishlaydigani. Yangi test tugmani bosganda ochildi (`36bf738`).
 
 4. **`/help` foydalanuvchiga `{platforms}` so'zini ko'rsatardi.** Xato
    xabarlarida bu `d30d343` da tuzatilgan edi, lekin `/help` handleri
