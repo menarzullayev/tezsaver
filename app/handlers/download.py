@@ -96,13 +96,19 @@ async def handle_link(
             # noto'g'ri bo'lardi. Foydalanuvchi nima bo'lganini bilishi kerak.
             assert prepared.parsed is not None
             platforms = await _platform_labels(container)
-            await notice.edit_text(
-                t(
-                    "error.platform_disabled",
-                    platform=prepared.parsed.platform.capitalize(),
-                    platforms=platforms,
-                )
+            text = t(
+                "error.platform_disabled",
+                platform=prepared.parsed.platform.capitalize(),
+                platforms=platforms,
             )
+            # Ba'zi platformalar bizning qaror bilan emas, tashqi sabab bilan
+            # o'chirilgan. Sababni aytmasak foydalanuvchi buni botning
+            # kamchiligi deb o'ylaydi.
+            note_key = f"platform_note.{prepared.parsed.platform}"
+            note = t(note_key)
+            if note != note_key:
+                text = f"{text}\n\n{note}"
+            await notice.edit_text(text)
             return
         case Outcome.GATE_REQUIRED:
             assert prepared.parsed is not None

@@ -91,3 +91,49 @@ class TestDisabledPlatform:
         await dispatcher.feed_update(bot, make_message("https://example.com/video/1", tg_id=USER))
         texts = " ".join(_texts(telegram_state, USER))
         assert "tanimadim" in texts
+
+
+class TestBlockedPlatformExplainsItself:
+    """O'chirilgan platformaning sababi aytilishi kerak.
+
+    TikTok O'zbekistonda tarmoq darajasida bloklangan — bu bizning
+    qarorimiz emas. Sababsiz xabar foydalanuvchiga botning kamchiligi bo'lib
+    ko'rinadi va ishonchni yo'qotadi.
+    """
+
+    async def test_tiktok_says_why(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("platforms.enabled", ["youtube", "instagram"])
+
+        await dispatcher.feed_update(
+            bot, make_message("https://www.tiktok.com/@user/video/123456789", tg_id=7_700_001)
+        )
+
+        page = " ".join(
+            str(m.payload.get("text") or "") for m in telegram_state.messages_to(7_700_001)
+        )
+        assert "TikTok" in page
+        assert "tarmoq darajasida" in page, f"sabab aytilmadi: {page[:200]}"
+
+    async def test_a_platform_without_a_note_stays_plain(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Izohi yo'q platforma uchun ortiqcha matn qo'shilmasin."""
+        await container.settings.set("platforms.enabled", ["youtube"])
+
+        await dispatcher.feed_update(bot, make_message("https://vk.com/video-1_2", tg_id=7_700_002))
+
+        page = " ".join(
+            str(m.payload.get("text") or "") for m in telegram_state.messages_to(7_700_002)
+        )
+        assert "⏸" in page
+        assert "platform_note" not in page, "kalit matn bo'lib chiqib ketdi"

@@ -123,6 +123,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.subscription_required": "⚠️ Avval homiy kanallarga obuna bo'ling.",
         "error.payment_failed": "❌ To'lov amalga oshmadi.",
         "error.maintenance": "🛠 Texnik ishlar olib borilmoqda. Birozdan so'ng qayting.",
+        "platform_note.tiktok": "⚠️ TikTok O'zbekistonda tarmoq darajasida bloklangan — bu bizning kamchiligimiz emas. Blok ochilishi bilan qaytaramiz.",
         "error.platform_disabled": (
             "⏸ {platform} hozircha o'chirib qo'yilgan.\n\nHozir ishlaydi: {platforms}"
         ),
@@ -276,6 +277,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.subscription_required": "⚠️ Сначала подпишитесь на каналы спонсоров.",
         "error.payment_failed": "❌ Платёж не прошёл.",
         "error.maintenance": "🛠 Ведутся технические работы. Зайдите позже.",
+        "platform_note.tiktok": "⚠️ TikTok заблокирован на сетевом уровне в Узбекистане — это не ограничение бота. Вернём, как только блокировку снимут.",
         "error.platform_disabled": (
             "⏸ {platform} временно отключён.\n\nСейчас доступны: {platforms}"
         ),
@@ -425,6 +427,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.subscription_required": "⚠️ Please subscribe to the sponsor channels first.",
         "error.payment_failed": "❌ Payment failed.",
         "error.maintenance": "🛠 Maintenance in progress. Please come back later.",
+        "platform_note.tiktok": "⚠️ TikTok is blocked at the network level in Uzbekistan — not a limitation of this bot. It returns as soon as the block lifts.",
         "error.platform_disabled": (
             "⏸ {platform} is currently disabled.\n\nAvailable now: {platforms}"
         ),
