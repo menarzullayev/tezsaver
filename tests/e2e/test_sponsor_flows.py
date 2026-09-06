@@ -14,7 +14,12 @@ from app.core.container import Container
 from app.models.sponsor import Placement
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.telegram_server import TelegramState
-from tests.support.updates import make_callback, make_message
+from tests.support.updates import (
+    make_callback,
+    make_chat_member,
+    make_message,
+    make_my_chat_member,
+)
 
 pytestmark = [pytest.mark.e2e, pytest.mark.requires_redis]
 
@@ -367,3 +372,238 @@ class TestExpiryNotice:
             for m in telegram_state.messages_to(BOOTSTRAP_ADMIN_ID)
             if "muddati tugadi" in str(m.payload.get("text") or "")
         ]
+
+
+class TestChannelMode:
+    """`/kanal_rejimi` — kirish so'rovlarini kim tasdiqlaydi.
+
+    Kanal "so'rov bilan" rejimida bo'lsa va hech kim tasdiqlamasa, gate
+    **hech qachon** o'tmaydi va o'sha homiy sloti umuman ishlamaydi.
+    """
+
+    async def test_switching_to_manual_and_back(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        channel_id = await _create_channel(dispatcher, bot, container)
+
+        await dispatcher.feed_update(
+            bot, make_message(f"/kanal_rejimi {channel_id} | qo'lda", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert not await container.gate.should_auto_approve(CHANNEL_CHAT)
+
+        await dispatcher.feed_update(
+            bot, make_message(f"/kanal_rejimi {channel_id} | avto", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert await container.gate.should_auto_approve(CHANNEL_CHAT)
+
+    async def test_bad_arguments_show_usage(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        telegram_state.sent.clear()
+        await dispatcher.feed_update(
+            bot, make_message("/kanal_rejimi nonsense", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert any("/kanal_rejimi" in t for t in _texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+    async def test_unknown_mode_shows_usage(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        channel_id = await _create_channel(dispatcher, bot, container)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(
+            bot, make_message(f"/kanal_rejimi {channel_id} | maybe", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert any("/kanal_rejimi" in t for t in _texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+    async def test_unknown_channel_is_reported(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        telegram_state.sent.clear()
+        await dispatcher.feed_update(
+            bot, make_message("/kanal_rejimi 99999 | avto", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert _texts(telegram_state, BOOTSTRAP_ADMIN_ID), "javob berilmadi"
+
+    async def test_non_admin_is_ignored(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        channel_id = await _create_channel(dispatcher, bot, container)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(
+            bot, make_message(f"/kanal_rejimi {channel_id} | qo'lda", tg_id=USER)
+        )
+        assert await container.gate.should_auto_approve(CHANNEL_CHAT), "admin bo'lmagan o'zgartirdi"
+
+
+class TestBotLosesChannelAccess:
+    """Bot kanaldan chiqarilishi — **hamma uchun** to'liq to'xtash holati.
+
+    Bot admin bo'lmasa `getChatMember` "chat not found" beradi, ya'ni
+    yuklashni faqat o'sha homiyning emas, hech kimning iloji qolmaydi. Bot
+    yiqilmagani uchun bu jimgina sodir bo'ladi.
+    """
+
+    async def test_removal_takes_the_channel_out_of_the_gate(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await _setup_slot(dispatcher, bot, container)
+        assert await container.gate.active_channels()
+
+        await dispatcher.feed_update(
+            bot, make_my_chat_member(chat_id=CHANNEL_CHAT, status="kicked")
+        )
+        assert not await container.gate.active_channels(), "kanal gate'da qoldi"
+
+    async def test_demotion_to_member_counts_as_losing_access(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Kanalda a'zolikni faqat admin o'qiy oladi."""
+        await _setup_slot(dispatcher, bot, container)
+
+        await dispatcher.feed_update(
+            bot, make_my_chat_member(chat_id=CHANNEL_CHAT, status="member")
+        )
+        assert not await container.gate.active_channels()
+
+    async def test_admins_are_told(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await _setup_slot(dispatcher, bot, container)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_my_chat_member(chat_id=CHANNEL_CHAT, status="left"))
+        alerts = _texts(telegram_state, BOOTSTRAP_ADMIN_ID)
+        assert any("huquqini yo'qotdi" in text for text in alerts), f"ogohlantirish yo'q: {alerts}"
+
+    async def test_unrelated_channel_is_ignored(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Bot boshqa guruhlarda ham admin bo'lishi mumkin."""
+        await _setup_slot(dispatcher, bot, container)
+
+        await dispatcher.feed_update(bot, make_my_chat_member(chat_id=-1009999999, status="left"))
+        assert await container.gate.active_channels(), "begona kanal bizinikini o'chirdi"
+
+
+class TestMembershipLeaves:
+    async def test_leaving_is_recorded_for_the_report(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Usiz odam kesh eskirgunicha obunachi bo'lib sanalardi."""
+        await _setup_slot(dispatcher, bot, container)
+        await container.cache.store(
+            platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="X"
+        )
+        await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
+        token = _gate_token(telegram_state, USER)
+        telegram_state.set_member(CHANNEL_CHAT, USER)
+        await dispatcher.feed_update(bot, make_callback(f"gate:check:{token}", tg_id=USER))
+
+        await dispatcher.feed_update(
+            bot, make_chat_member(chat_id=CHANNEL_CHAT, tg_id=USER, status="left")
+        )
+
+        placements = await container.sponsors.list_placements()
+        report = await container.sponsors.report(placements[0].placement_id)
+        assert report is not None
+        assert report.churned == 1, "chiqib ketish yozilmadi"
+
+    async def test_unrelated_channel_leaves_are_ignored(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await _setup_slot(dispatcher, bot, container)
+        await dispatcher.feed_update(
+            bot, make_chat_member(chat_id=-1009999999, tg_id=USER, status="left")
+        )
+        placements = await container.sponsors.list_placements()
+        report = await container.sponsors.report(placements[0].placement_id)
+        assert report is not None
+        assert report.churned == 0
+
+
+class TestSlotReport:
+    """Homiy bilan gaplashganda ko'rsatiladigan yagona ekran."""
+
+    async def test_report_shows_the_numbers(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await _setup_slot(dispatcher, bot, container)
+        placements = await container.sponsors.list_placements()
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(
+            bot,
+            make_message(f"/slot_hisobot {placements[0].placement_id}", tg_id=BOOTSTRAP_ADMIN_ID),
+        )
+        page = " ".join(_texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+        # Homiy bilan gaplashganda kerak bo'ladigan to'rt raqam.
+        assert "Slot #1" in page, page
+        assert "500 000" in page, "narx ko'rsatilmadi"
+        assert "Obunachilar" in page, "obunachi soni yo'q"
+        assert "chiqib ketgan" in page, "churn ko'rsatilmadi"
+
+    async def test_unknown_slot_is_reported(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        telegram_state.sent.clear()
+        await dispatcher.feed_update(
+            bot, make_message("/slot_hisobot 99999", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert _texts(telegram_state, BOOTSTRAP_ADMIN_ID), "javob berilmadi"
+
+    async def test_missing_and_broken_arguments_show_usage(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        for command in ("/slot_hisobot", "/slot_hisobot abc"):
+            telegram_state.sent.clear()
+            await dispatcher.feed_update(bot, make_message(command, tg_id=BOOTSTRAP_ADMIN_ID))
+            assert any("/slot_hisobot" in t for t in _texts(telegram_state, BOOTSTRAP_ADMIN_ID)), (
+                command
+            )
+
+    async def test_non_admin_is_denied(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        await _setup_slot(dispatcher, bot, container)
+        placements = await container.sponsors.list_placements()
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(
+            bot, make_message(f"/slot_hisobot {placements[0].placement_id}", tg_id=USER)
+        )
+        page = " ".join(_texts(telegram_state, USER))
+        assert "Slot #1" not in page, "admin bo'lmagan hisobotni ko'rdi"

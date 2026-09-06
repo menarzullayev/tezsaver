@@ -205,6 +205,25 @@ def make_my_chat_member(
     )
 
 
+def make_chat_member(*, chat_id: int, tg_id: int, status: str = "left") -> Update:
+    """`chat_member` — kanaldagi **foydalanuvchi** holati o'zgardi.
+
+    `my_chat_member` dan farqi shu: u botning o'zi haqida, bu esa boshqa
+    odam haqida. Homiy hisobotidagi "chiqib ketganlar" shu yo'ldan yoziladi.
+    """
+    member = make_user(tg_id)
+    return Update(
+        update_id=next(_ids),
+        chat_member=ChatMemberUpdated(
+            chat=Chat(id=chat_id, type="channel", title="Homiy kanali"),
+            from_user=member,
+            date=datetime.now(UTC),
+            old_chat_member=ChatMemberMember(status=ChatMemberStatus.MEMBER, user=member),
+            new_chat_member=_member_for(status, member),
+        ),
+    )
+
+
 def _member_for(status: str, user: TgUser) -> ChatMemberUnion:
     """Holat nomidan tegishli a'zolik obyektini quradi."""
     if status == "member":
