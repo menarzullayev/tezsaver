@@ -87,10 +87,14 @@ class TestMiddleware:
         sent = telegram_state.messages_to(CHAT)[-1]
         assert "<tg-emoji" in str(sent.payload["text"])
 
-    async def test_button_text_is_never_touched(
+    async def test_button_gets_an_icon_field_not_a_tag(
         self, bot: Bot, rich: None, telegram_state: TelegramState
     ) -> None:
-        """Tugmada teg foydalanuvchiga xom matn bo'lib ko'rinardi."""
+        """Tugmada entity yo'q — Telegram alohida `icon_custom_emoji_id` beradi.
+
+        Teg u yerga tushsa foydalanuvchi `<tg-emoji…>` so'zining o'zini
+        o'qigan bo'lardi.
+        """
         markup = InlineKeyboardMarkup(
             inline_keyboard=[[InlineKeyboardButton(text="⭐ Obuna", callback_data="x")]]
         )
@@ -100,7 +104,37 @@ class TestMiddleware:
         assert "<tg-emoji" in str(sent.payload["text"]), "matn bezalmadi"
         raw = str(sent.payload["reply_markup"])
         assert "tg-emoji" not in raw, f"tugmaga teg tushdi: {raw}"
-        assert "⭐ Obuna" in json.loads(raw.replace("'", '"'))["inline_keyboard"][0][0]["text"]
+
+        button = json.loads(raw)["inline_keyboard"][0][0]
+        assert button["icon_custom_emoji_id"] == icon_id("⭐")
+        assert button["text"] == "Obuna", "emoji matndan olib tashlanmadi"
+
+    async def test_button_without_a_known_emoji_is_left_alone(
+        self, bot: Bot, rich: None, telegram_state: TelegramState
+    ) -> None:
+        markup = InlineKeyboardMarkup(
+            inline_keyboard=[[InlineKeyboardButton(text="🫠 nomalum", callback_data="x")]]
+        )
+        await bot.send_message(chat_id=CHAT, text="salom", reply_markup=markup)
+
+        raw = str(telegram_state.messages_to(CHAT)[-1].payload["reply_markup"])
+        button = json.loads(raw)["inline_keyboard"][0][0]
+        assert button["text"] == "🫠 nomalum"
+        assert not button.get("icon_custom_emoji_id")
+
+    async def test_emoji_inside_the_label_stays_text(
+        self, bot: Bot, rich: None, telegram_state: TelegramState
+    ) -> None:
+        """Ikonka bitta o'ringa ega — o'rtadagi emoji ko'chirilmasligi kerak."""
+        markup = InlineKeyboardMarkup(
+            inline_keyboard=[[InlineKeyboardButton(text="Narx 150 ⭐", callback_data="x")]]
+        )
+        await bot.send_message(chat_id=CHAT, text="salom", reply_markup=markup)
+
+        raw = str(telegram_state.messages_to(CHAT)[-1].payload["reply_markup"])
+        button = json.loads(raw)["inline_keyboard"][0][0]
+        assert button["text"] == "Narx 150 ⭐"
+        assert not button.get("icon_custom_emoji_id")
 
     async def test_plain_mode_is_left_alone(
         self, bot: Bot, rich: None, telegram_state: TelegramState

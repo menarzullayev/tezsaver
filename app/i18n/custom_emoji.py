@@ -24,7 +24,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-__all__ = ["decorate", "icon_id", "load_seed"]
+__all__ = ["decorate", "icon_id", "load_seed", "split_icon"]
 
 _SEED = Path(__file__).parent / "seed" / "custom_emoji.json"
 
@@ -99,3 +99,21 @@ def decorate(text: str) -> str:
         return f'<tg-emoji emoji-id="{cid}">{shown}</tg-emoji>' if cid else raw
 
     return _PATTERN.sub(_wrap, text)
+
+
+def split_icon(label: str) -> tuple[str, str | None]:
+    """Tugma yorlig'ini `(matn, icon_custom_emoji_id)` ga ajratadi.
+
+    Faqat **boshidagi** emoji ajratiladi: `icon_custom_emoji_id` bitta
+    o'ringa ega, matn o'rtasidagi emoji esa o'z joyida qolishi kerak.
+
+    Tugmada `<tg-emoji>` ishlamaydi — u yerda entity yo'q. Telegram buning
+    o'rniga alohida maydon beradi, ya'ni emoji matndan olib tashlanadi.
+    """
+    match = _PATTERN.match(label)
+    if match is None:
+        return label, None
+    cid, _ = _resolve(match.group(0))
+    if cid is None:
+        return label, None
+    return label[match.end() :].lstrip(), cid

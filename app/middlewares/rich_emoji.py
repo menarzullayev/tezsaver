@@ -22,7 +22,7 @@ from aiogram.methods import Response, TelegramMethod
 from aiogram.methods.base import TelegramType
 from loguru import logger
 
-from app.i18n.custom_emoji import decorate
+from app.i18n.custom_emoji import decorate, split_icon
 from app.services.settings_service import SettingsService
 
 __all__ = ["RichEmojiMiddleware"]
@@ -66,6 +66,24 @@ def _decorate_method(method: Any) -> None:
     """Metodning matn maydonlarini joyida o'zgartiradi."""
     for obj in _targets(method):
         _decorate_object(obj)
+    for button in _buttons(method):
+        text, cid = split_icon(button.text or "")
+        if cid is not None:
+            object.__setattr__(button, "text", text)
+            object.__setattr__(button, "icon_custom_emoji_id", cid)
+
+
+def _buttons(method: Any) -> list[Any]:
+    """Klaviaturadagi tugmalar; klaviatura bo'lmasa bo'sh ro'yxat.
+
+    `icon_custom_emoji_id` bo'lmagan turlar (masalan `ReplyKeyboardRemove`)
+    chetlab o'tiladi.
+    """
+    markup = getattr(method, "reply_markup", None)
+    rows = getattr(markup, "inline_keyboard", None) or getattr(markup, "keyboard", None)
+    if not rows:
+        return []
+    return [b for row in rows for b in row if hasattr(b, "icon_custom_emoji_id")]
 
 
 def _decorate_object(obj: Any) -> None:
@@ -85,12 +103,16 @@ def _snapshot(method: Any) -> list[tuple[Any, str, str]] | None:
             value = getattr(obj, field, None)
             if isinstance(value, str) and value:
                 saved.append((obj, field, value))
+    # Tugmalar ham tiklanishi kerak: matnidan emoji olib tashlangan bo'ladi.
+    for button in _buttons(method):
+        saved.append((button, "text", button.text or ""))
+        saved.append((button, "icon_custom_emoji_id", button.icon_custom_emoji_id or ""))
     return saved or None
 
 
 def _restore(method: Any, saved: list[tuple[Any, str, str]]) -> None:
     for obj, field, value in saved:
-        object.__setattr__(obj, field, value)
+        object.__setattr__(obj, field, value or None if "icon" in field else value)
 
 
 def _targets(method: Any) -> list[Any]:
