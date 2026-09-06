@@ -119,12 +119,18 @@ def settings_keyboard(t: BoundTranslator, *, quality: str, language: str) -> Inl
     return builder.as_markup()
 
 
-def quality_choice_keyboard(qualities: list[str]) -> InlineKeyboardMarkup:
-    """Standart sifatni tanlash."""
+def quality_choice_keyboard(qualities: list[str], t: BoundTranslator) -> InlineKeyboardMarkup:
+    """Standart sifatni tanlash.
+
+    Oxirgi tugma tanlovni bekor qiladi. Usiz sozlama bir tomonlama eshik
+    edi: standart sifat bir marta tanlangach, "har safar so'rash" holatiga
+    qaytishning **hech qanday yo'li yo'q** edi.
+    """
     builder = InlineKeyboardBuilder()
     for quality in qualities:
         builder.button(text=quality, callback_data=f"setq:{quality}")
     builder.adjust(3)
+    builder.row(InlineKeyboardButton(text=t("settings.quality_ask"), callback_data="setq:"))
     return builder.as_markup()
 
 

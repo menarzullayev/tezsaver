@@ -58,7 +58,7 @@ async def ask_quality(callback: CallbackQuery, container: Container, t: BoundTra
     qualities = await container.settings.get_list("downloader.offered_qualities")
     if isinstance(callback.message, Message):
         await callback.message.edit_text(
-            t("settings.ask_quality"), reply_markup=quality_choice_keyboard(qualities)
+            t("settings.ask_quality"), reply_markup=quality_choice_keyboard(qualities, t)
         )
     await callback.answer()
 
@@ -68,14 +68,17 @@ async def save_quality(
 ) -> None:
     """Tanlangan sifatni saqlaydi — keyingi safar so'ralmaydi."""
     quality = (callback.data or "").split(":", 1)[1]
-    if quality not in await container.settings.get_list("downloader.offered_qualities"):
+    # Bo'sh qiymat — "har safar so'ralsin", ya'ni tanlovni bekor qilish.
+    if quality and quality not in await container.settings.get_list("downloader.offered_qualities"):
         await callback.answer()
         return
 
-    await container.users.set_quality(user.tg_id, quality)
+    await container.users.set_quality(user.tg_id, quality or None)
     await callback.answer(t("settings.saved"))
     if isinstance(callback.message, Message):
-        await callback.message.edit_text(t("settings.quality", quality=quality))
+        await callback.message.edit_text(
+            t("settings.quality", quality=quality or t("settings.quality_unset"))
+        )
 
 
 async def ask_language(callback: CallbackQuery, container: Container, t: BoundTranslator) -> None:

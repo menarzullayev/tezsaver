@@ -172,8 +172,8 @@ class UserService:
         async with session_scope(self._session_factory) as session:
             await session.execute(update(User).where(User.tg_id == tg_id).values(language=language))
 
-    async def set_quality(self, tg_id: int, quality: str) -> None:
-        """Standart sifatni saqlaydi (chuqurlik feature'i: sifat eslab qolinadi)."""
+    async def set_quality(self, tg_id: int, quality: str | None) -> None:
+        """Standart sifatni saqlaydi; `None` — har safar so'ralsin."""
         async with session_scope(self._session_factory) as session:
             await session.execute(
                 update(User).where(User.tg_id == tg_id).values(preferred_quality=quality)

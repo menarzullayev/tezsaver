@@ -148,3 +148,37 @@ class TestBonusRaisesTheLimit:
         """PRO limiti allaqachon boshqa — ikkalasini qo'shish ma'nosiz."""
         await container.users.get_or_create(INVITER)
         assert await container.downloads._referral_bonus(INVITER, is_pro=True) == 0
+
+
+class TestQualityIsNotAOneWayDoor:
+    """Standart sifat tanlangach undan qaytish yo'li bo'lishi kerak.
+
+    Ilgari `set_quality` faqat satr qabul qilardi va klaviaturada bekor
+    qilish tugmasi yo'q edi — ya'ni bir marta tanlagan odam "har safar
+    so'ralsin" holatiga **hech qachon** qayta olmasdi.
+    """
+
+    async def test_choice_can_be_cleared(
+        self, user_service: UserService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        await user_service.get_or_create(INVITER)
+        await user_service.set_quality(INVITER, "720p")
+
+        await user_service.set_quality(INVITER, None)
+
+        async with session_factory() as session:
+            stored = await session.scalar(
+                select(User.preferred_quality).where(User.tg_id == INVITER)
+            )
+        assert stored is None, "tanlov bekor qilinmadi"
+
+    async def test_the_keyboard_offers_the_way_back(self, settings_service: object) -> None:
+        from app.i18n.catalog import FALLBACK_LANGUAGE
+        from app.i18n.translator import BoundTranslator, Translator
+        from app.keyboards.common import quality_choice_keyboard
+
+        bound = BoundTranslator(Translator(settings_service), FALLBACK_LANGUAGE)  # type: ignore[arg-type]
+        markup = quality_choice_keyboard(["360p", "720p"], bound)
+
+        callbacks = [b.callback_data for row in markup.inline_keyboard for b in row]
+        assert "setq:" in callbacks, f"bekor qilish tugmasi yo'q: {callbacks}"
