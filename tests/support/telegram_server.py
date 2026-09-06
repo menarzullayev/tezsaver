@@ -61,6 +61,8 @@ class TelegramState:
     bot_id: int = 424242
     chat_titles: dict[int, str] = field(default_factory=dict)
     bot_username: str = "TezSaverTestBot"
+    #: `getMe` qaytaradigan nom — nom sinxronizatsiyasi testlari uchun.
+    bot_name: str = "TezSaver"
     _next_message_id: int = 1000
 
     def next_message_id(self) -> int:
@@ -203,7 +205,7 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
             return {
                 "id": state.bot_id,
                 "is_bot": True,
-                "first_name": "TezSaver",
+                "first_name": state.bot_name,
                 "username": state.bot_username,
                 "can_join_groups": True,
                 "can_read_all_group_messages": False,
@@ -398,7 +400,7 @@ def _media_group_result(
             "from": {
                 "id": state.bot_id,
                 "is_bot": True,
-                "first_name": "TezSaver",
+                "first_name": state.bot_name,
                 "username": state.bot_username,
             },
             "media_group_id": "mg-1",

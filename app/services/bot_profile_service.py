@@ -65,8 +65,14 @@ class BotProfileService:
         Ikkalasi ham bo'sh bo'lsa bot tashlab ketilgandek ko'rinadi, va odam
         Start bosishdan oldin nima olishini bilmaydi.
         """
+        # Telegram nom o'zgartirishni qattiq cheklaydi (kuzatildi: 21 soat
+        # kutish), shuning uchun avval solishtiriladi. Aks holda har restart
+        # ogohlantirish yozardi va hech narsa o'zgarmasdi.
         try:
-            await bot.set_my_name(name=BOT_DISPLAY_NAME)
+            current = (await bot.me()).first_name
+            if current != BOT_DISPLAY_NAME:
+                await bot.set_my_name(name=BOT_DISPLAY_NAME)
+                logger.info("Bot nomi yangilandi: {}", BOT_DISPLAY_NAME)
         except Exception as exc:  # pragma: no cover — Telegram tomonidagi nosozlik
             logger.warning("Bot nomi o'rnatilmadi: {}", exc)
         try:

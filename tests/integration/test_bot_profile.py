@@ -120,6 +120,21 @@ class TestDescriptions:
         assert names, "setMyName chaqirilmadi"
         assert names[0].payload.get("name") == BOT_DISPLAY_NAME
 
+    async def test_name_is_not_resent_when_it_already_matches(
+        self, bot: Bot, settings_service: SettingsService, telegram_state: TelegramState
+    ) -> None:
+        """Telegram nom o'zgartirishni qattiq cheklaydi (kuzatildi: 21 soat).
+
+        Har restartda qayta yuborish hech narsani o'zgartirmaydi, faqat
+        limitga uriladi va logni ogohlantirish bilan to'ldiradi.
+        """
+        telegram_state.bot_name = BOT_DISPLAY_NAME
+        telegram_state.sent.clear()
+
+        await BotProfileService(Translator(settings_service)).sync_profile(bot)
+
+        assert not [m for m in telegram_state.sent if m.method == "setMyName"]
+
     async def test_both_descriptions_are_sent_for_every_language(
         self, bot: Bot, settings_service: SettingsService, telegram_state: TelegramState
     ) -> None:
