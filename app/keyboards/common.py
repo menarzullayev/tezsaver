@@ -150,10 +150,29 @@ def pro_keyboard(t: BoundTranslator, *, methods: list[str], page_url: str) -> In
     return builder.as_markup()
 
 
-def history_keyboard(entries: list[tuple[int, str]], t: BoundTranslator) -> InlineKeyboardMarkup:
-    """Tarixdan qayta yuklash tugmalari."""
+def history_keyboard(
+    entries: list[tuple[int, str]],
+    t: BoundTranslator,
+    *,
+    page: int = 0,
+    has_next: bool = False,
+) -> InlineKeyboardMarkup:
+    """Tarixdan qayta yuklash tugmalari va sahifalash.
+
+    Raqamlar sahifa ichida qayta boshlanadi, shuning uchun tugma matni
+    ro'yxatdagi tartib raqamiga mos keladi — foydalanuvchi "3-chi" deb
+    ko'rgan narsani "3" tugmasi bilan oladi.
+    """
     builder = InlineKeyboardBuilder()
     for index, (download_id, _) in enumerate(entries, start=1):
         builder.button(text=str(index), callback_data=f"re:{download_id}")
     builder.adjust(5)
+
+    nav = []
+    if page > 0:
+        nav.append(InlineKeyboardButton(text=t("history.prev"), callback_data=f"hist:{page - 1}"))
+    if has_next:
+        nav.append(InlineKeyboardButton(text=t("history.next"), callback_data=f"hist:{page + 1}"))
+    if nav:
+        builder.row(*nav)
     return builder.as_markup()

@@ -93,27 +93,55 @@ async def ask_language(callback: CallbackQuery, container: Container, t: BoundTr
 
 
 async def show_history(
-    message: Message, container: Container, user: User, t: BoundTranslator
+    message: Message, container: Container, user: User, t: BoundTranslator, *, page: int = 0
 ) -> None:
     """Yuklashlar tarixi — raqobatchilarning hech birida yo'q."""
-    rows = await container.downloads.history(user.id)
+    page_size = await container.settings.get_int("ui.history_page_size")
+    rows = await container.downloads.history(user.id, offset=page * page_size)
     if not rows:
         await message.answer(t("history.empty"))
         return
 
     # Sarlavhalar keshda saqlanadi; kesh tozalangan bo'lsa `media_id` qoladi.
     titles = await container.downloads.history_titles(rows)
+    total = await container.downloads.history_count(user.id)
 
     lines = [t("history.title"), ""]
     entries: list[tuple[int, str]] = []
     for index, row in enumerate(rows, start=1):
         title = titles.get(row.media_id) or row.media_id
-        lines.append(t("history.item", index=index, title=title, quality=row.quality))
+        lines.append(
+            t(
+                "history.item",
+                index=index,
+                title=title,
+                quality=row.quality,
+                date=row.created_at.strftime("%d.%m"),
+            )
+        )
         entries.append((int(row.id), title))
 
+    shown = page * page_size + len(rows)
+    if total > page_size:
+        lines += ["", t("history.page", shown=shown, total=total)]
+
     await message.answer(
-        "\n".join(lines), parse_mode="HTML", reply_markup=history_keyboard(entries, t)
+        "\n".join(lines),
+        parse_mode="HTML",
+        reply_markup=history_keyboard(entries, t, page=page, has_next=shown < total),
     )
+
+
+async def turn_history_page(
+    callback: CallbackQuery, container: Container, user: User, t: BoundTranslator
+) -> None:
+    """`hist:{page}` — tarixning boshqa sahifasi."""
+    raw = (callback.data or "").split(":", 1)[1]
+    if not isinstance(callback.message, Message) or not raw.isdigit():
+        await callback.answer()
+        return
+    await callback.answer()
+    await show_history(callback.message, container, user, t, page=int(raw))
 
 
 async def _benefits(container: Container, t: BoundTranslator) -> str:
@@ -190,6 +218,7 @@ def build_router() -> Router:
     router.message.register(open_settings, Command("sozlamalar", "settings"))
     router.callback_query.register(open_settings_button, F.data == "set:open")
     router.callback_query.register(show_history_button, F.data == "hist:open")
+    router.callback_query.register(turn_history_page, F.data.regexp(r"^hist:\d+$"))
     router.callback_query.register(ask_quality, F.data == "set:quality")
     router.callback_query.register(save_quality, F.data.startswith("setq:"))
     router.callback_query.register(ask_language, F.data == "set:language")

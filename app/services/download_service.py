@@ -382,7 +382,24 @@ class DownloadService:
             )
         return {media_id: title for media_id, title in found if title}
 
-    async def history(self, user_db_id: int, *, limit: int | None = None) -> list[Download]:
+    async def history_count(self, user_db_id: int) -> int:
+        """Muvaffaqiyatli yuklashlarning umumiy soni (sahifalash uchun)."""
+        async with self._session_factory() as session:
+            return int(
+                await session.scalar(
+                    select(func.count())
+                    .select_from(Download)
+                    .where(
+                        Download.user_id == user_db_id,
+                        Download.status == DownloadStatus.DONE,
+                    )
+                )
+                or 0
+            )
+
+    async def history(
+        self, user_db_id: int, *, limit: int | None = None, offset: int = 0
+    ) -> list[Download]:
         """Foydalanuvchining muvaffaqiyatli yuklashlari (eng yangisi birinchi)."""
         page_size = limit or await self._settings.get_int("ui.history_page_size")
         async with self._session_factory() as session:
@@ -395,6 +412,7 @@ class DownloadService:
                             Download.status == DownloadStatus.DONE,
                         )
                         .order_by(Download.created_at.desc())
+                        .offset(max(0, offset))
                         .limit(page_size)
                     )
                 )
