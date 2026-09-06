@@ -4,12 +4,19 @@ from __future__ import annotations
 
 import asyncio
 import html
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager, suppress
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
 
 from aiogram import Bot, F, Router
-from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
+from aiogram.enums import ChatAction
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramRetryAfter,
+)
 from aiogram.types import (
     Audio,
     CallbackQuery,
@@ -168,6 +175,61 @@ async def handle_link(
         t=t,
         parsed=prepared.parsed,
     )
+
+
+@dataclass(slots=True)
+class _Progress:
+    """Yuklash foizi — yt-dlp oqimi yozadi, async puls o'qiydi.
+
+    Oddiy `float` yetarli: bitta yozuvchi, bitta o'quvchi va yo'qolgan
+    yangilanish faqat foiz bir marta kech ko'rinishiga olib keladi.
+    """
+
+    percent: float = 0.0
+
+    def set(self, value: float) -> None:
+        """yt-dlp oqimidan chaqiriladi."""
+        self.percent = value
+
+
+@asynccontextmanager
+async def _working_indicator(
+    notice: Message, container: Container, t: BoundTranslator, progress: _Progress
+) -> AsyncIterator[None]:
+    """Yuklash davomida "video yubormoqda" indikatorini yoqib turadi.
+
+    Telegram indikatorni 5 soniyada o'chiradi, ya'ni uni takrorlash kerak —
+    bu bitta chaqiruv emas, fon vazifasi. Xabar esa kamdan-kam yangilanadi:
+    har `editMessageText` FloodWait xavfini oshiradi, va aynan shu turdagi
+    muammo yuklash **tugagandan keyin** yiqilishga olib kelardi.
+    """
+    interval = await container.settings.get_int("ui.progress_interval_seconds")
+    step = await container.settings.get_int("ui.progress_step_percent")
+    if interval <= 0 or notice.bot is None:
+        yield
+        return
+
+    async def pulse() -> None:
+        shown = 0
+        while True:
+            with suppress(TelegramAPIError):
+                await notice.bot.send_chat_action(  # type: ignore[union-attr]
+                    chat_id=notice.chat.id, action=ChatAction.UPLOAD_VIDEO
+                )
+            if step > 0:
+                current = int(progress.percent)
+                if current >= shown + step:
+                    shown = current - current % step
+                    await _set_notice(notice, t("download.working_percent", percent=shown))
+            await asyncio.sleep(interval)
+
+    task = asyncio.create_task(pulse())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
 
 async def _sweep_sponsor_slots(message: Message, container: Container) -> None:
@@ -529,15 +591,18 @@ async def _run_download(
 
     await _set_notice(notice, t("download.working"))
 
+    progress = _Progress()
     try:
-        result = await container.downloads.execute(
-            user_db_id=user.id,
-            tg_id=user.tg_id,
-            parsed=parsed,
-            quality=quality,
-            is_pro=is_pro,
-            paid=paid_stars > 0,
-        )
+        async with _working_indicator(notice, container, t, progress):
+            result = await container.downloads.execute(
+                user_db_id=user.id,
+                tg_id=user.tg_id,
+                parsed=parsed,
+                quality=quality,
+                is_pro=is_pro,
+                paid=paid_stars > 0,
+                on_progress=progress.set,
+            )
     except TezSaverError as exc:
         await notice.edit_text(_error_text(exc, t))
         return

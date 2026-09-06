@@ -15,7 +15,7 @@ ish vaqtida o'zgartira oladi.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -175,6 +175,7 @@ class DownloadService:
         quality: str,
         is_pro: bool,
         paid: bool = False,
+        on_progress: Callable[[float], None] | None = None,
     ) -> DownloadBatch:
         """Yuklashni bajaradi: avval keshdan, topilmasa yt-dlp orqali.
 
@@ -239,7 +240,10 @@ class DownloadService:
                 # `tiktok.com/video/ABC`). yt-dlp barcha haqiqiy shakllarni
                 # o'zi taniydi va yo'naltirishlarni kuzatadi.
                 downloaded = await self._extractor.download_all(
-                    parsed.original_url, platform=parsed.platform, quality=quality
+                    parsed.original_url,
+                    platform=parsed.platform,
+                    quality=quality,
+                    on_progress=on_progress,
                 )
             except Exception as exc:
                 await self._record_finish(

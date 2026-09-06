@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import shutil
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -113,6 +114,26 @@ class DownloadedFile:
 #: Telegram'ning rasmiy Bot API'si yuklamani shu chegarada to'xtatadi (MB).
 #: Lokal Bot API serveri (ADR-004) bu chegarani 2000 MB gacha ko'taradi.
 OFFICIAL_UPLOAD_LIMIT_MB = 50
+
+
+def _progress_hook(report: Callable[[float], None]) -> Callable[[dict[str, Any]], None]:
+    """yt-dlp progress hook'ini foizga aylantiradi.
+
+    `total_bytes` har doim ma'lum emas: jonli oqimda yoki noma'lum hajmda
+    yt-dlp faqat taxmin beradi, ba'zan umuman bermaydi. Bunday holatda foiz
+    hisoblanmaydi va indikator foizsiz ishlayveradi.
+    """
+
+    def hook(status: dict[str, Any]) -> None:
+        if status.get("status") != "downloading":
+            return
+        total = status.get("total_bytes") or status.get("total_bytes_estimate")
+        done = status.get("downloaded_bytes")
+        if not total or not done:
+            return
+        report(min(100.0, done / total * 100))
+
+    return hook
 
 
 class Extractor:
@@ -325,7 +346,14 @@ class Extractor:
             height=_as_int(raw.get("height")),
         )
 
-    async def download_all(self, url: str, *, platform: str, quality: str) -> list[DownloadedFile]:
+    async def download_all(
+        self,
+        url: str,
+        *,
+        platform: str,
+        quality: str,
+        on_progress: Callable[[float], None] | None = None,
+    ) -> list[DownloadedFile]:
         """Media(lar)ni yuklaydi. Karusel/albom bo'lsa barcha elementlarni qaytaradi.
 
         Oddiy media uchun bitta elementli ro'yxat. Instagram karuseli uchun har
@@ -339,6 +367,11 @@ class Extractor:
         """
         await self._ensure_disk_space()
         options = await self.build_options(platform=platform, quality=quality)
+        if on_progress is not None:
+            # Hook yt-dlp oqimidan, ya'ni boshqa thread'dan chaqiriladi.
+            # Shuning uchun u faqat sonni yozadi va Telegram'ga hech narsa
+            # yubormaydi — xabarni async tomondagi puls yangilaydi.
+            options["progress_hooks"] = [_progress_hook(on_progress)]
         raw = await asyncio.to_thread(self._extract_info, url, options, download=True)
 
         paths = self._resolve_paths(raw)

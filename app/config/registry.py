@@ -638,6 +638,31 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=86_400,
     ),
     _spec(
+        key="ui.progress_interval_seconds",
+        type=SettingType.INT,
+        default=4,
+        category="ui",
+        description=(
+            'Yuklash paytida "video yubormoqda" indikatori shu oraliqda '
+            "takrorlanadi. Telegram uni 5 soniyada o'chiradi. 0 — o'chiriladi."
+        ),
+        minimum=0,
+        maximum=60,
+    ),
+    _spec(
+        key="ui.progress_step_percent",
+        type=SettingType.INT,
+        default=25,
+        category="ui",
+        description=(
+            "Yuklash foizi xabarda shu qadam bilan yangilanadi. Kichik qadam "
+            "ko'p `editMessageText` chaqiruvi degani — FloodWait xavfi. "
+            "0 — foiz ko'rsatilmaydi."
+        ),
+        minimum=0,
+        maximum=50,
+    ),
+    _spec(
         key="ui.follow_client_language",
         type=SettingType.BOOL,
         default=False,
