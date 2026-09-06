@@ -739,6 +739,16 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=365,
     ),
     _spec(
+        key="ui.rich_emoji",
+        type=SettingType.BOOL,
+        default=True,
+        category="ui",
+        description=(
+            "Xabar matnidagi emojini animatsiyali Premium ikonkaga almashtirish. "
+            "Tugma matniga qo'llanmaydi — u yerda Telegram entity'ni qo'llamaydi."
+        ),
+    ),
+    _spec(
         key="ui.send_effect_id",
         type=SettingType.STR,
         default="5104841245755180586",

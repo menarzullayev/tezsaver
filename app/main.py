@@ -33,6 +33,7 @@ from app.handlers import (
     user_settings,
 )
 from app.middlewares import ContextMiddleware, MaintenanceMiddleware
+from app.middlewares.rich_emoji import RichEmojiMiddleware
 from app.services.bot_profile_service import BotProfileService
 
 
@@ -103,6 +104,9 @@ async def startup(bootstrap: BootstrapSettings, bot: Bot, container: Container) 
     """
     await create_all(container.engine)
     await container.settings.start_listener()
+    # Sozlamalar tayyor bo'lgach ulanadi: middleware har chaqiruvda
+    # `ui.rich_emoji` ni o'qiydi.
+    bot.session.middleware(RichEmojiMiddleware(container.settings))
     # Oldingi ishlash paytida yarim qolgan fayllarni supuradi.
     await container.extractor.sweep_temp_files()
 
