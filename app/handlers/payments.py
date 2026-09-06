@@ -27,10 +27,7 @@ from app.core.errors import PaymentError
 from app.i18n.translator import BoundTranslator
 from app.models.payment import PaymentProvider
 from app.models.user import User
-
-#: Telegram takrorlanuvchi to'lov uchun boshqa davrni qabul qilmaydi.
-_SUBSCRIPTION_DAYS = 30
-_SUBSCRIPTION_PERIOD = _SUBSCRIPTION_DAYS * 24 * 60 * 60
+from app.services.payment_service import SUBSCRIPTION_PERIOD
 
 
 class PaymentStates(StatesGroup):
@@ -55,7 +52,7 @@ async def start_stars_payment(
         return
 
     prices = [LabeledPrice(label=t("pay.stars_title"), amount=price.stars)]
-    if await _subscription_allowed(container, price.days):
+    if price.recurring:
         # Takrorlanuvchi to'lov faqat havola orqali beriladi: `sendInvoice`
         # `subscription_period` ni qabul qilmaydi.
         link = await callback.message.bot.create_invoice_link(
@@ -64,7 +61,7 @@ async def start_stars_payment(
             payload=f"pro:{payment.id}",
             currency="XTR",
             prices=prices,
-            subscription_period=_SUBSCRIPTION_PERIOD,
+            subscription_period=SUBSCRIPTION_PERIOD,
         )
         await callback.message.answer(
             t("pay.subscription_offer", stars=price.stars),
@@ -87,26 +84,6 @@ async def start_stars_payment(
         payload=f"pro:{payment.id}",
     )
     await callback.answer()
-
-
-async def _subscription_allowed(container: Container, days: int) -> bool:
-    """Takrorlanuvchi obuna shu sozlamalarda mumkinmi.
-
-    Telegram `subscription_period` uchun faqat 30 kunni qabul qiladi. Agar
-    admin `pro.duration_days` ni boshqa qiymatga qo'ysa, obuna har oy pul
-    yechib, boshqa muddat berardi — shuning uchun bir martalik to'lovga
-    qaytiladi.
-    """
-    if not await container.settings.get_bool("payments.stars_subscription"):
-        return False
-    if days != _SUBSCRIPTION_DAYS:
-        logger.info(
-            "Obuna o'chirildi: pro.duration_days={} (Telegram faqat {} kunga ruxsat beradi)",
-            days,
-            _SUBSCRIPTION_DAYS,
-        )
-        return False
-    return True
 
 
 async def confirm_pre_checkout(query: PreCheckoutQuery) -> None:

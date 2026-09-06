@@ -33,11 +33,19 @@ class PriceQuote:
     uzs: int
     days: int
     methods: tuple[str, ...]
+    #: Stars takrorlanuvchi obuna sifatida sotiladimi. Ekran ham, tugma ham,
+    #: invoice ham shu yagona qiymatga qaraydi — aks holda tugma "to'lash"
+    #: deb turib har oylik majburiyat bergan bo'lardi.
+    recurring: bool = False
 
     def allows(self, provider: str) -> bool:
         """Usul yoqilganmi?"""
         return provider in self.methods
 
+
+#: Telegram takrorlanuvchi to'lov uchun boshqa davrni qabul qilmaydi.
+SUBSCRIPTION_DAYS: Final[int] = 30
+SUBSCRIPTION_PERIOD: Final[int] = SUBSCRIPTION_DAYS * 24 * 60 * 60
 
 #: Har bir usul ishlashi uchun to'ldirilgan bo'lishi shart bo'lgan sozlama.
 #: `stars` ro'yxatda yo'q — u Telegram'ning o'zida, qo'shimcha sozlamasiz.
@@ -78,11 +86,25 @@ class PaymentService:
                 continue
             usable.append(name)
 
+        days = await self._settings.get_int("pro.duration_days")
+        recurring = await self._settings.get_bool("payments.stars_subscription")
+        if recurring and days != SUBSCRIPTION_DAYS:
+            # Telegram `subscription_period` uchun faqat 30 kunni qabul
+            # qiladi; boshqa muddatda obuna har oy pul yechib boshqa muddat
+            # bergan bo'lardi.
+            logger.info(
+                "Obuna o'chirildi: pro.duration_days={} (Telegram faqat {} kunga ruxsat beradi)",
+                days,
+                SUBSCRIPTION_DAYS,
+            )
+            recurring = False
+
         return PriceQuote(
             stars=await self._settings.get_int("pro.price_stars"),
             uzs=await self._settings.get_int("pro.price_uzs"),
-            days=await self._settings.get_int("pro.duration_days"),
+            days=days,
             methods=tuple(usable),
+            recurring=recurring,
         )
 
     async def create(

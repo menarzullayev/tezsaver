@@ -134,15 +134,21 @@ def quality_choice_keyboard(qualities: list[str], t: BoundTranslator) -> InlineK
     return builder.as_markup()
 
 
-def pro_keyboard(t: BoundTranslator, *, methods: list[str], page_url: str) -> InlineKeyboardMarkup:
+def pro_keyboard(
+    t: BoundTranslator, *, methods: list[str], page_url: str, subscription: bool = False
+) -> InlineKeyboardMarkup:
     """PRO sotib olish tugmalari.
 
     Telegram siyosati bo'yicha bot ichida faqat Stars ishlatiladi; qolgan
     usullar tashqi sahifaga havola orqali beriladi (ADR-003).
+
+    `subscription` — tugma matni takrorlanuvchi to'lovni aytishi kerak:
+    "to'lash" deb yozib har oylik majburiyat berish rozilikni buzadi.
     """
     builder = InlineKeyboardBuilder()
     if "stars" in methods:
-        builder.row(InlineKeyboardButton(text=t("pro.buy_stars"), callback_data="pro:stars"))
+        label = "pro.subscribe_stars" if subscription else "pro.buy_stars"
+        builder.row(InlineKeyboardButton(text=t(label), callback_data="pro:stars"))
     if {"click", "payme"} & set(methods):
         builder.row(InlineKeyboardButton(text=t("pro.buy_other"), url=page_url))
     if "p2p_card" in methods:

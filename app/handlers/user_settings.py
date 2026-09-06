@@ -179,12 +179,13 @@ async def show_pro(
     price = await container.payments.quote()
     page = await container.settings.get_str("payments.external_page_url")
 
+    recurring = price.recurring
     text = "\n\n".join(
         [
             t("pro.title"),
             await _benefits(container, t),
             t(
-                "pro.price",
+                "pro.price_monthly" if recurring else "pro.price",
                 stars=price.stars,
                 uzs=f"{price.uzs:,}".replace(",", " "),
                 days=price.days,
@@ -194,7 +195,9 @@ async def show_pro(
     await message.answer(
         text,
         parse_mode="HTML",
-        reply_markup=pro_keyboard(t, methods=list(price.methods), page_url=page),
+        reply_markup=pro_keyboard(
+            t, methods=list(price.methods), page_url=page, subscription=recurring
+        ),
     )
 
 

@@ -6,6 +6,7 @@ P2P oqimi esa chek suratidan admin tasdig'igacha to'liq kuzatiladi.
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 
 import pytest
@@ -487,6 +488,44 @@ class TestProScreenIsConcrete:
         )
         assert "cheksiz" in page, f"cheksizlik so'z bilan aytilmadi: {page[:200]}"
         assert "→ 0" not in page and "→ <b>0</b>" not in page
+
+
+class TestSubscriptionConsent:
+    """Takrorlanuvchi to'lov bosishdan **oldin** aytilishi kerak.
+
+    Jonli tekshiruvda tugma "Stars bilan to'lash" deb turib, bosgandan keyin
+    har oylik majburiyat taklif qilardi — bu rozilikni buzadi.
+    """
+
+    async def test_screen_says_it_renews(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(bot, make_message("/pro", tg_id=USER + 60))
+        page = " ".join(_texts(telegram_state, USER + 60))
+        assert "uzayadi" in page, "obuna takrorlanishi aytilmadi"
+
+    async def test_button_offers_a_subscription_not_a_payment(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(bot, make_message("/pro", tg_id=USER + 61))
+        buttons = [
+            b["text"]
+            for m in telegram_state.sent
+            if m.method == "sendMessage" and m.payload.get("reply_markup")
+            for row in json.loads(str(m.payload["reply_markup"]))["inline_keyboard"]
+            for b in row
+        ]
+        assert any("obuna" in b.lower() for b in buttons), f"tugma obunani aytmadi: {buttons}"
+
+    async def test_one_off_mode_keeps_the_plain_wording(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        await container.settings.set("payments.stars_subscription", False)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_message("/pro", tg_id=USER + 62))
+        page = " ".join(_texts(telegram_state, USER + 62))
+        assert "uzayadi" not in page, "bir martalik to'lov uzayadi deb aytilmasligi kerak"
 
 
 class TestRefund:
