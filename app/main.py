@@ -93,12 +93,14 @@ def build_dispatcher(container: Container, *, storage: BaseStorage | None = None
     return dispatcher
 
 
-async def run() -> None:
-    """Botni ishga tushiradi."""
-    bootstrap = get_settings()
-    bot = make_bot(bootstrap)
-    container = build_container(bootstrap, bot)
+async def startup(bootstrap: BootstrapSettings, bot: Bot, container: Container) -> None:
+    """Polling boshlanishidan oldingi butun tayyorgarlik.
 
+    `run()` dan ajratilgan, chunki u `get_settings()` orqali haqiqiy `.env`
+    ni o'qiydi va polling boshlaydi — ya'ni sinab bo'lmaydi. Bu yerdagi
+    ketma-ketlik esa haqiqiy baza, Redis va Telegram serveri bilan to'liq
+    tekshiriladi.
+    """
     await create_all(container.engine)
     await container.settings.start_listener()
     # Oldingi ishlash paytida yarim qolgan fayllarni supuradi.
@@ -112,6 +114,15 @@ async def run() -> None:
     )
     await profile.sync_profile(bot)
     await profile.sync_admin_rights(bot)
+
+
+async def run() -> None:
+    """Botni ishga tushiradi."""
+    bootstrap = get_settings()
+    bot = make_bot(bootstrap)
+    container = build_container(bootstrap, bot)
+
+    await startup(bootstrap, bot, container)
 
     dispatcher = build_dispatcher(container)
     logger.info("TezSaver ishga tushmoqda (muhit: {})", bootstrap.APP_ENV)
