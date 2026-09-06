@@ -1,6 +1,6 @@
 # Professional darajaga chiqish — holat
 
-> Tuzildi 2026-09-05, bajarildi 2026-09-06 (48 commit, 1048 test).
+> Tuzildi 2026-09-05, bajarildi 2026-09-06 (52 commit, 1068 test).
 > Manba: Bot API changelog (8.3 → 10.3), `/home/nsn/Telegram` dagi qo'shni
 > loyihalar tahlili, TezSaver kodini o'lchash.
 
@@ -87,6 +87,9 @@ harakat talab qiladi.
 | `/qaytarish <id>`: avval Telegram, keyin baza — rad javobi foydalanuvchini pulsiz va PRO'siz qoldirmasligi uchun. | `172e2ab` |
 | Stars obunasi (`createInvoiceLink` + `subscription_period`). | `3bed311` |
 | Takrorlanuvchi to'lov **bosishdan oldin** aytiladi: qaror `PriceQuote.recurring` da, ekran ham, tugma ham, invoice ham shunga qaraydi. | `0056781` |
+| Qaytarish obunani ham to'xtatadi (`editUserStarSubscription`). Ilgari pul qaytib, **keyingi oy yana yechilardi**. | `56bebf6` |
+| `sponsors.py` qamrovi 70% → 92%: to'rtta handler umuman sinalmagan edi. | `e597d19` |
+| Taklif havolasi bir tegishda nusxalanadi (`CopyTextButton`) va ulashiladi. | `6a46d61` |
 
 **Ikkita tuzoq** (ikkalasi ham jimgina noto'g'ri ishlagan bo'lardi):
 
