@@ -69,8 +69,21 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         # --- Umumiy ---
         "lang.name": "🇺🇿 O'zbekcha",
         "start.greeting": (
-            "Salom, {name}!\n\nHavolani shu yerga tashlang — video yoki musiqani yuklab beraman.\n\nMasalan: <code>https://youtu.be/wm5CWUjxiyY</code>\n\n{platforms}"
+            "Salom, {name}!\n\nHavolani shu yerga tashlang — video yoki musiqani "
+            "yuklab beraman.\n\nMasalan: <code>https://youtu.be/wm5CWUjxiyY</code>\n\n"
+            "{platforms}\n\n{status}"
         ),
+        "start.status_free": "Bugun: <b>{used}/{limit}</b> yuklash",
+        "start.status_free_unlimited": "Bugun: <b>cheksiz</b> yuklash",
+        "start.status_bonus": " · taklif bonusi <b>+{bonus}</b>",
+        "start.status_pro": "💎 <b>PRO</b> · {days} kun qoldi",
+        "platform.youtube": "1080p gacha yoki faqat audio",
+        "platform.instagram": "karusel to'liq — barcha rasm va video",
+        "platform.tiktok": "suv belgisiz",
+        "platform.vk": "video va musiqa",
+        "platform.twitter": "video va GIF",
+        "platform.facebook": "post va reels",
+        "platform.pinterest": "video va rasm",
         "start.choose_language": "Tilni tanlang:",
         "start.demo_button": "▶️ Namunani ko'rish",
         "start.invite_button": "🎁 Do'st taklif qilish",
@@ -252,8 +265,20 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.reject": "❌ Отклонить",
         "lang.name": "🇷🇺 Русский",
         "start.greeting": (
-            "Здравствуйте, {name}!\n\nПришлите ссылку — скачаю видео или музыку.\n\nНапример: <code>https://youtu.be/wm5CWUjxiyY</code>\n\n{platforms}"
+            "Здравствуйте, {name}!\n\nПришлите ссылку — скачаю видео или музыку.\n\n"
+            "Например: <code>https://youtu.be/wm5CWUjxiyY</code>\n\n{platforms}\n\n{status}"
         ),
+        "start.status_free": "Сегодня: <b>{used}/{limit}</b> загрузок",
+        "start.status_free_unlimited": "Сегодня: <b>без ограничений</b>",
+        "start.status_bonus": " · бонус за друзей <b>+{bonus}</b>",
+        "start.status_pro": "💎 <b>PRO</b> · осталось {days} дн.",
+        "platform.youtube": "до 1080p или только аудио",
+        "platform.instagram": "карусель целиком — все фото и видео",
+        "platform.tiktok": "без водяного знака",
+        "platform.vk": "видео и музыка",
+        "platform.twitter": "видео и GIF",
+        "platform.facebook": "посты и reels",
+        "platform.pinterest": "видео и картинки",
         "start.choose_language": "Выберите язык:",
         "start.demo_button": "▶️ Посмотреть пример",
         "start.invite_button": "🎁 Пригласить друга",
@@ -428,8 +453,20 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.reject": "❌ Reject",
         "lang.name": "🇬🇧 English",
         "start.greeting": (
-            "Hello, {name}!\n\nSend me a link — I'll download the video or the audio.\n\nFor example: <code>https://youtu.be/wm5CWUjxiyY</code>\n\n{platforms}"
+            "Hello, {name}!\n\nSend me a link — I'll download the video or the audio.\n\n"
+            "For example: <code>https://youtu.be/wm5CWUjxiyY</code>\n\n{platforms}\n\n{status}"
         ),
+        "start.status_free": "Today: <b>{used}/{limit}</b> downloads",
+        "start.status_free_unlimited": "Today: <b>unlimited</b> downloads",
+        "start.status_bonus": " · invite bonus <b>+{bonus}</b>",
+        "start.status_pro": "💎 <b>PRO</b> · {days} days left",
+        "platform.youtube": "up to 1080p, or audio only",
+        "platform.instagram": "full carousels — every photo and video",
+        "platform.tiktok": "no watermark",
+        "platform.vk": "video and music",
+        "platform.twitter": "video and GIFs",
+        "platform.facebook": "posts and reels",
+        "platform.pinterest": "video and images",
         "start.choose_language": "Choose your language:",
         "start.demo_button": "▶️ See an example",
         "start.invite_button": "🎁 Invite a friend",

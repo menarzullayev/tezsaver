@@ -616,6 +616,58 @@ class TestHowPeopleActuallyWrite:
         assert not telegram_state.messages_to(6_100_002)
 
 
+class TestStartShowsState:
+    """`/start` qaytib kelgan odam uchun ham foydali bo'lishi kerak.
+
+    Raqobatchi tahlilidan (`docs/research/`): yirik botlar `/start` da
+    foydalanuvchining joriy holatini ko'rsatadi. Bizda bu ma'lumot bazada
+    bor edi va hech qayerda chiqmasdi.
+    """
+
+    async def test_free_user_sees_the_daily_count(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        await container.settings.set("limits.free_daily_downloads", 10)
+        tg_id = 951_201
+        await container.users.get_or_create(tg_id)
+        await container.users.set_language(tg_id, "uz")
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=tg_id))
+
+        page = " ".join(_texts(telegram_state, tg_id))
+        assert "0/10" in page, page
+
+    async def test_pro_user_sees_days_left_not_a_limit(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        """To'lagan odamga limit ko'rsatish sotib bo'lingan narsani sotishdir."""
+        tg_id = 951_202
+        await container.users.get_or_create(tg_id)
+        await container.users.set_language(tg_id, "uz")
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=tg_id))
+        user = await container.users.by_tg_id(tg_id)
+        assert user is not None
+        await container.users.grant_pro(user.id)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=tg_id))
+        page = " ".join(_texts(telegram_state, tg_id))
+        assert "PRO" in page and "kun" in page, page
+        assert "0/" not in page, "PRO foydalanuvchiga limit ko'rsatildi"
+
+    async def test_platforms_carry_a_detail(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        """Quruq nom nima olishini aytmaydi."""
+        tg_id = 951_203
+        await container.users.get_or_create(tg_id)
+        await container.users.set_language(tg_id, "uz")
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=tg_id))
+
+        page = " ".join(_texts(telegram_state, tg_id))
+        assert "karusel" in page, "Instagram tafsiloti yo'q"
+        assert "1080p" in page, "YouTube tafsiloti yo'q"
+
+
 class TestScreensReachableByButton:
     """Tugmalar bilan ochiladigan ekranlar.
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
@@ -39,10 +40,15 @@ async def handle_start(
             )
             return
 
-    platforms = await _platform_labels(container)
+    platforms = await _platform_labels(container, t)
     demo = bool((await container.settings.get_str("ui.demo_url")).strip())
     await message.answer(
-        t("start.greeting", name=user.full_name or "", platforms=platforms),
+        t(
+            "start.greeting",
+            name=user.full_name or "",
+            platforms=platforms,
+            status=await _status_line(container, user, t),
+        ),
         parse_mode="HTML",
         reply_markup=start_keyboard(t, demo=demo),
     )
@@ -105,10 +111,15 @@ async def handle_language_choice(callback: CallbackQuery, container: Container, 
     await container.users.set_language(user.tg_id, code)
     t = await container.translator.for_user(user_language=code)
 
-    platforms = await _platform_labels(container)
+    platforms = await _platform_labels(container, t)
     if isinstance(callback.message, Message):
         await callback.message.edit_text(
-            t("start.greeting", name=user.full_name or "", platforms=platforms),
+            t(
+                "start.greeting",
+                name=user.full_name or "",
+                platforms=platforms,
+                status=await _status_line(container, user, t),
+            ),
             parse_mode="HTML",
         )
     await callback.answer(t("settings.saved"))
@@ -146,7 +157,54 @@ def build_router() -> Router:
     return router
 
 
-async def _platform_labels(container: Container) -> str:
-    """Yoqilgan platformalarning o'qiladigan nomlari."""
-    enabled = await container.settings.get_list("platforms.enabled")
-    return ", ".join(PLATFORM_LABELS.get(str(code), str(code)) for code in enabled)
+async def _status_line(container: Container, user: User, t: BoundTranslator) -> str:
+    """Foydalanuvchining joriy holati: limit, PRO muddati, taklif bonusi.
+
+    Raqobatchilardan olingan: `/start` qaytib kelgan odam uchun foydali
+    bo'lishi kerak, quruq salomlashuv emas. Bu ma'lumot bazada allaqachon
+    bor edi va hech qayerda ko'rsatilmasdi.
+    """
+    subscription = await container.users.active_subscription(user.id)
+    if subscription is not None:
+        # SQLite vaqt mintaqasini saqlamaydi — `grant_pro` dagi bilan bir xil
+        # himoya, aks holda naive va aware sanani ayirishga urinamiz.
+        expires = subscription.expires_at
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=UTC)
+        return t("start.status_pro", days=max((expires - datetime.now(UTC)).days, 0))
+
+    status = await container.limits.status(user.id, is_pro=False)
+    if status.daily_limit <= 0:
+        line = t("start.status_free_unlimited")
+    else:
+        line = t(
+            "start.status_free",
+            used=min(status.daily_used, status.daily_limit),
+            limit=status.daily_limit,
+        )
+
+    invited = await container.users.referral_count(user.id)
+    if invited:
+        bonus = await container.settings.get_int("limits.referral_bonus_downloads")
+        cap = await container.settings.get_int("limits.referral_bonus_cap")
+        line += t("start.status_bonus", bonus=min(invited * bonus, cap))
+    return line
+
+
+async def _platform_labels(container: Container, t: BoundTranslator | None = None) -> str:
+    """Yoqilgan platformalar ro'yxati.
+
+    `t` berilsa har biriga bitta aniqlik qo'shiladi: quruq nom nima
+    olishini aytmaydi, "karusel to'liq" esa aytadi. Tafsilot topilmasa
+    nomning o'zi qoladi.
+    """
+    enabled = [str(code) for code in await container.settings.get_list("platforms.enabled")]
+    if t is None:
+        return ", ".join(PLATFORM_LABELS.get(code, code) for code in enabled)
+
+    lines = []
+    for code in enabled:
+        name = PLATFORM_LABELS.get(code, code)
+        detail = t(f"platform.{code}")
+        lines.append(f"• <b>{name}</b> — {detail}" if detail != f"platform.{code}" else f"• {name}")
+    return "\n".join(lines)
