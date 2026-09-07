@@ -21,7 +21,14 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from loguru import logger
-from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
+from pydantic import (
+    Field,
+    PrivateAttr,
+    SecretStr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.core.errors import ConfigurationError
@@ -41,6 +48,10 @@ class BootstrapSettings(BaseSettings):
         validate_default=True,
         populate_by_name=True,
     )
+
+    # Ishlab chiqarishda majburan o'chirilgan bayroqlar. Xususiy atribut —
+    # aks holda pydantic-settings uni ham muhit o'zgaruvchisi deb izlardi.
+    _unsafe_flags_disabled: tuple[str, ...] = PrivateAttr(default=())
 
     # --- Bot ---
     BOT_TOKEN: SecretStr = Field(..., description="Telegram bot tokeni (BotFather'dan).")
@@ -175,6 +186,40 @@ class BootstrapSettings(BaseSettings):
             directory.mkdir(parents=True, exist_ok=True)
         return self
 
+    @model_validator(mode="after")
+    def _disable_unsafe_flags_in_production(self) -> BootstrapSettings:
+        """Ishlab chiqarishda xavfli nosozlik bayroqlarini o'chiradi.
+
+        `LOG_DIAGNOSE` traceback ichidagi o'zgaruvchilarni — jumladan bot
+        tokenini — log fayliga yozadi; `DB_ECHO` har bir SQL so'rovni
+        parametrlari bilan chiqaradi. Ikkalasi ham `.env` da nosozlikni
+        qidirgandan keyin tasodifan `true` bo'lib qolishi mumkin, shuning
+        uchun bu yerda taqiq yozma kelishuv emas, majburiy qoida: production
+        muhitida ular qiymatidan qat'i nazar o'chiriladi.
+
+        Ishga tushirishni to'xtatmaymiz — noto'g'ri bayroq tufayli bot
+        umuman ko'tarilmasligi undan ko'ra battar. Buning o'rniga
+        `get_settings()` ogohlantirish yozadi.
+        """
+        if not self.is_production:
+            return self
+
+        disabled: list[str] = []
+        if self.LOG_DIAGNOSE:
+            self.LOG_DIAGNOSE = False
+            disabled.append("LOG_DIAGNOSE")
+        if self.DB_ECHO:
+            self.DB_ECHO = False
+            disabled.append("DB_ECHO")
+
+        self._unsafe_flags_disabled = tuple(disabled)
+        return self
+
+    @property
+    def unsafe_flags_disabled(self) -> tuple[str, ...]:
+        """Production tufayli majburan o'chirilgan bayroqlar nomlari."""
+        return self._unsafe_flags_disabled
+
 
 def setup_logging(log_level: str, log_file: Path, *, diagnose: bool = False) -> None:
     """Loguru yordamida konsol va fayl loglarini sozlaydi.
@@ -243,6 +288,12 @@ def get_settings() -> BootstrapSettings:
         settings.LOG_FILE_PATH,
         diagnose=settings.LOG_DIAGNOSE,
     )
+    if settings.unsafe_flags_disabled:
+        logger.warning(
+            "Production muhiti: {} majburan o'chirildi — bu bayroqlar log va "
+            "traceback ichiga maxfiy qiymatlarni chiqaradi.",
+            ", ".join(settings.unsafe_flags_disabled),
+        )
     logger.info("Bootstrap sozlamalari yuklandi (muhit: {})", settings.APP_ENV)
     return settings
 

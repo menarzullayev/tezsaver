@@ -30,6 +30,20 @@ def extractor(settings_service: SettingsService, tmp_path: Path) -> Extractor:
     return Extractor(settings_service, tmp_path / "downloads")
 
 
+class TestLogHygiene:
+    """yt-dlp jurnalga nima yozishi."""
+
+    async def test_progress_bar_never_reaches_the_journal(self, extractor: Extractor) -> None:
+        """`quiet` progress chizig'ini jimlatmaydi — u alohida bayroq.
+
+        Usiz har bir yuklash systemd jurnaliga o'nlab "[download] 12.3% of"
+        bo'lagini yozadi va jurnal nosozlikni qidirish uchun yaroqsiz bo'ladi.
+        """
+        options = await extractor.build_options(platform="youtube", quality="720p")
+        assert options["quiet"] is True
+        assert options["noprogress"] is True
+
+
 class TestQualityMapping:
     @pytest.mark.parametrize("quality", sorted(QUALITY_FORMATS))
     async def test_every_offered_quality_has_a_format(

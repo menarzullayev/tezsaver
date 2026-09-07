@@ -285,6 +285,13 @@ class Extractor:
         """
         options: dict[str, Any] = {
             "quiet": True,
+            # `quiet` yt-dlp'ning o'z xabarlarini jimlatadi, lekin progress
+            # chizig'ini emas — u alohida bayroq. Usiz har bir yuklash systemd
+            # jurnaliga o'nlab "[download] 12.3% of ..." bo'lagini yozadi va
+            # jurnal nosozlikni qidirish uchun yaroqsiz bo'lib qoladi.
+            # Foydalanuvchiga ko'rinadigan indikator `progress_hooks` orqali
+            # ishlaydi, shuning uchun bunga ta'sir qilmaydi.
+            "noprogress": True,
             "no_warnings": True,
             "noplaylist": False,
             "socket_timeout": await self._settings.get_int("downloader.socket_timeout"),

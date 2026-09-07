@@ -120,6 +120,39 @@ class TestAdminIds:
             make_settings(BOOTSTRAP_ADMIN_IDS="1,abc")
 
 
+class TestProductionGuards:
+    """Production muhitida xavfli nosozlik bayroqlari majburan o'chiriladi."""
+
+    def test_diagnose_and_echo_are_forced_off(self, make_settings: SettingsFactory) -> None:
+        """`.env` da qolib ketgan `true` production'da kuchga kirmasligi kerak.
+
+        `LOG_DIAGNOSE` traceback ichidagi o'zgaruvchilarni — jumladan bot
+        tokenini — log fayliga yozadi, `DB_ECHO` esa har bir SQL so'rovni
+        parametrlari bilan chiqaradi.
+        """
+        settings = make_settings(APP_ENV="production", LOG_DIAGNOSE=True, DB_ECHO=True)
+
+        assert settings.LOG_DIAGNOSE is False
+        assert settings.DB_ECHO is False
+        assert settings.unsafe_flags_disabled == ("LOG_DIAGNOSE", "DB_ECHO")
+
+    def test_development_leaves_them_alone(self, make_settings: SettingsFactory) -> None:
+        """Nosozlik qidirish uchun ular aynan lokalda kerak."""
+        settings = make_settings(APP_ENV="development", LOG_DIAGNOSE=True, DB_ECHO=True)
+
+        assert settings.LOG_DIAGNOSE is True
+        assert settings.DB_ECHO is True
+        assert settings.unsafe_flags_disabled == ()
+
+    def test_production_without_the_flags_reports_nothing(
+        self, make_settings: SettingsFactory
+    ) -> None:
+        """Ogohlantirish faqat haqiqatan o'chirilganda chiqishi kerak."""
+        settings = make_settings(APP_ENV="production")
+
+        assert settings.unsafe_flags_disabled == ()
+
+
 class TestSecrets:
     """Maxfiy qiymatlar loglarda ochilib qolmasligi kerak."""
 
