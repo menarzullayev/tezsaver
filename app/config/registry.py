@@ -777,6 +777,18 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=86_400,
     ),
     _spec(
+        key="ui.social_proof_min",
+        type=SettingType.INT,
+        default=1000,
+        category="ui",
+        description=(
+            "Kesh statistikasi `/start` da shu sondan boshlab ko'rsatiladi. "
+            "Kichik raqam isbot emas, aksincha — bot ishlatilmasligini aytadi."
+        ),
+        minimum=0,
+        maximum=10_000_000,
+    ),
+    _spec(
         key="ui.demo_url",
         type=SettingType.STR,
         default=RICK_ROLL_URL,

@@ -141,11 +141,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "lang.name": "🇺🇿 O'zbekcha",
         "start.greeting": (
             "Salom, {name}!\n\n"
-            "{account_line}\n\n"
             "Havolani shu yerga tashlang — video yoki musiqani yuklab beraman.\n\n"
             "Masalan: <code>{demo_url}</code>\n\n"
-            "{platforms}\n"
-            "{platforms_coming}\n\n"
+            "{platforms}\n\n"
             "{extras}\n\n"
             "{status}"
         ),
@@ -428,11 +426,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "lang.name": "🇷🇺 Русский",
         "start.greeting": (
             "Здравствуйте, {name}!\n\n"
-            "{account_line}\n\n"
             "Пришлите ссылку — скачаю видео или музыку.\n\n"
             "Например: <code>{demo_url}</code>\n\n"
-            "{platforms}\n"
-            "{platforms_coming}\n\n"
+            "{platforms}\n\n"
             "{extras}\n\n"
             "{status}"
         ),
@@ -702,11 +698,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "lang.name": "🇬🇧 English",
         "start.greeting": (
             "Hello, {name}!\n\n"
-            "{account_line}\n\n"
             "Send me a link — I'll download the video or the audio.\n\n"
             "For example: <code>{demo_url}</code>\n\n"
-            "{platforms}\n"
-            "{platforms_coming}\n\n"
+            "{platforms}\n\n"
             "{extras}\n\n"
             "{status}"
         ),

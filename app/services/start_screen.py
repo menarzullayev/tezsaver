@@ -1,8 +1,12 @@
 """`/start` ekrani matnini yig'ish.
 
-Raqobatchi tahlilidan olingan bloklar (account line, ijtimoiy isbot, inline,
-PRO pitch va hokazo) shu yerda birlashtiriladi — handler va til tanlash
-bir xil ko'rinishni oladi.
+Raqobatchi tahlilidan olingan bloklar (ijtimoiy isbot, inline maslahat,
+PRO taklifi) shu yerda birlashtiriladi — handler va til tanlash bir xil
+ko'rinishni oladi.
+
+Ataylab qoldirilmagan: foydalanuvchining raqamli ID'si (unga kerak emas va
+rolni oshkor qiladi) va "tez orada" ro'yxati (qurilmagan narsani va'da
+qilmaymiz).
 """
 
 from __future__ import annotations
@@ -26,11 +30,13 @@ async def start_greeting_kwargs(
     """`start.greeting` shabloni uchun maydonlar."""
     demo_url = (await container.settings.get_str("ui.demo_url")).strip()
     platforms = await platform_labels(container, t)
-    coming = t("start.platforms_coming")
 
+    # Kichik raqam ijtimoiy isbot emas: "16 fayl" bot ishlatilmasligini
+    # aytadi. Chegaradan oshgandagina ko'rsatiladi.
     stats = await container.cache.stats()
+    threshold = await container.settings.get_int("ui.social_proof_min")
     social = ""
-    if stats.entries > 0:
+    if stats.entries >= threshold > 0:
         social = t(
             "start.social_proof",
             entries=_format_count(stats.entries),
@@ -43,21 +49,10 @@ async def start_greeting_kwargs(
     music = t("start.music_teaser")
     pro_pitch = "" if is_pro else t("start.pro_pitch")
 
-    tier_key = (
-        "start.tier_pro" if is_pro else ("start.tier_admin" if is_admin else "start.tier_free")
-    )
-    account = t(
-        "start.account_line",
-        tg_id=user.tg_id,
-        tier=t(tier_key),
-    )
-
     return {
         "name": user.full_name or "",
         "demo_url": demo_url or "https://youtu.be/…",
-        "account_line": account,
         "platforms": platforms,
-        "platforms_coming": coming,
         "extras": _join_blocks(social, inline_hint, music, pro_pitch),
         "status": await status_line(container, user, t),
     }

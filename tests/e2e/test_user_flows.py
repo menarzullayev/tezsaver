@@ -641,7 +641,50 @@ class TestStartShowsState:
 
         page = " ".join(_texts(telegram_state, tg_id))
         assert "0/10" in page, page
-        assert str(tg_id) in page, "ID qatori yo'q"
+
+    async def test_start_hides_the_raw_account_id(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        """Foydalanuvchiga o'z raqamli ID'si kerak emas.
+
+        Raqobatchida u bor, chunki u qo'llab-quvvatlash quroli — foydalanuvchi
+        ID'ni support'ga aytadi. Bizda bu shovqin, ustiga admin rolini
+        oshkor qilardi.
+        """
+        tg_id = 951_204
+        await container.users.get_or_create(tg_id)
+        await container.users.set_language(tg_id, "uz")
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=tg_id))
+
+        page = " ".join(_texts(telegram_state, tg_id))
+        assert str(tg_id) not in page, "raqamli ID ekranga chiqdi"
+
+    async def test_small_cache_is_not_shown_as_proof(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        """16 ta fayl isbot emas — u botning ishlatilmasligini aytadi."""
+        await container.cache.store(
+            platform="youtube", media_id="proofcheck", quality="720p", file_id="X"
+        )
+        tg_id = 951_205
+        await container.users.get_or_create(tg_id)
+        await container.users.set_language(tg_id, "uz")
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=tg_id))
+
+        page = " ".join(_texts(telegram_state, tg_id))
+        assert "Kesh:" not in page, "kichik kesh statistikasi ko'rsatildi"
+
+    async def test_no_unbuilt_platforms_are_promised(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        """Qurilmagan narsani va'da qilmaymiz."""
+        tg_id = 951_206
+        await container.users.get_or_create(tg_id)
+        await container.users.set_language(tg_id, "uz")
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=tg_id))
+
+        page = " ".join(_texts(telegram_state, tg_id))
+        assert "Reddit" not in page and "Threads" not in page, page
         assert "@" in page, "inline ko'rsatma yo'q"
 
     async def test_start_keyboard_has_help_and_language(
