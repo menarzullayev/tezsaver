@@ -111,23 +111,22 @@ def _button_markup(flags: dict[str, str]) -> str | None:
     return builder.as_markup().model_dump_json()
 
 
-async def _menu_text(container: Container, t: BoundTranslator) -> tuple[str, int]:
+async def _menu_text(container: Container, t: BoundTranslator) -> str:
+    """Menyu sarlavhasi — auditoriya soni matn ichida."""
     audience = len(await container.broadcast.audience())
-    return t("admin.bc_menu_intro", count=audience), audience
+    return t("admin.bc_menu_intro", count=audience)
 
 
 async def _send_menu(message: Message, container: Container, t: BoundTranslator) -> None:
-    text, count = await _menu_text(container, t)
-    await message.answer(text, parse_mode="HTML", reply_markup=main_menu(t, audience=count))
+    text = await _menu_text(container, t)
+    await message.answer(text, parse_mode="HTML", reply_markup=main_menu(t))
 
 
 async def _edit_menu(callback: CallbackQuery, container: Container, t: BoundTranslator) -> None:
     if not isinstance(callback.message, Message):
         return
-    text, count = await _menu_text(container, t)
-    await callback.message.edit_text(
-        text, parse_mode="HTML", reply_markup=main_menu(t, audience=count)
-    )
+    text = await _menu_text(container, t)
+    await callback.message.edit_text(text, parse_mode="HTML", reply_markup=main_menu(t))
 
 
 def _extract_content(message: Message) -> tuple[str | None, ContentType, tuple[int, int] | None]:
@@ -372,7 +371,7 @@ async def ui_callback(
             await callback.message.edit_text(
                 "\n".join(lines) or "—",
                 parse_mode="HTML",
-                reply_markup=main_menu(t, audience=len(await container.broadcast.audience())),
+                reply_markup=main_menu(t),
             )
         await callback.answer()
         return
@@ -405,9 +404,7 @@ async def ui_callback(
             await callback.message.edit_text(
                 text,
                 parse_mode="HTML",
-                reply_markup=drafts_list(t, drafts)
-                if drafts
-                else main_menu(t, audience=len(await container.broadcast.audience())),
+                reply_markup=drafts_list(t, drafts) if drafts else main_menu(t),
             )
         await callback.answer()
         return
@@ -417,7 +414,7 @@ async def ui_callback(
             await callback.message.edit_text(
                 t("admin.bc_help"),
                 parse_mode="HTML",
-                reply_markup=main_menu(t, audience=len(await container.broadcast.audience())),
+                reply_markup=main_menu(t),
             )
         await callback.answer()
         return
@@ -843,11 +840,19 @@ async def broadcast_api_launch(
 ) -> None:
     parts = (command.args or "").split()
     if len(parts) < 3 or parts[0] != "launch":
-        await message.answer(t("admin.broadcast_api_usage"))
+        # Ko'rsatma faqat adminga. Begona odamga javob berish buyruq
+        # shaklini oshkor qiladi va token tanlashda javoblar farqi
+        # yo'l-yo'riq bo'lib xizmat qilardi.
+        if is_admin:
+            await message.answer(t("admin.broadcast_api_usage"))
         return
     token, campaign_id_str = parts[1], parts[2]
     if not await container.broadcast.campaigns.validate_api_token(token):
-        await message.answer(t("admin.denied"))
+        if is_admin:
+            await message.answer(t("admin.denied"))
+        return
+    if not campaign_id_str.isdigit():
+        await message.answer(t("admin.broadcast_api_usage"))
         return
     campaign_id = int(campaign_id_str)
     await container.broadcast.campaigns.enqueue_api(container.redis, campaign_id)

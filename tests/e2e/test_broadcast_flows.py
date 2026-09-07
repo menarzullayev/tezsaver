@@ -205,3 +205,188 @@ class TestAudienceButton:
         await dispatcher.feed_update(bot, make_callback("adm:broadcast", tg_id=USER_A))
         answers = [m for m in telegram_state.sent if m.method == "answerCallbackQuery"]
         assert any("Ruxsat yo'q" in str(m.payload.get("text", "")) for m in answers)
+
+
+class TestAdminCommands:
+    """Tarqatmani boshqaruvchi buyruqlar.
+
+    Ular admin panelidan tashqarida, to'g'ridan-to'g'ri chaqiriladi — ya'ni
+    yiqilsa faqat logda ko'rinadi. Har biri kamida bir marta bosilishi kerak.
+    """
+
+    @staticmethod
+    async def _campaign(container: Container) -> int:
+        campaign = await container.broadcast.campaigns.create(
+            created_by_tg_id=BOOTSTRAP_ADMIN_ID, content_text="sinov"
+        )
+        return campaign.id
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "/reklama_status",
+            "/reklama_pause",
+            "/reklama_resume",
+            "/reklama_stop",
+            "/reklama_stat",
+            "/reklama_export",
+            "/reklama_schedule",
+            "/reklama_draft",
+            "/reklama_api",
+        ],
+    )
+    async def test_non_admin_is_refused(
+        self, command: str, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        """Tarqatma boshqaruvi adminga tegishli — begona odam yeta olmasin."""
+        tg_id = 953_100 + len(command)
+        telegram_state.sent.clear()
+        await dispatcher.feed_update(bot, make_message(command, tg_id=tg_id))
+
+        page = " ".join(_texts(telegram_state, tg_id))
+        assert "ruxsat" in page.lower() or not page.strip(), page
+
+    @pytest.mark.parametrize(
+        "command", ["/reklama_status", "/reklama_stat", "/reklama_export", "/reklama_schedule"]
+    )
+    async def test_admin_gets_an_answer(
+        self, command: str, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        """Argumentsiz chaqiruv ham javob berishi kerak — jim qolmasin."""
+        telegram_state.sent.clear()
+        await dispatcher.feed_update(bot, make_message(command, tg_id=BOOTSTRAP_ADMIN_ID))
+
+        assert _texts(telegram_state, BOOTSTRAP_ADMIN_ID), f"{command}: javob yo'q"
+
+    async def test_stat_reports_a_real_campaign(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        campaign_id = await self._campaign(container)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(
+            bot, make_message(f"/reklama_stat {campaign_id}", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert _texts(telegram_state, BOOTSTRAP_ADMIN_ID)
+
+    async def test_export_sends_a_file(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """CSV hisobot — homiy yoki hisobot uchun yagona chiqish yo'li."""
+        campaign_id = await self._campaign(container)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(
+            bot, make_message(f"/reklama_export {campaign_id}", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert [m for m in telegram_state.sent if m.method == "sendDocument"], "fayl yuborilmadi"
+
+    async def test_unknown_campaign_does_not_crash(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        telegram_state.sent.clear()
+        for command in ("/reklama_stat 999999", "/reklama_export 999999", "/reklama_stop 999999"):
+            await dispatcher.feed_update(bot, make_message(command, tg_id=BOOTSTRAP_ADMIN_ID))
+        assert _texts(telegram_state, BOOTSTRAP_ADMIN_ID)
+
+
+class TestUserOptOut:
+    async def test_stop_ads_is_available_to_everyone(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        """Reklamadan chiqish admin huquqi emas — bu foydalanuvchi haqqi."""
+        tg_id = 953_300
+        await container.users.get_or_create(tg_id)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_message("/stop_ads", tg_id=tg_id))
+        assert _texts(telegram_state, tg_id), "javob berilmadi"
+
+        user = await container.users.by_tg_id(tg_id)
+        assert user is not None
+        assert user.ads_opt_out is True
+
+
+class TestWizardNavigation:
+    """`bc:*` tugmalari — admin panelidagi vizard.
+
+    Har bir tugma bosilishi kerak: callback handler yiqilsa foydalanuvchi
+    faqat "soatcha" ko'radi, xato esa logga tushadi.
+    """
+
+    @pytest.mark.parametrize(
+        "data",
+        [
+            "bc:menu",
+            "bc:new",
+            "bc:view:camps",
+            "bc:view:drafts",
+            "bc:view:stats",
+            "bc:view:help",
+            "bc:act:cancel",
+        ],
+    )
+    async def test_every_menu_button_answers(
+        self, data: str, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        telegram_state.sent.clear()
+        await dispatcher.feed_update(bot, make_callback(data, tg_id=BOOTSTRAP_ADMIN_ID))
+
+        assert [m for m in telegram_state.sent if m.method == "answerCallbackQuery"], (
+            f"{data}: callback javobsiz qoldi"
+        )
+
+    @pytest.mark.parametrize("data", ["bc:menu", "bc:new", "bc:view:camps", "bc:view:stats"])
+    async def test_non_admin_is_refused(
+        self, data: str, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        telegram_state.sent.clear()
+        await dispatcher.feed_update(bot, make_callback(data, tg_id=954_000))
+
+        answers = [m for m in telegram_state.sent if m.method == "answerCallbackQuery"]
+        assert answers, "javob berilmadi"
+        assert any(a.payload.get("show_alert") for a in answers), "ogohlantirish ko'rsatilmadi"
+
+    @pytest.mark.parametrize(
+        "data", ["bc:seg:all", "bc:seg:pro", "bc:seg:uz", "bc:seg:ru", "bc:seg:en"]
+    )
+    async def test_segment_pickers_answer(
+        self, data: str, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(bot, make_callback("bc:new", tg_id=BOOTSTRAP_ADMIN_ID))
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_callback(data, tg_id=BOOTSTRAP_ADMIN_ID))
+        assert [m for m in telegram_state.sent if m.method == "answerCallbackQuery"], data
+
+    async def test_disabled_ads_block_the_wizard(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Sozlama o'chiq bo'lsa vizard ochilmasligi kerak."""
+        await container.settings.set("ads.enabled", False)
+        telegram_state.sent.clear()
+
+        await dispatcher.feed_update(bot, make_callback("bc:new", tg_id=BOOTSTRAP_ADMIN_ID))
+        answers = [m for m in telegram_state.sent if m.method == "answerCallbackQuery"]
+        assert any(a.payload.get("show_alert") for a in answers), "ogohlantirish yo'q"
+
+    async def test_unknown_callback_is_answered(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        """Eski xabardagi tugma bosilsa ham soatcha qotib qolmasligi kerak."""
+        telegram_state.sent.clear()
+        await dispatcher.feed_update(bot, make_callback("bc:yoq_bunday", tg_id=BOOTSTRAP_ADMIN_ID))
+
+        assert [m for m in telegram_state.sent if m.method == "answerCallbackQuery"]

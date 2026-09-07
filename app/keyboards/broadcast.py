@@ -9,8 +9,11 @@ from app.i18n.translator import BoundTranslator
 from app.models.broadcast import BroadcastCampaign, BroadcastDraft, CampaignStatus
 
 
-def main_menu(t: BoundTranslator, *, audience: int) -> InlineKeyboardMarkup:
-    """Asosiy broadcast menyusi."""
+def main_menu(t: BoundTranslator) -> InlineKeyboardMarkup:
+    """Asosiy broadcast menyusi.
+
+    Auditoriya soni xabar matnida ko'rsatiladi, tugmalarda emas.
+    """
     b = InlineKeyboardBuilder()
     b.button(text=t("admin.bc_btn_new"), callback_data="bc:new")
     b.button(text=t("admin.bc_btn_campaigns"), callback_data="bc:view:camps")
