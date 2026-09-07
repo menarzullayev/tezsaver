@@ -49,6 +49,38 @@ o'qiladi — unit faylda ham, jurnalda ham ko'rinmaydi.
 Kunlik salomatlik tekshiruvi **2026-09-05 da bekor qilindi**; tekshiruvni
 qo'lda ishga tushirish mumkin: `pytest -m network --override-ini="addopts="`.
 
+## Bazaning zaxira nusxasi
+
+```bash
+sudo cp deploy/tezsaver-backup.service deploy/tezsaver-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now tezsaver-backup.timer
+```
+
+Har kuni 04:30 da `mysqldump` olinadi, gzip qilinadi va
+`/home/nsn/backups/tezsaver/` ga yoziladi; 7 kundan eskisi o'chiriladi.
+`Persistent=true` — kompyuter o'chiq bo'lgan bo'lsa, yoqilganda o'tkazib
+yuborilgan zaxira olinadi. Zaxira olinmasa `OnFailure=` orqali xuddi bot
+yiqilgandagidek Telegram xabari keladi.
+
+Baza paroli `.env` dan o'qiladi va `mysqldump` ga vaqtinchalik 600-huquqli
+defaults-fayl orqali beriladi — buyruq qatorida berilsa `ps` da hammaga
+ko'rinardi. `--single-transaction` tufayli bot ishlab turaveradi.
+
+Tiklash:
+
+```bash
+zcat /home/nsn/backups/tezsaver/tezsaver-YYYYMMDD-HHMMSS.sql.gz | mysql tezsaver_db
+```
+
+**Sinalmagan zaxira zaxira emas.** 2026-09-08 da tiklash alohida bazaga
+sinab ko'rildi: 16 jadval, 50 indeks, barcha qator sonlari jonli baza bilan
+mos tushdi. Yangi migratsiyadan keyin shu sinovni takrorlash tavsiya etiladi.
+
+Zaxira **o'sha diskda** yotadi — bu faqat "noto'g'ri `DELETE`" va "jadval
+buzildi" holatlaridan himoya qiladi, disk yiqilishidan emas. Serverga
+ko'chishdan keyin nusxani boshqa xostga chiqarish kerak.
+
 ## Tekshirish
 
 ```bash
