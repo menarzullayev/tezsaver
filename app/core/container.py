@@ -125,6 +125,6 @@ def build_container(
         sponsors=SponsorService(session_factory, settings),
         overview=OverviewService(session_factory, settings),
         paid_media=PaidMediaService(settings),
-        broadcast=BroadcastService(session_factory, settings, redis_client),
+        broadcast=BroadcastService(session_factory, settings, redis_client, limits),
         translator=Translator(settings),
     )

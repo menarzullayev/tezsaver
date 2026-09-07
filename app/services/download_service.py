@@ -81,6 +81,10 @@ class DownloadResult:
     width: int | None = None
     height: int | None = None
     cover_path: Path | None = None
+    uploader: str | None = None
+    uploader_id: str | None = None
+    view_count: int | None = None
+    thumbnail_url: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -253,6 +257,10 @@ class DownloadService:
                         duration_s=item.duration_s,
                         media_type=item.media_type,
                         item_index=item.item_index,
+                        uploader=item.uploader,
+                        uploader_id=None,
+                        view_count=item.view_count,
+                        thumbnail_url=item.thumbnail_url,
                     )
                     for item in cached
                 ],
@@ -309,6 +317,10 @@ class DownloadService:
                     width=item.width,
                     height=item.height,
                     cover_path=item.cover_path,
+                    uploader=item.uploader,
+                    uploader_id=item.uploader_id,
+                    view_count=item.view_count,
+                    thumbnail_url=item.thumbnail_url,
                 )
                 for index, item in enumerate(downloaded)
             ],
@@ -328,6 +340,9 @@ class DownloadService:
         is_paid: bool = False,
         duration_s: int | None,
         item_index: int = 0,
+        uploader: str | None = None,
+        thumbnail_url: str | None = None,
+        view_count: int | None = None,
     ) -> None:
         """Telegram bergan `file_id` ni keshga yozadi.
 
@@ -346,6 +361,9 @@ class DownloadService:
             media_type=media_type,
             title=title,
             duration_s=duration_s,
+            uploader=uploader,
+            thumbnail_url=thumbnail_url,
+            view_count=view_count,
         )
         if item_index == 0:
             async with session_scope(self._session_factory) as session:

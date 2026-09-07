@@ -3,22 +3,23 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import CallbackQuery, ChatMemberUpdated, LinkPreviewOptions, Message
 from loguru import logger
 
-from app.config.registry import PLATFORM_LABELS
 from app.core.container import Container
 from app.i18n.catalog import CATALOG
 from app.i18n.translator import BoundTranslator
 from app.keyboards.common import invite_keyboard, language_keyboard, start_keyboard
 from app.models.user import User
+from app.services.start_screen import platform_labels, start_greeting_kwargs
 
 #: `/start ref_123456` — taklif havolasi.
 _REFERRAL = re.compile(r"^ref_(\d{5,15})$")
+#: `/start utm_instagram` — manba attribution.
+_UTM = re.compile(r"^utm_(\w{2,32})$")
 
 
 async def handle_start(
@@ -27,9 +28,12 @@ async def handle_start(
     container: Container,
     user: User,
     t: BoundTranslator,
+    is_pro: bool,
+    is_admin: bool,
 ) -> None:
     """Botni ishga tushirish. Til tanlanmagan bo'lsa avval shuni so'raydi."""
     await _claim_referral(container, user, command.args)
+    await _claim_utm(container, user, command.args)
 
     if user.language is None:
         languages = await container.translator.available()
@@ -40,17 +44,14 @@ async def handle_start(
             )
             return
 
-    platforms = await _platform_labels(container, t)
     demo = bool((await container.settings.get_str("ui.demo_url")).strip())
     await message.answer(
         t(
             "start.greeting",
-            name=user.full_name or "",
-            platforms=platforms,
-            status=await _status_line(container, user, t),
+            **await start_greeting_kwargs(container, user, t, is_pro=is_pro, is_admin=is_admin),
         ),
         parse_mode="HTML",
-        reply_markup=start_keyboard(t, demo=demo),
+        reply_markup=start_keyboard(t, demo=demo, bot_username=container.bootstrap.BOT_USERNAME),
     )
 
 
@@ -68,6 +69,14 @@ async def _claim_referral(container: Container, user: User, payload: str | None)
         invited_tg_id=user.tg_id, inviter_tg_id=int(match.group(1))
     ):
         logger.info("Taklif yozildi: {} → {}", match.group(1), user.tg_id)
+
+
+async def _claim_utm(container: Container, user: User, payload: str | None) -> None:
+    """`/start utm_<source>` payloadidan UTM manbasini yozadi."""
+    match = _UTM.match((payload or "").strip())
+    if match is None:
+        return
+    await container.broadcast.campaigns.set_utm_on_start(user.tg_id, match.group(1))
 
 
 async def handle_invite(
@@ -94,13 +103,30 @@ async def handle_invite_button(
     await callback.answer()
 
 
+async def handle_start_help(
+    callback: CallbackQuery, container: Container, t: BoundTranslator
+) -> None:
+    """`/start` dagi «Qanday ishlatish» tugmasi."""
+    platforms = await platform_labels(container)
+    text = t("help.text", platforms=platforms)
+    if isinstance(callback.message, Message):
+        await callback.message.answer(text, parse_mode="HTML")
+    await callback.answer()
+
+
 async def handle_help(message: Message, container: Container, t: BoundTranslator) -> None:
     """Yordam matni."""
-    platforms = await _platform_labels(container)
+    platforms = await platform_labels(container)
     await message.answer(t("help.text", platforms=platforms), parse_mode="HTML")
 
 
-async def handle_language_choice(callback: CallbackQuery, container: Container, user: User) -> None:
+async def handle_language_choice(
+    callback: CallbackQuery,
+    container: Container,
+    user: User,
+    is_pro: bool,
+    is_admin: bool,
+) -> None:
     """Til tanlanganda uni saqlaydi va salomlashadi."""
     code = (callback.data or "").split(":", 1)[1]
     available = await container.translator.available()
@@ -111,16 +137,17 @@ async def handle_language_choice(callback: CallbackQuery, container: Container, 
     await container.users.set_language(user.tg_id, code)
     t = await container.translator.for_user(user_language=code)
 
-    platforms = await _platform_labels(container, t)
+    demo = bool((await container.settings.get_str("ui.demo_url")).strip())
     if isinstance(callback.message, Message):
         await callback.message.edit_text(
             t(
                 "start.greeting",
-                name=user.full_name or "",
-                platforms=platforms,
-                status=await _status_line(container, user, t),
+                **await start_greeting_kwargs(container, user, t, is_pro=is_pro, is_admin=is_admin),
             ),
             parse_mode="HTML",
+            reply_markup=start_keyboard(
+                t, demo=demo, bot_username=container.bootstrap.BOT_USERNAME
+            ),
         )
     await callback.answer(t("settings.saved"))
 
@@ -153,58 +180,6 @@ def build_router() -> Router:
     router.message.register(handle_invite, Command("taklif", "invite"))
     router.callback_query.register(handle_invite_button, F.data == "invite:open")
     router.message.register(handle_help, Command("help"))
+    router.callback_query.register(handle_start_help, F.data == "start:help")
     router.callback_query.register(handle_language_choice, F.data.startswith("lang:"))
     return router
-
-
-async def _status_line(container: Container, user: User, t: BoundTranslator) -> str:
-    """Foydalanuvchining joriy holati: limit, PRO muddati, taklif bonusi.
-
-    Raqobatchilardan olingan: `/start` qaytib kelgan odam uchun foydali
-    bo'lishi kerak, quruq salomlashuv emas. Bu ma'lumot bazada allaqachon
-    bor edi va hech qayerda ko'rsatilmasdi.
-    """
-    subscription = await container.users.active_subscription(user.id)
-    if subscription is not None:
-        # SQLite vaqt mintaqasini saqlamaydi — `grant_pro` dagi bilan bir xil
-        # himoya, aks holda naive va aware sanani ayirishga urinamiz.
-        expires = subscription.expires_at
-        if expires.tzinfo is None:
-            expires = expires.replace(tzinfo=UTC)
-        return t("start.status_pro", days=max((expires - datetime.now(UTC)).days, 0))
-
-    status = await container.limits.status(user.id, is_pro=False)
-    if status.daily_limit <= 0:
-        line = t("start.status_free_unlimited")
-    else:
-        line = t(
-            "start.status_free",
-            used=min(status.daily_used, status.daily_limit),
-            limit=status.daily_limit,
-        )
-
-    invited = await container.users.referral_count(user.id)
-    if invited:
-        bonus = await container.settings.get_int("limits.referral_bonus_downloads")
-        cap = await container.settings.get_int("limits.referral_bonus_cap")
-        line += t("start.status_bonus", bonus=min(invited * bonus, cap))
-    return line
-
-
-async def _platform_labels(container: Container, t: BoundTranslator | None = None) -> str:
-    """Yoqilgan platformalar ro'yxati.
-
-    `t` berilsa har biriga bitta aniqlik qo'shiladi: quruq nom nima
-    olishini aytmaydi, "karusel to'liq" esa aytadi. Tafsilot topilmasa
-    nomning o'zi qoladi.
-    """
-    enabled = [str(code) for code in await container.settings.get_list("platforms.enabled")]
-    if t is None:
-        return ", ".join(PLATFORM_LABELS.get(code, code) for code in enabled)
-
-    lines = []
-    for code in enabled:
-        name = PLATFORM_LABELS.get(code, code)
-        detail = t(f"platform.{code}")
-        lines.append(f"• <b>{name}</b> — {detail}" if detail != f"platform.{code}" else f"• {name}")
-    return "\n".join(lines)

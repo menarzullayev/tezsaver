@@ -15,22 +15,29 @@ from app.i18n.translator import BoundTranslator
 from app.services.gate_service import GateChannel
 
 
-def start_keyboard(t: BoundTranslator, *, demo: bool) -> InlineKeyboardMarkup | None:
-    """`/start` ostidagi tugmalar.
-
-    Namuna alohida qatorda: u yagona "botni ko'rsatadigan" harakat, qolgan
-    uchtasi esa buyruqlar menyusida ham bor — shuning uchun ular pastda va
-    kichikroq ahamiyatda turadi.
-    """
+def start_keyboard(
+    t: BoundTranslator, *, demo: bool, bot_username: str
+) -> InlineKeyboardMarkup | None:
+    """`/start` ostidagi tugmalar."""
     builder = InlineKeyboardBuilder()
     if demo:
         builder.row(InlineKeyboardButton(text=t("start.demo_button"), callback_data="demo:play"))
+    builder.row(InlineKeyboardButton(text=t("gate.pro_button"), callback_data="pro:open"))
+    builder.row(
+        InlineKeyboardButton(
+            text=t("start.group_button"),
+            url=f"https://t.me/{bot_username}?startgroup=",
+        )
+    )
     builder.row(
         InlineKeyboardButton(text=t("start.history_button"), callback_data="hist:open"),
         InlineKeyboardButton(text=t("start.settings_button"), callback_data="set:open"),
     )
+    builder.row(
+        InlineKeyboardButton(text=t("start.help_button"), callback_data="start:help"),
+        InlineKeyboardButton(text=t("start.lang_button"), callback_data="set:language"),
+    )
     builder.row(InlineKeyboardButton(text=t("start.invite_button"), callback_data="invite:open"))
-    builder.row(InlineKeyboardButton(text=t("gate.pro_button"), callback_data="pro:open"))
     return builder.as_markup()
 
 

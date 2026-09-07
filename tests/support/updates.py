@@ -9,7 +9,7 @@ from __future__ import annotations
 import itertools
 from datetime import UTC, datetime
 
-from aiogram.enums import ChatMemberStatus
+from aiogram.enums import ChatMemberStatus, MessageEntityType
 from aiogram.types import (
     CallbackQuery,
     Chat,
@@ -21,6 +21,7 @@ from aiogram.types import (
     ChatMemberUpdated,
     InlineQuery,
     Message,
+    MessageEntity,
     PreCheckoutQuery,
     SuccessfulPayment,
     Update,
@@ -52,6 +53,61 @@ def make_message(text: str, *, tg_id: int, language_code: str | None = None) -> 
         chat=Chat(id=tg_id, type="private"),
         from_user=user,
         text=text,
+    )
+    return Update(update_id=next(_ids), message=message)
+
+
+def make_group_message(
+    text: str,
+    *,
+    chat_id: int,
+    tg_id: int,
+    chat_type: str = "supergroup",
+    title: str = "Test guruhi",
+) -> Update:
+    """Guruh yoki supergroupdagi matnli xabar.
+
+    `chat_id` va `tg_id` alohida: guruhda yuklash limiti foydalanuvchiga
+    bog'langan, shuning uchun ikkalasi ham kerak.
+    """
+    message = Message(
+        message_id=next(_ids),
+        date=datetime.now(UTC),
+        chat=Chat(id=chat_id, type=chat_type, title=title),
+        from_user=make_user(tg_id),
+        text=text,
+    )
+    return Update(update_id=next(_ids), message=message)
+
+
+def make_broadcast_command(
+    payload: str,
+    *,
+    tg_id: int,
+    custom_emoji: tuple[int, str] | None = None,
+) -> Update:
+    """`/reklama` xabari; `custom_emoji` = (UTF-16 offset, id) to'liq matnda."""
+    text = f"/reklama {payload}"
+    entities: list[MessageEntity] = [
+        MessageEntity(type=MessageEntityType.BOT_COMMAND, offset=0, length=8),
+    ]
+    if custom_emoji is not None:
+        offset, emoji_id = custom_emoji
+        entities.append(
+            MessageEntity(
+                type=MessageEntityType.CUSTOM_EMOJI,
+                offset=offset,
+                length=2,
+                custom_emoji_id=emoji_id,
+            )
+        )
+    message = Message(
+        message_id=next(_ids),
+        date=datetime.now(UTC),
+        chat=Chat(id=tg_id, type="private"),
+        from_user=make_user(tg_id),
+        text=text,
+        entities=entities,
     )
     return Update(update_id=next(_ids), message=message)
 

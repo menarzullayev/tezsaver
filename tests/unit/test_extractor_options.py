@@ -114,12 +114,14 @@ class TestPostprocessors:
         options = await extractor.build_options(platform="youtube", quality="720p")
         keys = [p.get("key") for p in options.get("postprocessors", [])]
         assert "FFmpegExtractAudio" not in keys
+        assert "FFmpegMetadata" in keys
         assert options.get("merge_output_format") == "mp4"
 
     async def test_audio_quality_extracts_audio(self, extractor: Extractor) -> None:
         options = await extractor.build_options(platform="youtube", quality="audio")
         keys = [p.get("key") for p in options["postprocessors"]]
         assert "FFmpegExtractAudio" in keys
+        assert "FFmpegMetadata" in keys
         assert "merge_output_format" not in options
 
 
@@ -622,6 +624,7 @@ class TestVideoCover:
         assert options["writethumbnail"] is True
         assert options["postprocessors"][0]["key"] == "FFmpegThumbnailsConvertor"
         assert options["postprocessors"][0]["format"] == "jpg"
+        assert options["postprocessors"][1]["key"] == "FFmpegMetadata"
 
     async def test_setting_turns_it_off(
         self, settings_service: SettingsService, extractor: Extractor
@@ -629,12 +632,15 @@ class TestVideoCover:
         await settings_service.set("downloader.video_cover", False)
         options = await extractor.build_options(platform="youtube", quality="720p")
         assert "writethumbnail" not in options
+        keys = [p.get("key") for p in options.get("postprocessors", [])]
+        assert keys == ["FFmpegMetadata"]
 
     async def test_audio_keeps_its_own_postprocessor(self, extractor: Extractor) -> None:
         """Audio rejimda muqova ma'nosiz va ovoz ajratuvchi buzilmasligi kerak."""
         options = await extractor.build_options(platform="youtube", quality="audio")
         assert "writethumbnail" not in options
         assert options["postprocessors"][0]["key"] == "FFmpegExtractAudio"
+        assert options["postprocessors"][1]["key"] == "FFmpegMetadata"
 
     async def test_attaches_thumbnail_lying_next_to_the_video(
         self, extractor: Extractor, sample_video: Path

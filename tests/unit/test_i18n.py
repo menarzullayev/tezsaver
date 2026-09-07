@@ -134,7 +134,17 @@ class TestLookup:
 
     def test_substitutes_parameters(self, settings_service: SettingsService) -> None:
         translator = Translator(settings_service)
-        text = translator.get("start.greeting", "uz", name="Ali", platforms="YouTube", status="")
+        text = translator.get(
+            "start.greeting",
+            "uz",
+            name="Ali",
+            account_line="",
+            demo_url="https://youtu.be/x",
+            platforms="YouTube",
+            platforms_coming="",
+            extras="",
+            status="",
+        )
         assert "Ali" in text
         assert "{name}" not in text
 

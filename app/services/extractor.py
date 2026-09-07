@@ -87,6 +87,8 @@ class MediaInfo:
     is_live: bool
     formats: tuple[MediaFormat, ...] = field(default_factory=tuple)
     entries: int = 1
+    uploader_id: str | None = None
+    description: str | None = None
 
     @property
     def is_playlist(self) -> bool:
@@ -103,6 +105,10 @@ class DownloadedFile:
     ext: str
     title: str
     duration_s: int | None
+    uploader: str | None = None
+    uploader_id: str | None = None
+    view_count: int | None = None
+    thumbnail_url: str | None = None
     width: int | None = None
     height: int | None = None
     #: Manba thumbnail'i (jpg). Telegram `cover` sifatida yuboriladi.
@@ -319,19 +325,23 @@ class Extractor:
             # postprocessor sifatida qoldirish har bir video yuklashda
             # ovozni ajratib, videoni yo'q qilardi.
             options["postprocessors"] = [
-                {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}
+                {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"},
+                {"key": "FFmpegMetadata"},
             ]
         else:
             options["merge_output_format"] = "mp4"
+            postprocessors: list[dict[str, Any]] = [{"key": "FFmpegMetadata"}]
             if await self._settings.get_bool("downloader.video_cover"):
                 # Thumbnail'ni yt-dlp yuklaydi — ya'ni taqlid, sarlavhalar va
                 # yo'naltirishlar video bilan bir xil yo'ldan o'tadi. Uni
                 # o'zimiz `httpx` bilan olsak, Instagram va Facebook CDN'lari
                 # so'rovni rad etardi.
                 options["writethumbnail"] = True
-                options["postprocessors"] = [
-                    {"key": "FFmpegThumbnailsConvertor", "format": "jpg", "when": "before_dl"}
-                ]
+                postprocessors.insert(
+                    0,
+                    {"key": "FFmpegThumbnailsConvertor", "format": "jpg", "when": "before_dl"},
+                )
+            options["postprocessors"] = postprocessors
 
         return options
 
@@ -379,6 +389,7 @@ class Extractor:
             duration_s=_as_int(raw.get("duration")),
             width=_as_int(raw.get("width")),
             height=_as_int(raw.get("height")),
+            **_metadata_fields(raw),
         )
 
     async def download_all(
@@ -427,15 +438,17 @@ class Extractor:
                 path.unlink(missing_ok=True)
                 continue
             meta = metas[index] if index < len(metas) else {}
+            merged = {**raw, **meta}
             results.append(
                 DownloadedFile(
                     path=path,
                     size=size,
                     ext=path.suffix.lstrip("."),
                     title=str(meta.get("title") or raw.get("title") or path.stem),
-                    duration_s=_as_int(meta.get("duration")),
-                    width=_as_int(meta.get("width")),
-                    height=_as_int(meta.get("height")),
+                    duration_s=_as_int(meta.get("duration") or raw.get("duration")),
+                    width=_as_int(meta.get("width") or raw.get("width")),
+                    height=_as_int(meta.get("height") or raw.get("height")),
+                    **_metadata_fields(merged),
                 )
             )
 
@@ -563,7 +576,29 @@ class Extractor:
             is_live=bool(raw.get("is_live")),
             formats=tuple(formats),
             entries=entry_count,
+            uploader_id=_channel_handle(raw),
+            description=raw.get("description"),
         )
+
+
+def _channel_handle(raw: dict[str, Any]) -> str | None:
+    """Kanal identifikatorini (@username yoki channel_id) qaytaradi."""
+    for key in ("uploader_id", "channel_id"):
+        value = raw.get(key)
+        if value:
+            return str(value)
+    return None
+
+
+def _metadata_fields(raw: dict[str, Any]) -> dict[str, Any]:
+    """DownloadedFile uchun metadata maydonlari."""
+    thumbnail = raw.get("thumbnail")
+    return {
+        "uploader": raw.get("uploader") or raw.get("channel"),
+        "uploader_id": _channel_handle(raw),
+        "view_count": _as_int(raw.get("view_count")),
+        "thumbnail_url": str(thumbnail) if thumbnail else None,
+    }
 
 
 def _as_int(value: Any) -> int | None:

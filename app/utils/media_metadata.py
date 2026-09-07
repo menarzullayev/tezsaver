@@ -1,0 +1,65 @@
+"""YouTube va boshqa manbalardan olingan metadata matnini formatlash."""
+
+from __future__ import annotations
+
+import html
+import re
+
+
+def format_view_count(count: int | None) -> str | None:
+    """Ko'rishlar sonini qisqa matnga aylantiradi (masalan 1.8B, 19M)."""
+    if count is None or count < 0:
+        return None
+    if count >= 1_000_000_000:
+        text = f"{count / 1_000_000_000:.1f}B"
+    elif count >= 1_000_000:
+        text = f"{count / 1_000_000:.1f}M"
+    elif count >= 1_000:
+        text = f"{count / 1_000:.1f}K"
+    else:
+        return str(count)
+    return text.replace(".0B", "B").replace(".0M", "M").replace(".0K", "K")
+
+
+def format_channel_label(uploader: str | None, uploader_id: str | None) -> str | None:
+    """Kanal/muallif qatorini HTML-ekranlangan holda qaytaradi."""
+    if uploader_id:
+        handle = uploader_id.strip()
+        if handle.startswith("@"):
+            return html.escape(handle, quote=False)
+        if not handle.startswith("UC") and len(handle) <= 64:
+            return html.escape(f"@{handle}", quote=False)
+    if uploader:
+        return html.escape(uploader.strip(), quote=False)
+    return None
+
+
+def format_caption_meta(
+    *,
+    uploader: str | None,
+    uploader_id: str | None,
+    view_count: int | None,
+) -> str | None:
+    """Caption ostidagi meta qator: 👁 1.8B · @kanal."""
+    parts: list[str] = []
+    views = format_view_count(view_count)
+    if views:
+        parts.append(f"👁 {views}")
+    channel = format_channel_label(uploader, uploader_id)
+    if channel:
+        parts.append(channel)
+    if not parts:
+        return None
+    return " · ".join(parts)
+
+
+def truncate_description(text: str | None, *, max_len: int = 250) -> str | None:
+    """Tavsifni picker/caption uchun qisqartiradi va HTML-ekranlaydi."""
+    if not text:
+        return None
+    clean = re.sub(r"\s+", " ", text.strip())
+    if not clean:
+        return None
+    if len(clean) > max_len:
+        clean = clean[: max_len - 1].rstrip() + "…"
+    return html.escape(clean, quote=False)

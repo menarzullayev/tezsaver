@@ -8,15 +8,16 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypeVar
+from typing import TypedDict, TypeVar
 
 from aiogram import Bot, F, Router
-from aiogram.enums import ChatAction
+from aiogram.enums import ChatAction, ChatType
 from aiogram.exceptions import (
     TelegramAPIError,
     TelegramBadRequest,
     TelegramRetryAfter,
 )
+from aiogram.filters import Command, CommandObject
 from aiogram.types import (
     Audio,
     CallbackQuery,
@@ -39,7 +40,6 @@ from redis.exceptions import RedisError
 from app.config.registry import PLATFORM_LABELS
 from app.core.container import Container
 from app.core.errors import DailyLimitReachedError, TezSaverError
-from app.handlers.common import _platform_labels
 from app.i18n.translator import BoundTranslator
 from app.keyboards.common import gate_keyboard, quality_keyboard
 from app.models.user import User
@@ -47,7 +47,9 @@ from app.services import url_parser
 from app.services.download_service import DownloadBatch, DownloadResult, Outcome
 from app.services.extractor import available_qualities, estimate_quality_sizes
 from app.services.pending_store import PendingRequest, PendingStore
+from app.services.start_screen import platform_labels
 from app.services.url_parser import ParsedUrl
+from app.utils.media_metadata import format_caption_meta, truncate_description
 
 #: Telegram tomonidan qaytarilgan natija turi (`_send_with_retry` uchun).
 _T = TypeVar("_T")
@@ -64,16 +66,58 @@ async def handle_link(
     is_admin: bool,
     t: BoundTranslator,
 ) -> None:
-    """Havola yuborilganda yuklashni boshlaydi.
+    """Shaxsiy chatda havola yuborilganda yuklashni boshlaydi.
 
     Havola matnda ham, media sarlavhasida ham bo'lishi mumkin. Ikkinchisi
     amalda ko'proq uchraydi: foydalanuvchi postni boshqa chatdan **forward**
     qiladi va havola o'sha postning caption'ida keladi.
+
+    Guruhda bu handler ishlamaydi — u yerda faqat `/dl <havola>`.
     """
     urls = url_parser.find_urls(f"{message.text or ''}\n{message.caption or ''}")
     if not urls:
         return
+    await _process_link(
+        message, urls[0], container=container, user=user, is_pro=is_pro, is_admin=is_admin, t=t
+    )
 
+
+async def handle_dl_command(
+    message: Message,
+    command: CommandObject,
+    container: Container,
+    user: User,
+    is_pro: bool,
+    is_admin: bool,
+    t: BoundTranslator,
+) -> None:
+    """Guruhda havolani faqat `/dl` buyrug'i orqali qabul qiladi.
+
+    Maxfiylik rejimi yoqiq qoladi: bot guruhdagi barcha xabarlarni ko'rmaydi,
+    spam yo'q. Shaxsiy chatda ham ishlaydi — havolani buyruq bilan yuborish
+    mumkin.
+    """
+    payload = (command.args or "").strip()
+    urls = url_parser.find_urls(payload) if payload else []
+    if not urls:
+        await message.answer(t("group.dl_usage"), parse_mode="HTML")
+        return
+    await _process_link(
+        message, urls[0], container=container, user=user, is_pro=is_pro, is_admin=is_admin, t=t
+    )
+
+
+async def _process_link(
+    message: Message,
+    url: str,
+    *,
+    container: Container,
+    user: User,
+    is_pro: bool,
+    is_admin: bool,
+    t: BoundTranslator,
+) -> None:
+    """Bitta havola uchun yuklash oqimini boshlaydi."""
     await _sweep_sponsor_slots(message, container)
 
     quality = user.preferred_quality or None
@@ -82,21 +126,18 @@ async def handle_link(
     try:
         prepared = await container.downloads.prepare(
             tg_id=user.tg_id,
-            url=urls[0],
+            url=url,
             is_pro=is_pro,
             is_admin=is_admin,
             quality=quality,
         )
     except DailyLimitReachedError as exc:
-        # Kunlik limit — yagona "ertaga keling" xatosi. Uni pul bilan hal
-        # qilish mumkin, shuning uchun matn bilan birga sotib olish yo'li
-        # ham beriladi.
         await _offer_paid_after_limit(
-            notice=notice, container=container, user=user, t=t, url=urls[0], error=exc
+            notice=notice, container=container, user=user, t=t, url=url, error=exc
         )
         return
     except TezSaverError as exc:
-        await _fail(notice, container, user, t, exc, url=urls[0], quality=quality or "")
+        await _fail(notice, container, user, t, exc, url=url, quality=quality or "")
         return
 
     match prepared.outcome:
@@ -104,22 +145,15 @@ async def handle_link(
             await _set_notice(notice, t("error.maintenance"))
             return
         case Outcome.PLATFORM_DISABLED:
-            # Havola tanildi, lekin platforma o'chirilgan — "tanimadim" deyish
-            # noto'g'ri bo'lardi. Foydalanuvchi nima bo'lganini bilishi kerak.
             assert prepared.parsed is not None
-            platforms = await _platform_labels(container)
+            platforms = await platform_labels(container)
             text = t(
                 "error.platform_disabled",
-                # `PLATFORM_LABELS` dan: `.capitalize()` "TikTok" ni
-                # "Tiktok" ga, "X (Twitter)" ni esa "X (twitter)" ga aylantirardi.
                 platform=PLATFORM_LABELS.get(
                     prepared.parsed.platform, prepared.parsed.platform.capitalize()
                 ),
                 platforms=platforms,
             )
-            # Ba'zi platformalar bizning qaror bilan emas, tashqi sabab bilan
-            # o'chirilgan. Sababni aytmasak foydalanuvchi buni botning
-            # kamchiligi deb o'ylaydi.
             note_key = f"platform_note.{prepared.parsed.platform}"
             note = t(note_key)
             if note != note_key:
@@ -132,11 +166,9 @@ async def handle_link(
             token = await store.save(
                 PendingRequest(
                     tg_id=user.tg_id,
-                    url=urls[0],
+                    url=url,
                     platform=prepared.parsed.platform,
                     media_id=prepared.parsed.media_id,
-                    # Bo'sh sifat = gate'dan keyin picker ko'rsatiladi; preferred
-                    # bo'lsa o'sha ishlatiladi. Link va gate oqimlari izchil.
                     quality=quality or "",
                 )
             )
@@ -155,11 +187,6 @@ async def handle_link(
 
     assert prepared.parsed is not None
 
-    # Sifat tanlash ziddiyati hal qilinishi:
-    #   * `preferred_quality` o'rnatilgan bo'lsa — picker o'tkazib yuboriladi va
-    #     to'g'ridan-to'g'ri yuklanadi ("sifat eslab qolinishi" feature'i).
-    #   * o'rnatilmagan bo'lsa — hajm bilan picker ko'rsatiladi (standart tajriba).
-    # Ikkalasi ziddiyatsiz: picker standart, eslab qolish esa ixtiyoriy qisqartma.
     if user.preferred_quality:
         delivered = await _run_download(
             notice=notice,
@@ -296,7 +323,7 @@ async def _offer_paid_after_limit(
     yo'qotmaydi, faqat qo'shimcha yo'l ko'rsatilmaydi.
     """
     stars = await container.paid_media.price()
-    text = _error_text(error, t, platforms=await _platform_labels(container))
+    text = _error_text(error, t, platforms=await platform_labels(container))
     if stars <= 0:
         await _set_notice(notice, text)
         return
@@ -342,11 +369,13 @@ async def _offer_quality(
     title = parsed.media_id
     sizes: dict[str, str] = {}
     choices = offered
+    description: str | None = None
 
     try:
         # canonical emas, original: qisqa havolalar uchun canonical mavjud emas.
         info = await container.extractor.probe(parsed.original_url, platform=parsed.platform)
         title = info.title or title
+        description = info.description
         sizes = estimate_quality_sizes(info, offered)
         choices = available_qualities(info, offered)
     except TezSaverError:
@@ -385,9 +414,15 @@ async def _offer_quality(
     paid = frozenset(
         [q for q in choices if await container.paid_media.requires_payment(q, is_pro=is_pro)]
     )
+    title_esc = html.escape(title, quote=False)
+    desc = truncate_description(description)
+    if desc:
+        picker_text = t("download.choose_quality_desc", title=title_esc, description=desc)
+    else:
+        picker_text = t("download.choose_quality", title=title_esc)
     await _set_notice(
         notice,
-        t("download.choose_quality", title=title),
+        picker_text,
         parse_mode="HTML",
         reply_markup=quality_keyboard(
             choices, t, token=token, sizes=sizes, paid=paid, stars=paid_stars
@@ -582,7 +617,7 @@ async def _fail(
     media qayta urinishda ham o'zgarmaydi — ishlamaydigan tugma yo'q
     tugmadan yomonroq va botni ahmoq ko'rsatadi.
     """
-    text = _error_text(exc, t, platforms=await _platform_labels(container))
+    text = _error_text(exc, t, platforms=await platform_labels(container))
     if not exc.retriable:
         await _set_notice(notice, text)
         return
@@ -745,7 +780,15 @@ async def send_batch(
     caption = (
         plain
         if batch.is_group
-        else _titled_caption(t, batch.items[0].title, container.bootstrap.BOT_USERNAME, plain)
+        else _titled_caption(
+            t,
+            batch.items[0].title,
+            container.bootstrap.BOT_USERNAME,
+            plain,
+            uploader=batch.items[0].uploader,
+            uploader_id=batch.items[0].uploader_id,
+            view_count=batch.items[0].view_count,
+        )
     )
 
     async def drop_notice() -> None:
@@ -825,28 +868,76 @@ async def _send_with_effect(
 _CAPTION_LIMIT = 1024
 
 
-def _titled_caption(t: BoundTranslator, title: str, bot_username: str, fallback: str) -> str:
+def _titled_caption(
+    t: BoundTranslator,
+    title: str,
+    bot_username: str,
+    fallback: str,
+    *,
+    uploader: str | None = None,
+    uploader_id: str | None = None,
+    view_count: int | None = None,
+) -> str:
     """Sarlavhani brend qatori bilan birlashtiradi.
 
     Sarlavha manbadan keladi, ya'ni ishonchsiz matn — HTML sifatida
     yuborilishidan oldin ekranlanadi. Sarlavha yo'q bo'lsa (yoki caption
     chegarasiga sig'masa) faqat brend qatori qoladi.
     """
+    meta = format_caption_meta(uploader=uploader, uploader_id=uploader_id, view_count=view_count)
+    meta_suffix = f"\n{meta}" if meta else ""
+
     clean = (title or "").strip()
-    if not clean:
+    if not clean and not meta:
         return fallback
 
-    room = _CAPTION_LIMIT - len(fallback) - len("\n\n") - len("<b></b>")
-    if room < 16:  # pragma: no cover — brend qatori bunchalik uzun bo'lmaydi
+    overhead = len(
+        t(
+            "download.caption_titled",
+            title="",
+            meta=meta_suffix,
+            bot_username=bot_username,
+        )
+    )
+    room = _CAPTION_LIMIT - overhead
+    if room < 1 and clean:
         return fallback
-    if len(clean) > room:
-        clean = clean[: room - 1].rstrip() + "…"
+
+    if clean:
+        if len(clean) > room:
+            clean = clean[: max(room - 1, 0)].rstrip() + "…"
+        title_esc = html.escape(clean, quote=False)
+    else:
+        title_esc = ""
 
     return t(
         "download.caption_titled",
-        title=html.escape(clean, quote=False),
+        title=title_esc,
+        meta=meta_suffix,
         bot_username=bot_username,
     )
+
+
+class _CacheMeta(TypedDict):
+    """`remember_file_id` ning metadata maydonlari.
+
+    `dict[str, str | int | None]` bo'lganda `**` orqali uzatish tur
+    tekshiruvidan o'tmasdi: mypy qaysi kalit qaysi parametrga tushishini
+    bila olmaydi.
+    """
+
+    uploader: str | None
+    thumbnail_url: str | None
+    view_count: int | None
+
+
+def _cache_meta(item: DownloadResult) -> _CacheMeta:
+    """Keshga yozish uchun metadata maydonlari."""
+    return {
+        "uploader": item.uploader,
+        "thumbnail_url": item.thumbnail_url,
+        "view_count": item.view_count,
+    }
 
 
 async def _send_with_retry(call: Callable[[], Awaitable[_T]], *, attempts: int) -> _T:
@@ -942,6 +1033,7 @@ async def _replace_notice(
                 title=item.title,
                 duration_s=item.duration_s,
                 item_index=item.item_index,
+                **_cache_meta(item),
             )
 
     if path is not None:
@@ -1070,6 +1162,7 @@ async def _send_single(
             title=item.title,
             duration_s=item.duration_s,
             item_index=item.item_index,
+            **_cache_meta(item),
         )
 
     await asyncio.to_thread(path.unlink, True)
@@ -1168,6 +1261,7 @@ async def _remember_paid(
             duration_s=item.duration_s,
             item_index=item.item_index,
             is_paid=True,
+            **_cache_meta(item),
         )
 
 
@@ -1226,6 +1320,7 @@ async def _send_group(
                 title=item.title,
                 duration_s=item.duration_s,
                 item_index=item.item_index,
+                **_cache_meta(item),
             )
 
     for path in temp_paths:
@@ -1465,15 +1560,19 @@ def build_router() -> Router:
     # `(?i)`: Telegram foydalanuvchi yozganini o'zgartirmaydi, ya'ni
     # `HTTPS://` katta harfda ham kelishi mumkin.
     link = r"(?i)https?://"
+    private = F.chat.type == ChatType.PRIVATE
     router.message.register(
         handle_link,
+        private,
         F.text.regexp(link, mode=RegexpMode.SEARCH)
         | F.caption.regexp(link, mode=RegexpMode.SEARCH),
     )
-    # `handle_link` dan keyin: faqat u olmagan havolali xabarlar tushadi.
     router.message.register(
-        log_unhandled_link, F.text.contains("http") | F.caption.contains("http")
+        log_unhandled_link,
+        private,
+        F.text.contains("http") | F.caption.contains("http"),
     )
+    router.message.register(handle_dl_command, Command("dl"))
     router.callback_query.register(handle_gate_check, F.data.startswith("gate:check:"))
     router.callback_query.register(handle_redownload, F.data.startswith("re:"))
     router.callback_query.register(handle_quality_choice, F.data.startswith("dl:"))

@@ -18,6 +18,7 @@ from __future__ import annotations
 from typing import Any, ClassVar
 
 from aiogram import Bot
+from arq import cron
 from arq.connections import RedisSettings
 from loguru import logger
 
@@ -26,6 +27,35 @@ from app.core.container import QUEUE_NAME, Container, build_container
 from app.core.errors import TezSaverError
 from app.main import make_bot
 from app.services.url_parser import ParsedUrl
+
+
+async def broadcast_task(ctx: dict[str, Any], *, campaign_id: int) -> str:
+    """Kampaniya tarqatish vazifasi (fon navbat)."""
+    container: Container = ctx["container"]
+    bot: Bot = ctx["bot"]
+    result = await container.broadcast.run_campaign(bot, campaign_id)
+    return f"sent:{result.sent}/{result.total}"
+
+
+async def broadcast_sweep(ctx: dict[str, Any]) -> str:
+    """Rejalashtirilgan, takroriy, API va trigger kampaniyalarni tekshiradi."""
+    from app.services.broadcast.triggers import (
+        process_api_queue,
+        process_recurring,
+        process_scheduled,
+        process_triggers,
+    )
+
+    container: Container = ctx["container"]
+    bot: Bot = ctx["bot"]
+    engine = container.broadcast._engine
+    campaigns = container.broadcast.campaigns
+
+    scheduled = await process_scheduled(engine, bot, campaigns)
+    recurring = await process_recurring(engine, bot, campaigns)
+    api = await process_api_queue(engine, bot, campaigns, container.redis)
+    triggers = await process_triggers(container.session_factory, engine, bot, campaigns)
+    return f"scheduled={scheduled} recurring={recurring} api={api} triggers={triggers}"
 
 
 async def download_task(
@@ -144,7 +174,8 @@ class _LazyRedisSettings:
 class WorkerSettings:
     """arq uchun konfiguratsiya."""
 
-    functions: ClassVar[list[Any]] = [download_task]
+    functions: ClassVar[list[Any]] = [download_task, broadcast_task]
+    cron_jobs: ClassVar[list[Any]] = [cron(broadcast_sweep, minute=set(range(0, 60, 5)))]
     redis_settings = _LazyRedisSettings()
     on_startup = startup
     on_shutdown = shutdown

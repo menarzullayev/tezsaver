@@ -221,3 +221,32 @@ class TestRateLimiting:
         assert elapsed >= minimum, (
             f"{count} xabar {elapsed:.2f}s da ketdi — chegara hisobga olinmagan"
         )
+
+
+class TestRichEmoji:
+    """Tarqatish ham botning qolgan xabarlari kabi HTML + bezak oladi.
+
+    Oldin `parse_mode` berilmas edi — middleware `<tg-emoji>` qo'sha olmasdi
+    va animatsiyali ikonkalar oddiy emojiga tushib qolardi.
+    """
+
+    @pytest.fixture
+    def rich(self, bot: Bot, settings_service: SettingsService) -> None:
+        from app.middlewares.rich_emoji import RichEmojiMiddleware
+
+        bot.session.middleware(RichEmojiMiddleware(settings_service))
+
+    async def test_broadcast_text_is_sent_as_html_with_decorations(
+        self,
+        broadcast_service: BroadcastService,
+        user_service: UserService,
+        bot: Bot,
+        rich: None,
+        telegram_state: TelegramState,
+    ) -> None:
+        tg_ids = await _users(user_service, 1)
+        await broadcast_service.send(bot, text="📣 Yangilik!")
+
+        sent = telegram_state.messages_to(tg_ids[0])[-1]
+        assert sent.payload.get("parse_mode") == "HTML"
+        assert "<tg-emoji" in str(sent.payload["text"])

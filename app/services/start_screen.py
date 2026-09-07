@@ -1,0 +1,119 @@
+"""`/start` ekrani matnini yig'ish.
+
+Raqobatchi tahlilidan olingan bloklar (account line, ijtimoiy isbot, inline,
+PRO pitch va hokazo) shu yerda birlashtiriladi — handler va til tanlash
+bir xil ko'rinishni oladi.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from app.config.registry import PLATFORM_LABELS
+from app.core.container import Container
+from app.i18n.translator import BoundTranslator
+from app.models.user import User
+
+
+async def start_greeting_kwargs(
+    container: Container,
+    user: User,
+    t: BoundTranslator,
+    *,
+    is_pro: bool,
+    is_admin: bool,
+) -> dict[str, str]:
+    """`start.greeting` shabloni uchun maydonlar."""
+    demo_url = (await container.settings.get_str("ui.demo_url")).strip()
+    platforms = await platform_labels(container, t)
+    coming = t("start.platforms_coming")
+
+    stats = await container.cache.stats()
+    social = ""
+    if stats.entries > 0:
+        social = t(
+            "start.social_proof",
+            entries=_format_count(stats.entries),
+            hits=_format_count(stats.hits),
+        )
+
+    bot = container.bootstrap.BOT_USERNAME
+    inline_hint = t("start.inline_hint", bot=bot)
+
+    music = t("start.music_teaser")
+    pro_pitch = "" if is_pro else t("start.pro_pitch")
+
+    tier_key = (
+        "start.tier_pro" if is_pro else ("start.tier_admin" if is_admin else "start.tier_free")
+    )
+    account = t(
+        "start.account_line",
+        tg_id=user.tg_id,
+        tier=t(tier_key),
+    )
+
+    return {
+        "name": user.full_name or "",
+        "demo_url": demo_url or "https://youtu.be/…",
+        "account_line": account,
+        "platforms": platforms,
+        "platforms_coming": coming,
+        "extras": _join_blocks(social, inline_hint, music, pro_pitch),
+        "status": await status_line(container, user, t),
+    }
+
+
+def _format_count(value: int) -> str:
+    """Katta sonlarni qisqa ko'rinishga (1.2K, 3.4M)."""
+    if value >= 1_000_000:
+        text = f"{value / 1_000_000:.1f}M"
+    elif value >= 1_000:
+        text = f"{value / 1_000:.1f}K"
+    else:
+        return str(value)
+    return text.replace(".0M", "M").replace(".0K", "K")
+
+
+async def status_line(container: Container, user: User, t: BoundTranslator) -> str:
+    """Foydalanuvchi limiti, PRO muddati yoki taklif bonusi."""
+    subscription = await container.users.active_subscription(user.id)
+    if subscription is not None:
+        expires = subscription.expires_at
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=UTC)
+        return t("start.status_pro", days=max((expires - datetime.now(UTC)).days, 0))
+
+    status = await container.limits.status(user.id, is_pro=False)
+    if status.daily_limit <= 0:
+        line = t("start.status_free_unlimited")
+    else:
+        line = t(
+            "start.status_free",
+            used=min(status.daily_used, status.daily_limit),
+            limit=status.daily_limit,
+        )
+
+    invited = await container.users.referral_count(user.id)
+    if invited:
+        bonus = await container.settings.get_int("limits.referral_bonus_downloads")
+        cap = await container.settings.get_int("limits.referral_bonus_cap")
+        line += t("start.status_bonus", bonus=min(invited * bonus, cap))
+    return line
+
+
+async def platform_labels(container: Container, t: BoundTranslator | None = None) -> str:
+    """Yoqilgan platformalar ro'yxati."""
+    enabled = [str(code) for code in await container.settings.get_list("platforms.enabled")]
+    if t is None:
+        return ", ".join(PLATFORM_LABELS.get(code, code) for code in enabled)
+
+    lines = []
+    for code in enabled:
+        name = PLATFORM_LABELS.get(code, code)
+        detail = t(f"platform.{code}")
+        lines.append(f"• <b>{name}</b> — {detail}" if detail != f"platform.{code}" else f"• {name}")
+    return "\n".join(lines)
+
+
+def _join_blocks(*parts: str) -> str:
+    return "\n".join(p.strip() for p in parts if p and p.strip())

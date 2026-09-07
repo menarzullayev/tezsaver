@@ -1,0 +1,43 @@
+"""Matn shaxsiylashtirish tokenlari."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from app.models.user import User
+from app.services.limit_service import LimitStatus
+
+_TOKEN = re.compile(r"\{(name|remaining|language|username)\}")
+
+
+@dataclass(slots=True)
+class PersonalizeContext:
+    """Bitta foydalanuvchi uchun token qiymatlari."""
+
+    name: str
+    remaining: str
+    language: str
+    username: str
+
+
+def build_context(user: User, limits: LimitStatus | None = None) -> PersonalizeContext:
+    remaining = "∞"
+    if limits is not None and limits.daily_remaining is not None:
+        remaining = str(limits.daily_remaining)
+    return PersonalizeContext(
+        name=user.full_name or user.username or "do'st",
+        remaining=remaining,
+        language=user.language or "uz",
+        username=f"@{user.username}" if user.username else "",
+    )
+
+
+def personalize(text: str, ctx: PersonalizeContext) -> str:
+    """`{name}`, `{remaining}`, `{language}`, `{username}` almashtirish."""
+
+    def repl(match: re.Match[str]) -> str:
+        key = match.group(1)
+        return getattr(ctx, key, match.group(0))
+
+    return _TOKEN.sub(repl, text)

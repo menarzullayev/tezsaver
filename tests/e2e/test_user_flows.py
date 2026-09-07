@@ -21,11 +21,17 @@ from app.services.settings_service import SettingsService
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.factories import create_placement
 from tests.support.telegram_server import TelegramState
-from tests.support.updates import make_callback, make_forwarded_media, make_message
+from tests.support.updates import (
+    make_callback,
+    make_forwarded_media,
+    make_group_message,
+    make_message,
+)
 
 pytestmark = [pytest.mark.e2e, pytest.mark.requires_redis]
 
 USER = 910_001
+GROUP = -100_910_001
 CHANNEL = -1003000000001
 REEL = "https://www.instagram.com/reel/DcyToM_IdCv/"
 
@@ -635,6 +641,19 @@ class TestStartShowsState:
 
         page = " ".join(_texts(telegram_state, tg_id))
         assert "0/10" in page, page
+        assert str(tg_id) in page, "ID qatori yo'q"
+        assert "@" in page, "inline ko'rsatma yo'q"
+
+    async def test_start_keyboard_has_help_and_language(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        tg_id = 951_204
+        await container.users.get_or_create(tg_id)
+        await container.users.set_language(tg_id, "uz")
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=tg_id))
+        labels = _button_texts(telegram_state, tg_id)
+        assert any("Qanday" in t or "❓" in t for t in labels)
+        assert any("Til" in t or "🌐" in t for t in labels)
 
     async def test_pro_user_sees_days_left_not_a_limit(
         self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
@@ -769,3 +788,76 @@ class TestProScreenForSubscribers:
         page = " ".join(_texts(telegram_state, tg_id))
         assert subscription.expires_at.strftime("%Y-%m-%d") in page, page
         assert "⭐" not in page, "PRO foydalanuvchiga narx ko'rsatildi"
+
+
+class TestGroupDownload:
+    """Guruhda faqat `/dl <havola>` — maxfiylik yoqiq, spam yo'q."""
+
+    async def test_bare_link_in_group_is_ignored(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(bot, make_group_message(REEL, chat_id=GROUP, tg_id=USER + 50))
+        assert not telegram_state.messages_to(GROUP)
+
+    async def test_dl_without_link_shows_usage(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        tg_id = USER + 51
+        await container.users.get_or_create(tg_id)
+        await container.users.set_language(tg_id, "uz")
+        await dispatcher.feed_update(bot, make_group_message("/dl", chat_id=GROUP, tg_id=tg_id))
+
+        texts = _texts(telegram_state, GROUP)
+        assert any("/dl" in text for text in texts), texts
+
+    async def test_dl_with_link_starts_download(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        tg_id = USER + 52
+        await container.cache.store(
+            platform="instagram", media_id="DcyToM_IdCv", quality="720p", file_id="GRP-CACHED"
+        )
+        await _prefer_quality(container, tg_id)
+        await container.users.set_language(tg_id, "uz")
+        await dispatcher.feed_update(
+            bot, make_group_message(f"/dl {REEL}", chat_id=GROUP, tg_id=tg_id)
+        )
+
+        videos = [m for m in telegram_state.messages_to(GROUP) if m.method == "sendVideo"]
+        assert videos, "guruhda video yuborilmadi"
+        assert videos[-1].payload["video"] == "GRP-CACHED"
+
+
+class TestStartGroupButton:
+    async def test_start_offers_add_to_group_link(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        tg_id = USER + 60
+        await container.users.get_or_create(tg_id)
+        await container.users.set_language(tg_id, "uz")
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=tg_id))
+
+        for message in telegram_state.messages_to(tg_id):
+            markup = message.payload.get("reply_markup")
+            if not markup:
+                continue
+            data = json.loads(markup) if isinstance(markup, str) else markup
+            urls = [
+                b["url"] for row in data.get("inline_keyboard", []) for b in row if b.get("url")
+            ]
+            assert any("startgroup=" in url for url in urls), urls
+            assert any("TezSaverTestBot" in url for url in urls), urls
+            return
+        pytest.fail("guruhga qo'shish tugmasi topilmadi")

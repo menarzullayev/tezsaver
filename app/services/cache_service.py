@@ -39,6 +39,9 @@ class CachedMedia:
     duration_s: int | None
     hits: int
     item_index: int = 0
+    uploader: str | None = None
+    thumbnail_url: str | None = None
+    view_count: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +118,9 @@ class CacheService:
             media_type=row.media_type,
             title=row.title,
             duration_s=row.duration_s,
+            uploader=row.uploader,
+            thumbnail_url=row.thumbnail_url,
+            view_count=row.view_count,
             hits=row.hits + 1,
             item_index=row.item_index,
         )
@@ -154,6 +160,9 @@ class CacheService:
             media_type=row.media_type,
             title=row.title,
             duration_s=row.duration_s,
+            uploader=row.uploader,
+            thumbnail_url=row.thumbnail_url,
+            view_count=row.view_count,
             hits=row.hits,
             item_index=row.item_index,
         )
@@ -204,6 +213,9 @@ class CacheService:
                 media_type=row.media_type,
                 title=row.title,
                 duration_s=row.duration_s,
+                uploader=row.uploader,
+                thumbnail_url=row.thumbnail_url,
+                view_count=row.view_count,
                 hits=row.hits,
                 item_index=row.item_index,
             )
@@ -224,6 +236,9 @@ class CacheService:
         media_type: str = "video",
         title: str | None = None,
         duration_s: int | None = None,
+        uploader: str | None = None,
+        thumbnail_url: str | None = None,
+        view_count: int | None = None,
     ) -> None:
         """Keshga yozadi. Mavjud yozuv ustiga yoziladi (upsert)."""
         if not await self._settings.get_bool("cache.enabled"):
@@ -245,6 +260,9 @@ class CacheService:
                         media_type=media_type,
                         title=title,
                         duration_s=duration_s,
+                        uploader=uploader,
+                        thumbnail_url=thumbnail_url,
+                        view_count=view_count,
                         last_used_at=datetime.now(UTC),
                     )
                 )
@@ -255,6 +273,9 @@ class CacheService:
                 existing.media_type = media_type
                 existing.title = title
                 existing.duration_s = duration_s
+                existing.uploader = uploader
+                existing.thumbnail_url = thumbnail_url
+                existing.view_count = view_count
                 existing.last_used_at = datetime.now(UTC)
 
     async def invalidate(self, platform: str, media_id: str, quality: str | None = None) -> int:

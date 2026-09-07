@@ -31,7 +31,15 @@ __all__ = ["ADMIN_COMMANDS", "BOT_DISPLAY_NAME", "USER_COMMANDS", "BotProfileSer
 
 #: Foydalanuvchi menyusi. Tartib muhim — Telegram ro'yxatni shu ketma-ketlikda
 #: ko'rsatadi, ya'ni eng ko'p kerak bo'ladigani yuqorida turishi kerak.
-USER_COMMANDS: tuple[str, ...] = ("start", "help", "tarix", "taklif", "sozlamalar", "pro")
+USER_COMMANDS: tuple[str, ...] = (
+    "start",
+    "help",
+    "dl",
+    "tarix",
+    "taklif",
+    "sozlamalar",
+    "pro",
+)
 
 #: Admin buyruqlari faqat admin chatida ko'rinadi (`BotCommandScopeChat`).
 #: Tavsiflar o'zbekcha: admin ekranlari ham shu tilda.

@@ -15,11 +15,82 @@ from typing import Final
 #: Til kodi -> (kalit -> matn).
 CATALOG: Final[dict[str, dict[str, str]]] = {
     "uz": {
-        "admin.broadcast_usage": "Foydalanish:\n<code>/reklama Xabar matni</code>",
+        "admin.broadcast_usage": (
+            "Foydalanish:\n"
+            "<code>/reklama Xabar matni</code>\n\n"
+            "Premium emoji saqlanadi — picker'dan tanlang.\n"
+            "Yoki xabarga javob qilib: <code>/reklama</code>"
+        ),
         "admin.broadcast_started": "📣 Tarqatish boshlandi: {count} ta foydalanuvchi.",
         "admin.broadcast_done": "📣 <b>Tarqatish yakunlandi</b>\n\nYuborildi: <b>{sent}</b> / {total}\nBloklagan: {blocked}\nKunlik limit: {limited}\nXatolik: {failed}",
         "admin.broadcast_disabled": "❌ Reklama sozlamalarda o'chirilgan.",
         "admin.broadcast": "📣 Reklama",
+        "admin.broadcast_test_ok": "✅ Test xabar yuborildi.",
+        "admin.broadcast_test_fail": "❌ Test xabar yuborilmadi.",
+        "admin.broadcast_test_hint": "Test: <code>/reklama --test Matn</code>",
+        "admin.broadcast_status_header": "📊 Oxirgi kampaniyalar:",
+        "admin.broadcast_status_detail": "#{id} · {state}\nYuborildi: {sent}/{total}",
+        "admin.broadcast_not_found": "❌ Kampaniya topilmadi.",
+        "admin.broadcast_control_usage": "Foydalanish: /reklama_{action} ID",
+        "admin.broadcast_control_done": "✅ #{id} — {action}",
+        "admin.broadcast_export_usage": "Foydalanish: /reklama_export ID",
+        "admin.broadcast_export_done": "📄 Kampaniya #{id} CSV",
+        "admin.broadcast_analytics_header": "📈 Kampaniya statistikasi:",
+        "admin.broadcast_analytics_detail": "Yuborildi: {sent}/{total} ({rate}%)\nBosish: {clicks} · CTR {ctr}%",
+        "admin.broadcast_schedule_usage": "Foydalanish: /reklama_schedule YYYY-MM-DD HH:MM matn",
+        "admin.broadcast_scheduled": "⏰ Kampaniya #{id} rejalashtirildi: {when}",
+        "admin.broadcast_draft_usage": "Foydalanish: /reklama_draft nom matn",
+        "admin.broadcast_draft_saved": "💾 Draft #{id}: {name}",
+        "admin.broadcast_drafts_header": "📚 Draftlar:",
+        "admin.broadcast_drafts_empty": "Draft yo'q.",
+        "admin.broadcast_api_usage": "Foydalanish: /reklama_api launch TOKEN ID",
+        "admin.broadcast_api_queued": "🔗 API navbatiga qo'yildi: #{id}",
+        "admin.broadcast_wizard_intro": "📣 Broadcast wizard — auditoriya: {count}",
+        "admin.broadcast_wizard_test": "🧪 Test yuborish",
+        "admin.broadcast_wizard_stat": "📈 Statistika",
+        "admin.broadcast_wizard_drafts": "📚 Draftlar",
+        "admin.broadcast_queued": "⏳ Navbatga qo'yildi #{id} (job {job})",
+        "admin.bc_menu_intro": "📣 <b>Reklama markazi</b>\n\nAuditoriya: <b>{count}</b> ta foydalanuvchi.\nQuyidagi tugmalardan foydalaning.",
+        "admin.bc_btn_new": "📝 Yangi tarqatish",
+        "admin.bc_btn_campaigns": "📊 Kampaniyalar",
+        "admin.bc_btn_stats": "📈 Statistika",
+        "admin.bc_btn_drafts": "📚 Draftlar",
+        "admin.bc_btn_help": "❓ Yordam",
+        "admin.bc_btn_back_menu": "← Menyu",
+        "admin.bc_btn_test": "🧪 Test",
+        "admin.bc_btn_send": "📣 Yuborish ({count})",
+        "admin.bc_btn_send_announce": "📢 E'lon ({count}, limit yo'q)",
+        "admin.bc_btn_save_draft": "💾 Draft saqlash",
+        "admin.bc_btn_cancel": "✖ Bekor",
+        "admin.bc_btn_pause": "⏸ Pauza",
+        "admin.bc_btn_resume": "▶ Davom",
+        "admin.bc_btn_stop": "⏹ To'xtat",
+        "admin.bc_btn_export": "📄 CSV",
+        "admin.bc_pick_segment": "👥 <b>Auditoriyani tanlang</b>",
+        "admin.bc_seg_all": "🌍 Barchasi",
+        "admin.bc_seg_uz": "🇺🇿 O'zbek",
+        "admin.bc_seg_ru": "🇷🇺 Rus",
+        "admin.bc_seg_en": "🇬🇧 Ingliz",
+        "admin.bc_seg_active7": "⚡ Faol 7 kun",
+        "admin.bc_seg_pro": "⭐ PRO ham",
+        "admin.bc_send_content": "✏️ <b>Matn yuboring</b>\n\nSegment: {segment}\n\nMatn, rasm yoki videoni yuboring — yoki xabarga javob qiling.",
+        "admin.bc_send_content_hint": "Matn yuboring yoki media xabarga javob qiling.",
+        "admin.bc_preview": "👀 <b>Ko'rib chiqish</b>\n\nSegment: {segment}\nAuditoriya: <b>{audience}</b>\n\n{text}",
+        "admin.bc_media_preview": "📎 Media xabar",
+        "admin.bc_no_content": "Avval matn yoki media yuboring.",
+        "admin.bc_sending": "Yuborilmoqda…",
+        "admin.bc_paused": "Pauza",
+        "admin.bc_resumed": "Davom etdi",
+        "admin.bc_stopped": "To'xtatildi",
+        "admin.bc_campaign_card": "📋 Kampaniya #{id}\nHolat: {state}\nYuborildi: {sent}/{total}\nCTR: {ctr}%",
+        "admin.bc_help": (
+            "<b>Tez yo'llar</b>\n\n"
+            "• Tugmalar orqali — shu menyu\n"
+            "• <code>/reklama matn</code> — darhol yuborish\n"
+            "• <code>/reklama --test matn</code> — test\n"
+            "• <code>/reklama --segment=uz matn</code> — segment"
+        ),
+        "user.ads_opt_out_ok": "✅ Reklama xabarlari o'chirildi. Qayta yoqish uchun /start",
         "error.slot_taken": "❌ Bu slot tanlangan vaqtda band.",
         "error.slot_out_of_range": "❌ Slot raqami noto'g'ri (1..{maximum}).",
         "admin.sponsor_list": "🏢 <b>Homiylar</b> ({count})",
@@ -69,10 +140,30 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         # --- Umumiy ---
         "lang.name": "🇺🇿 O'zbekcha",
         "start.greeting": (
-            "Salom, {name}!\n\nHavolani shu yerga tashlang — video yoki musiqani "
-            "yuklab beraman.\n\nMasalan: <code>https://youtu.be/wm5CWUjxiyY</code>\n\n"
-            "{platforms}\n\n{status}"
+            "Salom, {name}!\n\n"
+            "{account_line}\n\n"
+            "Havolani shu yerga tashlang — video yoki musiqani yuklab beraman.\n\n"
+            "Masalan: <code>{demo_url}</code>\n\n"
+            "{platforms}\n"
+            "{platforms_coming}\n\n"
+            "{extras}\n\n"
+            "{status}"
         ),
+        "start.account_line": "🆔 ID: <code>{tg_id}</code> · {tier}",
+        "start.tier_free": "Free",
+        "start.tier_pro": "PRO 💎",
+        "start.tier_admin": "Admin",
+        "start.social_proof": (
+            "📦 Kesh: <b>{entries}</b> fayl · <b>{hits}</b> marta tez yuborildi"
+        ),
+        "start.inline_hint": (
+            "💡 Har qanday chatda <code>@{bot}</code> deb yozing — havola qidiriladi"
+        ),
+        "start.music_teaser": "🎵 YouTube havolasidan faqat audio (MP3) ham olish mumkin",
+        "start.pro_pitch": "💎 <b>PRO</b> — reklamasiz, gate yo'q, cheksiz yuklash. /pro",
+        "start.platforms_coming": "Tez orada: Telegram, Reddit, Threads",
+        "start.help_button": "❓ Qanday ishlatish",
+        "start.lang_button": "🌐 Til",
         "start.status_free": "Bugun: <b>{used}/{limit}</b> yuklash",
         "start.status_free_unlimited": "Bugun: <b>cheksiz</b> yuklash",
         "start.status_bonus": " · taklif bonusi <b>+{bonus}</b>",
@@ -96,8 +187,10 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "inline.not_cached": "Bu fayl hali yuklanmagan — botga yuboring",
         "start.history_button": "🕘 Tarix",
         "start.settings_button": "⚙️ Sozlamalar",
+        "start.group_button": "👥 Guruhga qo'shish",
         "cmd.start": "Boshlash",
         "cmd.help": "Yordam va qo'llab-quvvatlanadigan platformalar",
+        "cmd.dl": "Guruhda havolani yuklab olish",
         "cmd.tarix": "Yuklaganlarim",
         "cmd.sozlamalar": "Sifat va til",
         "cmd.pro": "PRO — gate va reklamasiz",
@@ -108,7 +201,10 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Video va musiqa yuklovchi. Suv belgisiz, 2 GB gacha, sifat tanlash bilan. YouTube, Instagram va boshqalar."
         ),
         "help.text": (
-            "<b>Havolani yuboring — tamom.</b>\nSifatni tanlaysiz, men yuklab beraman.\n\n<b>Bilish foydali</b>\n• 2 GB gacha fayl yuboriladi\n• Sifat: 360p dan 1080p gacha yoki faqat audio\n• Instagram karuseli to'liq keladi — barcha rasm va videolar\n• Bir marta yuklangan fayl keyingi safar darhol keladi\n• Havola gap ichida bo'lsa ham, forward qilingan postda ham ishlaydi\n\n<blockquote expandable><b>Ishlamayaptimi?</b>\n• Yopiq akkaunt yoki o'chirilgan post — yuklab bo'lmaydi\n• TikTok O'zbekistonda tarmoq darajasida bloklangan\n• Juda katta fayl bo'lsa pastroq sifatni tanlang</blockquote>\n\nQo'llab-quvvatlanadi: {platforms}"
+            "<b>Havolani yuboring — tamom.</b>\nSifatni tanlaysiz, men yuklab beraman.\n\n<b>Bilish foydali</b>\n• 2 GB gacha fayl yuboriladi\n• Sifat: 360p dan 1080p gacha yoki faqat audio\n• Instagram karuseli to'liq keladi — barcha rasm va videolar\n• Bir marta yuklangan fayl keyingi safar darhol keladi\n• Havola gap ichida bo'lsa ham, forward qilingan postda ham ishlaydi\n\n<blockquote expandable><b>Ishlamayaptimi?</b>\n• Yopiq akkaunt yoki o'chirilgan post — yuklab bo'lmaydi\n• TikTok O'zbekistonda tarmoq darajasida bloklangan\n• Juda katta fayl bo'lsa pastroq sifatni tanlang</blockquote>\n\n<b>Guruhda:</b> <code>/dl https://…</code>\n\nQo'llab-quvvatlanadi: {platforms}"
+        ),
+        "group.dl_usage": (
+            "Guruhda havolani shunday yuboring:\n\n<code>/dl https://youtu.be/…</code>"
         ),
         # --- Yuklash ---
         "download.detecting": "🔎 Havola tekshirilmoqda…",
@@ -118,8 +214,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "download.uploading": "📤 Yuborilmoqda…",
         "download.from_cache": "⚡️ Keshdan",
         "download.caption": "📥 @{bot_username} orqali yuklandi",
-        "download.caption_titled": "<b>{title}</b>\n\n📥 @{bot_username} orqali yuklandi",
+        "download.caption_titled": "<b>{title}</b>{meta}\n\n📥 @{bot_username} orqali yuklandi",
         "download.choose_quality": "<b>{title}</b>\n\nSifatni tanlang:",
+        "download.choose_quality_desc": "<b>{title}</b>\n\n<blockquote>{description}</blockquote>\n\nSifatni tanlang:",
         "download.quality_button": "{quality} · {size}",
         "download.quality_button_unknown": "{quality}",
         "download.remaining": "Bugun qoldi: {remaining}",
@@ -212,11 +309,76 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "common.no": "❌ Yo'q",
     },
     "ru": {
-        "admin.broadcast_usage": "Использование:\n<code>/reklama Текст сообщения</code>",
+        "admin.broadcast_usage": (
+            "Использование:\n"
+            "<code>/reklama Текст сообщения</code>\n\n"
+            "Premium emoji сохраняется — выберите в picker.\n"
+            "Или ответом на сообщение: <code>/reklama</code>"
+        ),
         "admin.broadcast_started": "📣 Рассылка начата: {count} пользователей.",
         "admin.broadcast_done": "📣 <b>Рассылка завершена</b>\n\nОтправлено: <b>{sent}</b> / {total}\nЗаблокировали: {blocked}\nДневной лимит: {limited}\nОшибки: {failed}",
         "admin.broadcast_disabled": "❌ Реклама отключена в настройках.",
         "admin.broadcast": "📣 Рассылка",
+        "admin.broadcast_test_ok": "✅ Тест отправлен.",
+        "admin.broadcast_test_fail": "❌ Тест не отправлен.",
+        "admin.broadcast_test_hint": "Тест: <code>/reklama --test Текст</code>",
+        "admin.broadcast_status_header": "📊 Последние кампании:",
+        "admin.broadcast_status_detail": "#{id} · {state}\nОтправлено: {sent}/{total}",
+        "admin.broadcast_not_found": "❌ Кампания не найдена.",
+        "admin.broadcast_control_usage": "Использование: /reklama_{action} ID",
+        "admin.broadcast_control_done": "✅ #{id} — {action}",
+        "admin.broadcast_export_usage": "Использование: /reklama_export ID",
+        "admin.broadcast_export_done": "📄 Кампания #{id} CSV",
+        "admin.broadcast_analytics_header": "📈 Статистика кампаний:",
+        "admin.broadcast_analytics_detail": "Отправлено: {sent}/{total} ({rate}%)\nКлики: {clicks} · CTR {ctr}%",
+        "admin.broadcast_schedule_usage": "Использование: /reklama_schedule YYYY-MM-DD HH:MM текст",
+        "admin.broadcast_scheduled": "⏰ Кампания #{id} запланирована: {when}",
+        "admin.broadcast_draft_usage": "Использование: /reklama_draft имя текст",
+        "admin.broadcast_draft_saved": "💾 Черновик #{id}: {name}",
+        "admin.broadcast_drafts_header": "📚 Черновики:",
+        "admin.broadcast_drafts_empty": "Черновиков нет.",
+        "admin.broadcast_api_usage": "Использование: /reklama_api launch TOKEN ID",
+        "admin.broadcast_api_queued": "🔗 В очереди API: #{id}",
+        "admin.broadcast_wizard_intro": "📣 Мастер рассылки — аудитория: {count}",
+        "admin.broadcast_wizard_test": "🧪 Тест",
+        "admin.broadcast_wizard_stat": "📈 Статистика",
+        "admin.broadcast_wizard_drafts": "📚 Черновики",
+        "admin.broadcast_queued": "⏳ В очереди #{id} (job {job})",
+        "admin.bc_menu_intro": "📣 <b>Центр рассылки</b>\n\nАудитория: <b>{count}</b> пользователей.",
+        "admin.bc_btn_new": "📝 Новая рассылка",
+        "admin.bc_btn_campaigns": "📊 Кампании",
+        "admin.bc_btn_stats": "📈 Статистика",
+        "admin.bc_btn_drafts": "📚 Черновики",
+        "admin.bc_btn_help": "❓ Справка",
+        "admin.bc_btn_back_menu": "← Меню",
+        "admin.bc_btn_test": "🧪 Тест",
+        "admin.bc_btn_send": "📣 Отправить ({count})",
+        "admin.bc_btn_send_announce": "📢 Объявление ({count}, без лимита)",
+        "admin.bc_btn_save_draft": "💾 Сохранить",
+        "admin.bc_btn_cancel": "✖ Отмена",
+        "admin.bc_btn_pause": "⏸ Пауза",
+        "admin.bc_btn_resume": "▶ Продолжить",
+        "admin.bc_btn_stop": "⏹ Стоп",
+        "admin.bc_btn_export": "📄 CSV",
+        "admin.bc_pick_segment": "👥 <b>Выберите аудиторию</b>",
+        "admin.bc_seg_all": "🌍 Все",
+        "admin.bc_seg_uz": "🇺🇿 Узбекский",
+        "admin.bc_seg_ru": "🇷🇺 Русский",
+        "admin.bc_seg_en": "🇬🇧 English",
+        "admin.bc_seg_active7": "⚡ Активные 7 дн.",
+        "admin.bc_seg_pro": "⭐ Включая PRO",
+        "admin.bc_send_content": "✏️ <b>Отправьте текст</b>\n\nСегмент: {segment}",
+        "admin.bc_send_content_hint": "Отправьте текст или ответьте на медиа.",
+        "admin.bc_preview": "👀 <b>Предпросмотр</b>\n\nСегмент: {segment}\nАудитория: <b>{audience}</b>\n\n{text}",
+        "admin.bc_media_preview": "📎 Медиа",
+        "admin.bc_no_content": "Сначала отправьте текст или медиа.",
+        "admin.bc_sending": "Отправка…",
+        "admin.bc_paused": "Пауза",
+        "admin.bc_resumed": "Продолжено",
+        "admin.bc_stopped": "Остановлено",
+        "admin.bc_campaign_card": "📋 Кампания #{id}\nСтатус: {state}\nОтправлено: {sent}/{total}\nCTR: {ctr}%",
+        "admin.bc_help": "<b>Быстрые команды</b>\n\n• Кнопки — это меню\n• <code>/reklama текст</code>",
+        "user.ads_opt_out_ok": "✅ Реклама отключена. /start чтобы вернуться",
         "error.slot_taken": "❌ Этот слот занят в выбранный период.",
         "error.slot_out_of_range": "❌ Неверный номер слота (1..{maximum}).",
         "admin.sponsor_list": "🏢 <b>Спонсоры</b> ({count})",
@@ -265,9 +427,26 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.reject": "❌ Отклонить",
         "lang.name": "🇷🇺 Русский",
         "start.greeting": (
-            "Здравствуйте, {name}!\n\nПришлите ссылку — скачаю видео или музыку.\n\n"
-            "Например: <code>https://youtu.be/wm5CWUjxiyY</code>\n\n{platforms}\n\n{status}"
+            "Здравствуйте, {name}!\n\n"
+            "{account_line}\n\n"
+            "Пришлите ссылку — скачаю видео или музыку.\n\n"
+            "Например: <code>{demo_url}</code>\n\n"
+            "{platforms}\n"
+            "{platforms_coming}\n\n"
+            "{extras}\n\n"
+            "{status}"
         ),
+        "start.account_line": "🆔 ID: <code>{tg_id}</code> · {tier}",
+        "start.tier_free": "Free",
+        "start.tier_pro": "PRO 💎",
+        "start.tier_admin": "Admin",
+        "start.social_proof": ("📦 Кеш: <b>{entries}</b> файлов · <b>{hits}</b> быстрых отправок"),
+        "start.inline_hint": ("💡 В любом чате напишите <code>@{bot}</code> — ссылка найдётся"),
+        "start.music_teaser": "🎵 С YouTube можно скачать только аудио (MP3)",
+        "start.pro_pitch": "💎 <b>PRO</b> — без рекламы, без gate, без лимита. /pro",
+        "start.platforms_coming": "Скоро: Telegram, Reddit, Threads",
+        "start.help_button": "❓ Как пользоваться",
+        "start.lang_button": "🌐 Язык",
         "start.status_free": "Сегодня: <b>{used}/{limit}</b> загрузок",
         "start.status_free_unlimited": "Сегодня: <b>без ограничений</b>",
         "start.status_bonus": " · бонус за друзей <b>+{bonus}</b>",
@@ -291,8 +470,10 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "inline.not_cached": "Файл ещё не загружен — отправьте его боту",
         "start.history_button": "🕘 История",
         "start.settings_button": "⚙️ Настройки",
+        "start.group_button": "👥 Добавить в группу",
         "cmd.start": "Начать",
         "cmd.help": "Помощь и поддерживаемые платформы",
+        "cmd.dl": "Скачать по ссылке в группе",
         "cmd.tarix": "Мои загрузки",
         "cmd.sozlamalar": "Качество и язык",
         "cmd.pro": "PRO — без подписок и рекламы",
@@ -303,8 +484,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Загрузчик видео и музыки. Без водяных знаков, до 2 ГБ, с выбором качества. YouTube, Instagram и другие."
         ),
         "help.text": (
-            "<b>Пришлите ссылку — и всё.</b>\nВыберете качество, я загружу.\n\n<b>Полезно знать</b>\n• Файлы до 2 ГБ\n• Качество: от 360p до 1080p или только звук\n• Карусель Instagram приходит целиком — все фото и видео\n• Уже загруженный файл в следующий раз приходит мгновенно\n• Ссылка работает и внутри текста, и в пересланном посте\n\n<blockquote expandable><b>Не работает?</b>\n• Закрытый аккаунт или удалённый пост — скачать нельзя\n• TikTok заблокирован на сетевом уровне в Узбекистане\n• Если файл слишком большой — выберите качество ниже</blockquote>\n\nПоддерживаются: {platforms}"
+            "<b>Пришлите ссылку — и всё.</b>\nВыберете качество, я загружу.\n\n<b>Полезно знать</b>\n• Файлы до 2 ГБ\n• Качество: от 360p до 1080p или только звук\n• Карусель Instagram приходит целиком — все фото и видео\n• Уже загруженный файл в следующий раз приходит мгновенно\n• Ссылка работает и внутри текста, и в пересланном посте\n\n<blockquote expandable><b>Не работает?</b>\n• Закрытый аккаунт или удалённый пост — скачать нельзя\n• TikTok заблокирован на сетевом уровне в Узбекистане\n• Если файл слишком большой — выберите качество ниже</blockquote>\n\n<b>В группе:</b> <code>/dl https://…</code>\n\nПоддерживаются: {platforms}"
         ),
+        "group.dl_usage": ("В группе отправьте так:\n\n<code>/dl https://youtu.be/…</code>"),
         "download.detecting": "🔎 Проверяю ссылку…",
         "download.queued": "⏳ В очереди…",
         "download.working": "⬇️ Загружаю…",
@@ -312,8 +494,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "download.uploading": "📤 Отправляю…",
         "download.from_cache": "⚡️ Из кэша",
         "download.caption": "📥 Скачано через @{bot_username}",
-        "download.caption_titled": "<b>{title}</b>\n\n📥 Скачано через @{bot_username}",
+        "download.caption_titled": "<b>{title}</b>{meta}\n\n📥 Скачано через @{bot_username}",
         "download.choose_quality": "<b>{title}</b>\n\nВыберите качество:",
+        "download.choose_quality_desc": "<b>{title}</b>\n\n<blockquote>{description}</blockquote>\n\nВыберите качество:",
         "download.quality_button": "{quality} · {size}",
         "download.quality_button_unknown": "{quality}",
         "download.remaining": "Осталось сегодня: {remaining}",
@@ -400,11 +583,76 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "common.no": "❌ Нет",
     },
     "en": {
-        "admin.broadcast_usage": "Usage:\n<code>/reklama Message text</code>",
+        "admin.broadcast_usage": (
+            "Usage:\n"
+            "<code>/reklama Message text</code>\n\n"
+            "Premium emoji is preserved — pick from the emoji panel.\n"
+            "Or reply to a message with: <code>/reklama</code>"
+        ),
         "admin.broadcast_started": "📣 Broadcast started: {count} users.",
         "admin.broadcast_done": "📣 <b>Broadcast finished</b>\n\nSent: <b>{sent}</b> / {total}\nBlocked: {blocked}\nDaily cap: {limited}\nErrors: {failed}",
         "admin.broadcast_disabled": "❌ Ads are disabled in settings.",
         "admin.broadcast": "📣 Broadcast",
+        "admin.broadcast_test_ok": "✅ Test message sent.",
+        "admin.broadcast_test_fail": "❌ Test message failed.",
+        "admin.broadcast_test_hint": "Test: <code>/reklama --test Text</code>",
+        "admin.broadcast_status_header": "📊 Recent campaigns:",
+        "admin.broadcast_status_detail": "#{id} · {state}\nSent: {sent}/{total}",
+        "admin.broadcast_not_found": "❌ Campaign not found.",
+        "admin.broadcast_control_usage": "Usage: /reklama_{action} ID",
+        "admin.broadcast_control_done": "✅ #{id} — {action}",
+        "admin.broadcast_export_usage": "Usage: /reklama_export ID",
+        "admin.broadcast_export_done": "📄 Campaign #{id} CSV",
+        "admin.broadcast_analytics_header": "📈 Campaign analytics:",
+        "admin.broadcast_analytics_detail": "Sent: {sent}/{total} ({rate}%)\nClicks: {clicks} · CTR {ctr}%",
+        "admin.broadcast_schedule_usage": "Usage: /reklama_schedule YYYY-MM-DD HH:MM text",
+        "admin.broadcast_scheduled": "⏰ Campaign #{id} scheduled: {when}",
+        "admin.broadcast_draft_usage": "Usage: /reklama_draft name text",
+        "admin.broadcast_draft_saved": "💾 Draft #{id}: {name}",
+        "admin.broadcast_drafts_header": "📚 Drafts:",
+        "admin.broadcast_drafts_empty": "No drafts.",
+        "admin.broadcast_api_usage": "Usage: /reklama_api launch TOKEN ID",
+        "admin.broadcast_api_queued": "🔗 Queued via API: #{id}",
+        "admin.broadcast_wizard_intro": "📣 Broadcast wizard — audience: {count}",
+        "admin.broadcast_wizard_test": "🧪 Send test",
+        "admin.broadcast_wizard_stat": "📈 Analytics",
+        "admin.broadcast_wizard_drafts": "📚 Drafts",
+        "admin.broadcast_queued": "⏳ Queued #{id} (job {job})",
+        "admin.bc_menu_intro": "📣 <b>Broadcast hub</b>\n\nAudience: <b>{count}</b> users.",
+        "admin.bc_btn_new": "📝 New broadcast",
+        "admin.bc_btn_campaigns": "📊 Campaigns",
+        "admin.bc_btn_stats": "📈 Analytics",
+        "admin.bc_btn_drafts": "📚 Drafts",
+        "admin.bc_btn_help": "❓ Help",
+        "admin.bc_btn_back_menu": "← Menu",
+        "admin.bc_btn_test": "🧪 Test",
+        "admin.bc_btn_send": "📣 Send ({count})",
+        "admin.bc_btn_send_announce": "📢 Announce ({count}, no cap)",
+        "admin.bc_btn_save_draft": "💾 Save draft",
+        "admin.bc_btn_cancel": "✖ Cancel",
+        "admin.bc_btn_pause": "⏸ Pause",
+        "admin.bc_btn_resume": "▶ Resume",
+        "admin.bc_btn_stop": "⏹ Stop",
+        "admin.bc_btn_export": "📄 CSV",
+        "admin.bc_pick_segment": "👥 <b>Pick audience</b>",
+        "admin.bc_seg_all": "🌍 Everyone",
+        "admin.bc_seg_uz": "🇺🇿 Uzbek",
+        "admin.bc_seg_ru": "🇷🇺 Russian",
+        "admin.bc_seg_en": "🇬🇧 English",
+        "admin.bc_seg_active7": "⚡ Active 7d",
+        "admin.bc_seg_pro": "⭐ Include PRO",
+        "admin.bc_send_content": "✏️ <b>Send your message</b>\n\nSegment: {segment}",
+        "admin.bc_send_content_hint": "Send text or reply to media.",
+        "admin.bc_preview": "👀 <b>Preview</b>\n\nSegment: {segment}\nAudience: <b>{audience}</b>\n\n{text}",
+        "admin.bc_media_preview": "📎 Media message",
+        "admin.bc_no_content": "Send text or media first.",
+        "admin.bc_sending": "Sending…",
+        "admin.bc_paused": "Paused",
+        "admin.bc_resumed": "Resumed",
+        "admin.bc_stopped": "Stopped",
+        "admin.bc_campaign_card": "📋 Campaign #{id}\nStatus: {state}\nSent: {sent}/{total}\nCTR: {ctr}%",
+        "admin.bc_help": "<b>Quick commands</b>\n\n• Buttons — this menu\n• <code>/reklama text</code>",
+        "user.ads_opt_out_ok": "✅ Ads disabled. Use /start to return",
         "error.slot_taken": "❌ That slot is taken for the chosen period.",
         "error.slot_out_of_range": "❌ Invalid slot number (1..{maximum}).",
         "admin.sponsor_list": "🏢 <b>Sponsors</b> ({count})",
@@ -453,9 +701,26 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.reject": "❌ Reject",
         "lang.name": "🇬🇧 English",
         "start.greeting": (
-            "Hello, {name}!\n\nSend me a link — I'll download the video or the audio.\n\n"
-            "For example: <code>https://youtu.be/wm5CWUjxiyY</code>\n\n{platforms}\n\n{status}"
+            "Hello, {name}!\n\n"
+            "{account_line}\n\n"
+            "Send me a link — I'll download the video or the audio.\n\n"
+            "For example: <code>{demo_url}</code>\n\n"
+            "{platforms}\n"
+            "{platforms_coming}\n\n"
+            "{extras}\n\n"
+            "{status}"
         ),
+        "start.account_line": "🆔 ID: <code>{tg_id}</code> · {tier}",
+        "start.tier_free": "Free",
+        "start.tier_pro": "PRO 💎",
+        "start.tier_admin": "Admin",
+        "start.social_proof": ("📦 Cache: <b>{entries}</b> files · <b>{hits}</b> instant sends"),
+        "start.inline_hint": ("💡 In any chat type <code>@{bot}</code> — we'll find the link"),
+        "start.music_teaser": "🎵 From YouTube you can grab audio only (MP3)",
+        "start.pro_pitch": "💎 <b>PRO</b> — no ads, no gate, unlimited. /pro",
+        "start.platforms_coming": "Coming soon: Telegram, Reddit, Threads",
+        "start.help_button": "❓ How to use",
+        "start.lang_button": "🌐 Language",
         "start.status_free": "Today: <b>{used}/{limit}</b> downloads",
         "start.status_free_unlimited": "Today: <b>unlimited</b> downloads",
         "start.status_bonus": " · invite bonus <b>+{bonus}</b>",
@@ -479,8 +744,10 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "inline.not_cached": "Not downloaded yet — send it to the bot",
         "start.history_button": "🕘 History",
         "start.settings_button": "⚙️ Settings",
+        "start.group_button": "👥 Add to group",
         "cmd.start": "Start",
         "cmd.help": "Help and supported platforms",
+        "cmd.dl": "Download a link in groups",
         "cmd.tarix": "My downloads",
         "cmd.sozlamalar": "Quality and language",
         "cmd.pro": "PRO — no gate, no ads",
@@ -491,8 +758,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Video and music downloader. No watermarks, up to 2 GB, with quality choice. YouTube, Instagram and more."
         ),
         "help.text": (
-            "<b>Send a link — that's it.</b>\nYou pick the quality, I do the rest.\n\n<b>Worth knowing</b>\n• Files up to 2 GB\n• Quality: 360p to 1080p, or audio only\n• Instagram carousels arrive whole — every photo and video\n• Anything downloaded once comes back instantly next time\n• Links work inside a sentence and in forwarded posts\n\n<blockquote expandable><b>Not working?</b>\n• Private accounts and deleted posts cannot be fetched\n• TikTok is blocked at the network level in Uzbekistan\n• If a file is too large, pick a lower quality</blockquote>\n\nSupported: {platforms}"
+            "<b>Send a link — that's it.</b>\nYou pick the quality, I do the rest.\n\n<b>Worth knowing</b>\n• Files up to 2 GB\n• Quality: 360p to 1080p, or audio only\n• Instagram carousels arrive whole — every photo and video\n• Anything downloaded once comes back instantly next time\n• Links work inside a sentence and in forwarded posts\n\n<blockquote expandable><b>Not working?</b>\n• Private accounts and deleted posts cannot be fetched\n• TikTok is blocked at the network level in Uzbekistan\n• If a file is too large, pick a lower quality</blockquote>\n\n<b>In groups:</b> <code>/dl https://…</code>\n\nSupported: {platforms}"
         ),
+        "group.dl_usage": ("In a group, send:\n\n<code>/dl https://youtu.be/…</code>"),
         "download.detecting": "🔎 Checking the link…",
         "download.queued": "⏳ Queued…",
         "download.working": "⬇️ Downloading…",
@@ -500,8 +768,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "download.uploading": "📤 Sending…",
         "download.from_cache": "⚡️ From cache",
         "download.caption": "📥 Downloaded via @{bot_username}",
-        "download.caption_titled": "<b>{title}</b>\n\n📥 Downloaded via @{bot_username}",
+        "download.caption_titled": "<b>{title}</b>{meta}\n\n📥 Downloaded via @{bot_username}",
         "download.choose_quality": "<b>{title}</b>\n\nChoose a quality:",
+        "download.choose_quality_desc": "<b>{title}</b>\n\n<blockquote>{description}</blockquote>\n\nChoose a quality:",
         "download.quality_button": "{quality} · {size}",
         "download.quality_button_unknown": "{quality}",
         "download.remaining": "Left today: {remaining}",

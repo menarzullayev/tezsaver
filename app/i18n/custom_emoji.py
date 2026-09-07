@@ -46,9 +46,28 @@ _SUBSTITUTES = {
     "→": "➡️",
     "📋": "🗒",
     # Packda yo'q, lekin ma'no jihatidan eng yaqini bor.
+    "←": "⬅️",
+    "✖": "❌",
+    "🆔": "🪪",
+    # `⏹` (to'xtatish) uchun packda kvadrat yo'q. `🔴` doira — u yozib olishni
+    # bildiradi, shuning uchun taqiq belgisi tanlandi.
+    "⏹": "🚫",
+    # `💡` (maslahat) uchun lampochka yo'q; `🪄` "kichik hiyla" ma'nosini beradi.
+    "💡": "🪄",
     "⏳": "⏲️",
     # `⏩` "1x tezlik" ikonkasi bo'lib chiqdi — namuna uchun film kadri to'g'riroq.
     "▶": "🎞",
+    # Packda yo'q, lekin platforma matnlarida ishlatiladi (2026-09-07 audit).
+    "⏸": "⏲️",
+    "📚": "📖",
+    "🎯": "🎲",
+    "👀": "👁",
+    "🏆": "🥇",
+    "👌": "👍",
+    "👏": "👋",
+    "💯": "✅",
+    "🤝": "👍",
+    "🆒": "⭐",
 }
 
 #: Bayroqlar ikki kod nuqtasidan iborat, shuning uchun ular alohida va
@@ -58,7 +77,10 @@ _PATTERN = re.compile(
     "[\U0001f1e6-\U0001f1ff]{2}"
     # `\u2300-\u23ff` va `\u25a0-\u25ff` ataylab: `⏳`, `▶` va `⏸`
     # aynan o'sha bloklarda va ilgari umuman ushlanmasdi.
-    "|[\U0001f300-\U0001faff"
+    # `\U0001f100-\U0001f1e5` — 🆔 🆕 🆒 kabi belgilar. Bayroq diapazoni
+    # (`\U0001f1e6` dan) bu yerga kirmaydi: u yuqorida juftlik sifatida
+    # qidiriladi va yolg'iz indikator emoji emas.
+    "|[\U0001f100-\U0001f1e5\U0001f300-\U0001faff"
     "\u2190-\u21ff\u2300-\u23ff\u25a0-\u25ff\u2600-\u27bf\u2b00-\u2bff]\ufe0f?"
 )
 

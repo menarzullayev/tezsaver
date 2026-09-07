@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from app.constants import RICK_ROLL_URL
 from app.core.errors import SettingValidationError
 
 
@@ -594,6 +595,24 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
     ),
     # --- Reklama (ADR-014) ---
     _spec(
+        key="ads.ab_sample_pct",
+        type=SettingType.INT,
+        default=20,
+        category="ads",
+        description="A/B testda variantlarga yuboriladigan ulush (foizda).",
+        minimum=1,
+        maximum=100,
+    ),
+    _spec(
+        key="ads.recent_campaigns",
+        type=SettingType.INT,
+        default=5,
+        category="ads",
+        description="Admin panelida ko'rsatiladigan oxirgi kampaniyalar soni.",
+        minimum=1,
+        maximum=50,
+    ),
+    _spec(
         key="ads.enabled",
         type=SettingType.BOOL,
         default=True,
@@ -615,6 +634,62 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         default=False,
         category="ads",
         description="Reklamani media xabari bilan birga yuborish (A1 anti-naqsh).",
+    ),
+    _spec(
+        key="ads.max_per_user_per_week",
+        type=SettingType.INT,
+        default=7,
+        category="ads",
+        description="Bir foydalanuvchiga haftasiga maksimal reklama soni (0 = cheksiz).",
+        minimum=0,
+        maximum=100,
+    ),
+    _spec(
+        key="ads.quiet_hours_enabled",
+        type=SettingType.BOOL,
+        default=False,
+        category="ads",
+        description="Sokin soatlarda reklama yuborilmasin.",
+    ),
+    _spec(
+        key="ads.quiet_hours_start",
+        type=SettingType.INT,
+        default=23,
+        category="ads",
+        description="Sokin soat boshlanishi (0-23, foydalanuvchi timezone).",
+        minimum=0,
+        maximum=23,
+    ),
+    _spec(
+        key="ads.quiet_hours_end",
+        type=SettingType.INT,
+        default=8,
+        category="ads",
+        description="Sokin soat tugashi (0-23).",
+        minimum=0,
+        maximum=23,
+    ),
+    _spec(
+        key="ads.default_timezone",
+        type=SettingType.STR,
+        default="Asia/Tashkent",
+        category="ads",
+        description="Timezone yo'q foydalanuvchilar uchun default mintaqa.",
+    ),
+    _spec(
+        key="ads.allow_paid_broadcast",
+        type=SettingType.BOOL,
+        default=False,
+        category="ads",
+        description="Telegram allow_paid_broadcast (1000 msg/s) yoqilsinmi.",
+    ),
+    _spec(
+        key="ads.api_token",
+        type=SettingType.STR,
+        default="",
+        category="ads",
+        description="Tashqi API trigger uchun maxfiy token.",
+        secret=True,
     ),
     # --- Maxfiy sozlamalar ---
     # `secret=True`: admin panelda qiymat ko'rsatilmaydi, faqat yozish mumkin.
@@ -704,7 +779,7 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
     _spec(
         key="ui.demo_url",
         type=SettingType.STR,
-        default="https://youtu.be/wm5CWUjxiyY",
+        default=RICK_ROLL_URL,
         category="ui",
         description=(
             '"Namunani ko\'rish" tugmasi shu havolani yuklaydi. Birinchi '

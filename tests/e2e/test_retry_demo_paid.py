@@ -15,6 +15,7 @@ import pytest
 from aiogram import Bot, Dispatcher
 from aiogram.exceptions import TelegramBadRequest
 
+from app.constants import RICK_ROLL_MEDIA_ID, RICK_ROLL_URL
 from app.core.container import Container
 from app.services.pending_store import PendingRequest, PendingStore
 from tests.support.telegram_server import TelegramState
@@ -116,9 +117,9 @@ class TestDemoButton:
         container: Container,
         telegram_state: TelegramState,
     ) -> None:
-        await container.settings.set("ui.demo_url", REEL)
+        await container.settings.set("ui.demo_url", RICK_ROLL_URL)
         await container.cache.store(
-            platform="instagram", media_id=MEDIA, quality="720p", file_id="DEMO"
+            platform="youtube", media_id=RICK_ROLL_MEDIA_ID, quality="720p", file_id="DEMO"
         )
         await dispatcher.feed_update(bot, make_message("/start", tg_id=USER + 10))
         telegram_state.sent.clear()

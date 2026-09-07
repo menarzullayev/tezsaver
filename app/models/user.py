@@ -31,6 +31,11 @@ class User(Base, TimestampMixin):
     preferred_quality: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    ads_opt_out: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
+    utm_source: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # Kim taklif qilgan (`users.id`). Faqat birinchi `/start` da yoziladi va
     # keyin o'zgarmaydi — aks holda bir odam bir necha marta "yangi taklif"
     # bo'lib hisoblanardi.

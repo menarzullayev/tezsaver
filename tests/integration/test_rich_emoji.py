@@ -85,9 +85,57 @@ class TestPatternCoversTheCatalogue:
                         missed.add(ch)
         assert not missed, f"regex ushlamayotgan belgilar: {missed}"
 
-    @pytest.mark.parametrize("emoji", ["⏳", "▶", "⭐", "⬇", "🎁", "🇺🇿"])
+    @pytest.mark.parametrize("emoji", ["⏳", "▶", "⭐", "⬇", "🎁", "🇺🇿", "⏸", "📚", "👀"])
     def test_known_symbols_resolve(self, emoji: str) -> None:
         assert icon_id(emoji) is not None, emoji
+
+
+class TestPlatformCoverage:
+    """Platformadagi (catalog + app) barcha emojilar custom_emoji_id oladi."""
+
+    def test_all_catalog_emojis_resolve(self) -> None:
+        from app.i18n.catalog import CATALOG
+        from app.i18n.custom_emoji import _PATTERN
+
+        missing: list[str] = []
+        seen: set[str] = set()
+        for entries in CATALOG.values():
+            for value in entries.values():
+                if not isinstance(value, str):
+                    continue
+                for match in _PATTERN.finditer(value):
+                    emoji = match.group(0)
+                    if emoji in seen:
+                        continue
+                    seen.add(emoji)
+                    if icon_id(emoji) is None:
+                        missing.append(emoji)
+        assert not missing, f"custom_emoji_id yo'q: {missing}"
+
+    def test_all_app_code_emojis_resolve(self) -> None:
+        from pathlib import Path
+
+        from app.i18n.custom_emoji import _PATTERN
+
+        missing: list[str] = []
+        seen: set[str] = set()
+        for path in Path("app").rglob("*.py"):
+            for match in _PATTERN.finditer(path.read_text(encoding="utf-8")):
+                emoji = match.group(0)
+                if emoji in seen:
+                    continue
+                seen.add(emoji)
+                if icon_id(emoji) is None:
+                    missing.append(f"{emoji} ({path})")
+        assert not missing, f"custom_emoji_id yo'q: {missing}"
+
+    def test_reaction_choices_resolve(self) -> None:
+        from app.config.registry import REACTION_CHOICES
+
+        for emoji in REACTION_CHOICES:
+            if not emoji:
+                continue
+            assert icon_id(emoji) is not None, emoji
 
 
 class TestSubstitutionMustStayValid:
@@ -98,7 +146,16 @@ class TestSubstitutionMustStayValid:
     xabar ketmaydi — `/pro` umuman kelmagan edi.
     """
 
-    @pytest.mark.parametrize(("src", "shown"), [("✓", "✔️"), ("→", "➡️")])
+    @pytest.mark.parametrize(
+        ("src", "shown"),
+        [
+            ("✓", "✔️"),
+            ("→", "➡️"),
+            ("⏸", "⏲️"),
+            ("📚", "📖"),
+            ("👀", "👁"),
+        ],
+    )
     def test_non_emoji_symbol_is_replaced_in_the_text(self, src: str, shown: str) -> None:
         out = decorate(src)
         assert f">{shown}</tg-emoji>" in out, out
