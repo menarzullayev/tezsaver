@@ -117,7 +117,15 @@ async def handle_start_help(
 async def handle_help(message: Message, container: Container, t: BoundTranslator) -> None:
     """Yordam matni."""
     platforms = await platform_labels(container)
-    await message.answer(t("help.text", platforms=platforms), parse_mode="HTML")
+    text = t("help.text", platforms=platforms)
+
+    # Havola `legal.privacy_url` da bo'sh bo'lsa qator umuman qo'shilmaydi —
+    # ishlamaydigan havolani ko'rsatgandan ko'ra ko'rsatmagan yaxshi.
+    privacy_url = (await container.settings.get_str("legal.privacy_url")).strip()
+    if privacy_url:
+        text = f"{text}\n\n{t('help.privacy', url=privacy_url)}"
+
+    await message.answer(text, parse_mode="HTML")
 
 
 async def handle_language_choice(

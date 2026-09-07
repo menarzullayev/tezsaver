@@ -132,6 +132,29 @@ class TestOnboarding:
         assert "Ishlamayaptimi" in page, "nosozlik bo'limi yo'q"
         assert "/tarix" not in page, "buyruqlar ro'yxati menyuni takrorlaydi"
 
+    async def test_help_shows_the_privacy_policy_only_when_there_is_one(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Havola sozlanmagan bo'lsa qator chiqmasligi kerak.
+
+        Bo'sh `href` bilan chiqqan "Maxfiylik siyosati" — bosilganda hech
+        qayerga olib bormaydigan qator, ya'ni yo'qligidan ham yomon.
+        """
+        await dispatcher.feed_update(bot, make_message("/help", tg_id=USER))
+        assert all("Maxfiylik" not in text for text in _texts(telegram_state, USER))
+
+        telegram_state.sent.clear()
+        await container.settings.set("legal.privacy_url", "https://example.com/privacy")
+        await dispatcher.feed_update(bot, make_message("/help", tg_id=USER))
+
+        page = " ".join(_texts(telegram_state, USER))
+        assert "Maxfiylik siyosati" in page, "havola sozlangan, lekin qator chiqmadi"
+        assert 'href="https://example.com/privacy"' in page, "havola manzili yo'q"
+
     async def test_no_screen_leaks_a_template_placeholder(
         self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
     ) -> None:

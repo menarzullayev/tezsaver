@@ -937,6 +937,19 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         category="service",
         description="Qo'shimcha adminlar (bootstrap adminlarga qo'shiladi).",
     ),
+    _spec(
+        key="legal.privacy_url",
+        type=SettingType.STR,
+        default="",
+        category="legal",
+        description=(
+            "Maxfiylik siyosati havolasi. `/help` oxirida shu havola "
+            "ko'rsatiladi; bo'sh qoldirilsa qator umuman chiqmaydi. "
+            "Matn `docs/privacy-policy.md` da — uni ochiq manzilga qo'yib, "
+            "o'sha URL shu yerga yoziladi. BotFather'dagi \"Privacy Policy\" "
+            "maydoniga ham shu havolani qo'ying."
+        ),
+    ),
 )
 
 REGISTRY: Mapping[str, SettingSpec] = {spec.key: spec for spec in _ALL_SPECS}
