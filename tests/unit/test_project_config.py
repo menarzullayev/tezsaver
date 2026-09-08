@@ -38,11 +38,26 @@ class TestContinuousIntegration:
         for gate in ("ruff format --check", "ruff check", "mypy", "pytest"):
             assert gate in commands, f"CI'da '{gate}' darvozasi yo'q"
 
-    def test_redis_service_is_provided(self) -> None:
-        """Testlarda soxta Redis ishlatilmaydi — CI haqiqiy serverni ko'tarishi kerak."""
+    def test_redis_is_reachable_in_ci(self) -> None:
+        """Testlarda soxta Redis ishlatilmaydi — CI haqiqiy serverga ulanishi kerak.
+
+        Ikki yo'l bor va ikkalasi ham qabul qilinadi: GitHub runner'ida
+        `services.redis` konteyneri ko'tariladi, self-hosted runner'da esa
+        mashinada doimiy ishlab turgan server bo'ladi (`tezsaver-redis`).
+        Ikkinchi holatda konteyner ko'tarib bo'lmaydi — port band.
+
+        Konfiguratsiya testi serverning haqiqatan javob berishini tekshira
+        olmaydi; u faqat manzil e'lon qilinganini kafolatlaydi. Server
+        yo'q bo'lsa testlarning o'zi yiqiladi — `tests/conftest.py` soxta
+        Redis yaratmaydi.
+        """
         for job_name in ("quality", "slow-tests"):
-            services = _ci()["jobs"][job_name].get("services", {})
-            assert "redis" in services, f"{job_name}: Redis xizmati yo'q"
+            job = _ci()["jobs"][job_name]
+            has_service = "redis" in job.get("services", {})
+            url = job.get("env", {}).get("TEST_REDIS_URL", "")
+            assert has_service or url.startswith("redis://"), (
+                f"{job_name}: na Redis xizmati, na TEST_REDIS_URL bor"
+            )
 
     def test_ffmpeg_is_installed_in_ci(self) -> None:
         """Kesish testlari ffmpeg'siz o'tkazib yuboriladi — bu yashirin bo'shliq."""

@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Push'dan oldin to'rtta sifat darvozasi.
+#
+# CLAUDE.md ularni majburiy deb yozadi, lekin majburlash odamning esiga
+# tushishiga bog'liq edi. Bu hook uni haqiqatan majburiy qiladi: darvoza
+# yiqilsa push bo'lmaydi.
+#
+# O'rnatish (bir marta):   git config core.hooksPath .githooks
+# Chetlab o'tish:          git push --no-verify
+#
+# Faqat hujjat o'zgargan push tekshirilmaydi — CI'dagi `paths-ignore` bilan
+# bir xil mantiq.
+
+set -uo pipefail
+
+REPO="$(git rev-parse --show-toplevel)"
+cd "$REPO" || exit 1
+
+PY=".venv/bin"
+[ -x "$PY/ruff" ] || { echo "pre-push: .venv topilmadi, o'tkazib yuborildi" >&2; exit 0; }
+
+ZERO="0000000000000000000000000000000000000000"
+
+# Push qilinayotgan diapazondagi fayllar. Bir nechta ref bo'lishi mumkin.
+changed=""
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+    [ "$local_sha" = "$ZERO" ] && continue          # o'chirish — tekshirmaymiz
+    if [ "$remote_sha" = "$ZERO" ]; then
+        changed="$(git diff --name-only "$(git rev-list --max-parents=0 "$local_sha" | tail -1)" "$local_sha" 2>/dev/null)"
+    else
+        changed="${changed}$(git diff --name-only "$remote_sha" "$local_sha" 2>/dev/null)"$'\n'
+    fi
+done
+
+# Ref kelmasa (qo'lda chaqirilgan) — hamma narsani tekshiramiz.
+if [ -n "$changed" ]; then
+    code_files="$(printf '%s\n' "$changed" | grep -vE '^(docs/|.*\.md$|LICENSE)' | grep -v '^$' || true)"
+    if [ -z "$code_files" ]; then
+        echo "pre-push: faqat hujjat o'zgargan — darvozalar o'tkazib yuborildi."
+        exit 0
+    fi
+fi
+
+fail() {
+    echo "" >&2
+    echo "pre-push: ✖ $1 yiqildi — push to'xtatildi." >&2
+    echo "  Tuzating yoki ataylab o'tkazib yuboring: git push --no-verify" >&2
+    exit 1
+}
+
+echo "pre-push: darvozalar ishlamoqda…"
+
+"$PY/ruff" format --check . >/dev/null 2>&1 || fail "ruff format"
+"$PY/ruff" check . || fail "ruff check"
+"$PY/mypy" >/dev/null 2>&1 || { "$PY/mypy"; fail "mypy"; }
+
+# Sekin va tarmoqli testlar bu yerda ishlamaydi — ular haftalik CI'da.
+"$PY/pytest" -q -n 4 || fail "pytest"
+
+echo "pre-push: ✔ hammasi o'tdi."

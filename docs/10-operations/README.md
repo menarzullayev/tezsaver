@@ -198,3 +198,43 @@ yeydi, shuning uchun:
 
 Lokal darvozalar baribir har commitdan oldin bajariladi, ya'ni CI ikkinchi
 qatlam: u muhit farqini (3.11 ↔ 3.12) va `.env` sizib chiqishini tutadi.
+
+### CI qayerda ishlaydi — self-hosted runner (2026-09-08 dan)
+
+GitHub'ning o'z runnerlari **to'xtatildi**: private repolar Actions
+daqiqalarini yeydi va hisob limitiga yetdi ("The job was not started because
+recent account payments have failed or your spending limit needs to be
+increased"). Kutish ham, to'lash ham variant emas edi.
+
+Yechim: **self-hosted runner nsn-pc da**. O'z mashinangizda ishlagan Actions
+bepul va cheksiz, private repo uchun ham.
+
+```bash
+sudo /home/nsn/actions-runner-tezsaver/svc.sh status
+sudo /home/nsn/actions-runner-tezsaver/svc.sh restart
+```
+
+Xizmat: `actions.runner.menarzullayev-tezsaver.nsn-pc.service` (enabled,
+`nsn` foydalanuvchisi ostida).
+
+**Nima o'zgardi va nima yo'qoldi.** Redis konteyneri ko'tarilmaydi —
+`tezsaver-redis` doimiy ishlab turibdi va 6399 ni band qilgan. ffmpeg
+o'rnatilmaydi, faqat borligi tekshiriladi: shaxsiy mashinaga CI paket
+o'rnatmasligi kerak. Eng muhimi — **CI endi muhit mustaqilligini bermaydi**:
+u ishlab chiqish mashinasida, o'sha kutubxonalar bilan ishlaydi. Python
+3.11/3.12 matritsasi va `.env` tekshiruvi qoladi, "menda ishlayapti"
+muammosini tutish esa yo'qoladi.
+
+CI faqat nsn-pc yoqiq bo'lganda ishlaydi.
+
+### Push'dan oldingi hook
+
+`.githooks/pre-push` to'rtta darvozani push'dan oldin majburiy qiladi.
+Bir marta yoqiladi:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Faqat hujjat o'zgargan push tekshirilmaydi (CI'dagi mantiq bilan bir xil).
+Ataylab o'tkazib yuborish: `git push --no-verify`.

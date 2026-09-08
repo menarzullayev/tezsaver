@@ -28,23 +28,16 @@ concurrency:
 jobs:
   quality:
     name: Lint, types va testlar (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nsn-pc]
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
 
-    services:
-      # Testlarda soxta Redis ishlatilmaydi — haqiqiy server ko'tariladi.
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6399:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
+    # Redis konteyneri ko'tarilmaydi: nsn-pc da `tezsaver-redis` doimiy
+    # ishlab turibdi va 6399 ni band qilgan. Testlar 15-bazani oladi
+    # (`tests/conftest.py` har xdist ishchisiga alohida baza beradi), ya'ni
+    # ishlab chiqarish ma'lumotiga tegmaydi.
 
     env:
       TEST_REDIS_URL: redis://localhost:6399/15
@@ -61,14 +54,11 @@ jobs:
             requirements.txt
             requirements-dev.txt
 
-      # `apt-get update` vaqtning katta qismini oladi va runner obrazidagi
-      # paket indeksi odatda yetarli. Yangilash faqat o'rnatish yiqilsa
-      # bajariladi — ya'ni odatiy yo'lda ~10 s tejaladi.
-      - name: ffmpeg o'rnatish
-        run: |
-          sudo apt-get install -y --no-install-recommends ffmpeg \
-            || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; }
-          ffmpeg -version | head -1
+      # Self-hosted runner shaxsiy mashinada ishlaydi — unga `apt-get` bilan
+      # paket o'rnatmaymiz. ffmpeg allaqachon bor; yo'q bo'lsa CI ataylab
+      # yiqiladi va odam o'zi o'rnatadi.
+      - name: ffmpeg borligini tekshirish
+        run: ffmpeg -version | head -1
 
       - name: Bog'liqliklarni o'rnatish
         run: |
@@ -108,23 +98,17 @@ jobs:
 
   slow-tests:
     name: Yuklama va chidamlilik testlari
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nsn-pc]
     # Har push'da emas: bu eng og'ir job va yuklama testlari kunlik
     # o'zgarishlarda deyarli hech qachon boshqacha natija bermaydi. Haftada
     # bir marta va qo'lda chaqirilganda ishlaydi — relizdan oldin
     # `workflow_dispatch` bilan chaqiring.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
 
-    services:
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6399:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
+    # Redis konteyneri ko'tarilmaydi: nsn-pc da `tezsaver-redis` doimiy
+    # ishlab turibdi va 6399 ni band qilgan. Testlar 15-bazani oladi
+    # (`tests/conftest.py` har xdist ishchisiga alohida baza beradi), ya'ni
+    # ishlab chiqarish ma'lumotiga tegmaydi.
 
     env:
       TEST_REDIS_URL: redis://localhost:6399/15
@@ -140,14 +124,11 @@ jobs:
             requirements.txt
             requirements-dev.txt
 
-      # `apt-get update` vaqtning katta qismini oladi va runner obrazidagi
-      # paket indeksi odatda yetarli. Yangilash faqat o'rnatish yiqilsa
-      # bajariladi — ya'ni odatiy yo'lda ~10 s tejaladi.
-      - name: ffmpeg o'rnatish
-        run: |
-          sudo apt-get install -y --no-install-recommends ffmpeg \
-            || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; }
-          ffmpeg -version | head -1
+      # Self-hosted runner shaxsiy mashinada ishlaydi — unga `apt-get` bilan
+      # paket o'rnatmaymiz. ffmpeg allaqachon bor; yo'q bo'lsa CI ataylab
+      # yiqiladi va odam o'zi o'rnatadi.
+      - name: ffmpeg borligini tekshirish
+        run: ffmpeg -version | head -1
 
       - name: Bog'liqliklarni o'rnatish
         run: |
@@ -165,7 +146,7 @@ jobs:
 
   secrets:
     name: Maxfiy ma'lumot sizib chiqmaganini tekshirish
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nsn-pc]
     steps:
       - uses: actions/checkout@v7
 
