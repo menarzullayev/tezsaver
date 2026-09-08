@@ -202,6 +202,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "<b>Havolani yuboring — tamom.</b>\nSifatni tanlaysiz, men yuklab beraman.\n\n<b>Bilish foydali</b>\n• 2 GB gacha fayl yuboriladi\n• Sifat: 360p dan 1080p gacha yoki faqat audio\n• Instagram karuseli to'liq keladi — barcha rasm va videolar\n• Bir marta yuklangan fayl keyingi safar darhol keladi\n• Havola gap ichida bo'lsa ham, forward qilingan postda ham ishlaydi\n\n<blockquote expandable><b>Ishlamayaptimi?</b>\n• Yopiq akkaunt yoki o'chirilgan post — yuklab bo'lmaydi\n• TikTok O'zbekistonda tarmoq darajasida bloklangan\n• Juda katta fayl bo'lsa pastroq sifatni tanlang</blockquote>\n\n<b>Guruhda:</b> <code>/dl https://…</code>\n\nQo'llab-quvvatlanadi: {platforms}"
         ),
         "help.privacy": '🔒 <a href="{url}">Maxfiylik siyosati</a>',
+        "help.terms": '📄 <a href="{url}">Foydalanish shartlari</a>',
         "group.dl_usage": (
             "Guruhda havolani shunday yuboring:\n\n<code>/dl https://youtu.be/…</code>"
         ),
@@ -484,6 +485,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "<b>Пришлите ссылку — и всё.</b>\nВыберете качество, я загружу.\n\n<b>Полезно знать</b>\n• Файлы до 2 ГБ\n• Качество: от 360p до 1080p или только звук\n• Карусель Instagram приходит целиком — все фото и видео\n• Уже загруженный файл в следующий раз приходит мгновенно\n• Ссылка работает и внутри текста, и в пересланном посте\n\n<blockquote expandable><b>Не работает?</b>\n• Закрытый аккаунт или удалённый пост — скачать нельзя\n• TikTok заблокирован на сетевом уровне в Узбекистане\n• Если файл слишком большой — выберите качество ниже</blockquote>\n\n<b>В группе:</b> <code>/dl https://…</code>\n\nПоддерживаются: {platforms}"
         ),
         "help.privacy": '🔒 <a href="{url}">Политика конфиденциальности</a>',
+        "help.terms": '📄 <a href="{url}">Условия использования</a>',
         "group.dl_usage": ("В группе отправьте так:\n\n<code>/dl https://youtu.be/…</code>"),
         "download.detecting": "🔎 Проверяю ссылку…",
         "download.queued": "⏳ В очереди…",
@@ -757,6 +759,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "<b>Send a link — that's it.</b>\nYou pick the quality, I do the rest.\n\n<b>Worth knowing</b>\n• Files up to 2 GB\n• Quality: 360p to 1080p, or audio only\n• Instagram carousels arrive whole — every photo and video\n• Anything downloaded once comes back instantly next time\n• Links work inside a sentence and in forwarded posts\n\n<blockquote expandable><b>Not working?</b>\n• Private accounts and deleted posts cannot be fetched\n• TikTok is blocked at the network level in Uzbekistan\n• If a file is too large, pick a lower quality</blockquote>\n\n<b>In groups:</b> <code>/dl https://…</code>\n\nSupported: {platforms}"
         ),
         "help.privacy": '🔒 <a href="{url}">Privacy policy</a>',
+        "help.terms": '📄 <a href="{url}">Terms of service</a>',
         "group.dl_usage": ("In a group, send:\n\n<code>/dl https://youtu.be/…</code>"),
         "download.detecting": "🔎 Checking the link…",
         "download.queued": "⏳ Queued…",

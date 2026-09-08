@@ -119,11 +119,17 @@ async def handle_help(message: Message, container: Container, t: BoundTranslator
     platforms = await platform_labels(container)
     text = t("help.text", platforms=platforms)
 
-    # Havola `legal.privacy_url` da bo'sh bo'lsa qator umuman qo'shilmaydi —
-    # ishlamaydigan havolani ko'rsatgandan ko'ra ko'rsatmagan yaxshi.
-    privacy_url = (await container.settings.get_str("legal.privacy_url")).strip()
-    if privacy_url:
-        text = f"{text}\n\n{t('help.privacy', url=privacy_url)}"
+    # Sozlanmagan havola qator sifatida ham qo'shilmaydi — ishlamaydigan
+    # havolani ko'rsatgandan ko'ra ko'rsatmagan yaxshi. Ikkalasi bir blokda,
+    # ketma-ket qator bo'lib turadi.
+    legal: list[str] = []
+    for key, phrase in (("legal.privacy_url", "help.privacy"), ("legal.terms_url", "help.terms")):
+        url = (await container.settings.get_str(key)).strip()
+        if url:
+            legal.append(t(phrase, url=url))
+
+    if legal:
+        text = f"{text}\n\n" + "\n".join(legal)
 
     await message.answer(text, parse_mode="HTML")
 

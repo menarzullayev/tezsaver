@@ -950,6 +950,17 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
             "maydoniga ham shu havolani qo'ying."
         ),
     ),
+    _spec(
+        key="legal.terms_url",
+        type=SettingType.STR,
+        default="",
+        category="legal",
+        description=(
+            "Foydalanish shartlari havolasi. `/help` oxirida maxfiylik "
+            "siyosatidan keyin ko'rsatiladi; bo'sh qoldirilsa qator chiqmaydi. "
+            "Matn `docs/terms-of-service.md` da."
+        ),
+    ),
 )
 
 REGISTRY: Mapping[str, SettingSpec] = {spec.key: spec for spec in _ALL_SPECS}
