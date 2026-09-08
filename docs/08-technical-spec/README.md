@@ -64,7 +64,7 @@ ffmpeg          6.1.1        ✅ mavjud
 mysql client                 ✅ mavjud
 redis-server                 ❌ O'RNATILMAGAN
 telegram-bot-api             ❌ o'rnatilmagan (docker)
-disk /          88% band, 44 GB bo'sh
+disk /          94% band, 24 GB bo'sh (2026-09-08)
 ```
 
 ## Tashqi to'lov sahifasi

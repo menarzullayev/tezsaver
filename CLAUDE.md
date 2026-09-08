@@ -9,8 +9,8 @@ yt-dlp[curl-cffi] + FFmpeg, pydantic-settings, loguru.
 
 ## Eng muhim tamoyil: sozlamalar kodda emas
 
-`.env` da **faqat** bazaga va Redis'ga yetib borish uchun kerak bo'lgan 14 ta
-qiymat bor. Qolgan **42 ta** tunable qiymat `app/config/registry.py` da
+`.env` da **faqat** bazaga va Redis'ga yetib borish uchun kerak bo'lgan 17 ta
+qiymat bor. Qolgan **76 ta** tunable qiymat `app/config/registry.py` da
 e'lon qilinadi, `settings` jadvalida saqlanadi va admin panel orqali ish
 vaqtida o'zgartiriladi — botni qayta ishga tushirmasdan.
 
@@ -33,8 +33,8 @@ admin panelga tegish kerak emas (u reyestrdan quriladi).
 
 | Tayyor | Hali yo'q |
 | --- | --- |
-| Dinamik sozlamalar — 42 ta, admin panel bilan | Tashqi to'lov sahifasi (Click/Payme callback) |
-| 10 ta ORM modeli + Alembic migratsiyalari | Mini App (v2 rejasida) |
+| Dinamik sozlamalar — 76 ta, admin panel bilan | Tashqi to'lov sahifasi (Click/Payme callback) |
+| 15 ta ORM jadvali + Alembic migratsiyalari | Mini App (v2 rejasida) |
 | `file_id` keshi, limitlar, homiy gate | Mijoz self-service kabineti (v2) |
 | Havola tahlili (7 platforma), yt-dlp, ffmpeg trim | |
 | Instagram karusel — barcha elementlar `media_group` | |
@@ -49,15 +49,25 @@ admin panelga tegish kerak emas (u reyestrdan quriladi).
 | Reklama broadcast (tezlik chegarasi bilan) | |
 | arq worker (`service.use_worker` bilan yoqiladi) | |
 | Handler'lar: start/til/yuklash/gate/sozlama/tarix/PRO/admin | |
-| i18n: uz/ru/en (94 kalit), buyruq menyusi, bot profili | |
-| 15 toifadagi 1099 test (qamrov 90%) | |
+| i18n: uz/ru/en (241 kalit), buyruq menyusi, bot profili | |
+| Maxfiylik siyosati va foydalanish shartlari — `/help` da | |
+| Kunlik baza zaxirasi (systemd timer, tiklash sinalgan) | |
+| 16 toifadagi 1258 test (qamrov 85%) | |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 
+Yuqoridagi raqamlar eskiradi. Ishonishdan oldin qayta sanang:
+
+```bash
+python -c "from app.config.registry import REGISTRY; print(len(REGISTRY))"   # sozlamalar
+python -c "from app.i18n.catalog import CATALOG; print(len(CATALOG['uz']))"  # i18n kalitlari
+pytest -q --collect-only | tail -1                                           # testlar
+```
+
 ## Rejalashtirish uchun manbalar
 
-* [`docs/`](docs/) — 10 bosqichli hujjatlar (`01-vision` … `10-operations`)
-* [`docs/07-adr/`](docs/07-adr/) — **20 ta qaror**, ularning beshtasida qayd
+* [`docs/`](docs/) — 11 bosqichli hujjatlar (`01-vision` … `11-launch`)
+* [`docs/07-adr/`](docs/07-adr/) — **21 ta qaror**, ularning beshtasida qayd
   etilgan risk bor. Yangi qatlam yozishdan oldin o'qing.
 * [`docs/research/`](docs/research/) — 17 ta raqobatchi botning o'lchangan
   tahlili. Dizayn qarorlarining ko'pi shundan kelib chiqqan.

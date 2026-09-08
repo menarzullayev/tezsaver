@@ -6,11 +6,11 @@
 **Ko'chish triggeri (ADR-010): birinchi homiy to'lovi.** Undan keyin
 alohida serverda ishlashi shart.
 
-2026-09-04 da tekshirildi:
+2026-09-08 da tekshirildi (2026-09-04 dagi o'lchov eskirgan edi):
 
 ```
-/       366G, 88% band (44G bo'sh)   ← fayl staging + Bot API server shu yerda
-/data    98G, 70% band (29G bo'sh)
+/       366G, 94% band (24G bo'sh)   ← fayl staging + Bot API server shu yerda
+/data   98G, 70% band (29G bo'sh)
 ffmpeg  6.1.1              ✅
 redis-server  7-alpine     ✅ docker (tezsaver-redis, port 6399)
 telegram-bot-api           ✅ docker (tezsaver-botapi, 127.0.0.1:8082)
@@ -19,6 +19,13 @@ telegram-bot-api           ✅ docker (tezsaver-botapi, 127.0.0.1:8082)
 Ko'chish variantlari: `hsm.sammu.uz` (vectorguard yonida) yoki media uchun
 alohida VPS. Lokal Bot API server RAM va disk talab qilgani uchun alohida
 VPS ehtimoli yuqori.
+
+**Disk bosimi — bu mashina yolg'iz emas.** `/` ni boshqa loyihalar ham
+ishlatadi (`tezkinobot` migratsiyasi video yozadi, Docker build cache
+o'sadi). 2026-09-08 da bir necha soat ichida 28 GB yo'qolgani kuzatildi.
+`limits.min_free_disk_mb` (5 GB) ostiga tushsa bot yuklashni rad etadi, va
+2 GB lik fayl uchun xom + ffmpeg chiqishi bilan ~4 GB kerak — 3 ta parallel
+PRO vazifasi ~12 GB. Ya'ni bo'sh joy 20 GB atrofida bo'lsa chegara yaqin.
 
 ## Majburiy monitoring (ADR-006 talabi)
 

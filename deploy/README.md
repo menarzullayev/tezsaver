@@ -93,10 +93,12 @@ foydalanuvchilar uchun).
 
 ## Fayl hajmi haqida
 
-`BOT_API_URL` bo'sh — Telegram'ning rasmiy serveri ishlatiladi va chegara
-avtomatik **50 MB** ga tushadi (`limits.max_file_size_mb` 2000 bo'lsa ham).
-2 GB uchun lokal Bot API serveri kerak (ADR-004), keyin `.env` da
-`BOT_API_URL=http://localhost:8081` ko'rsatiladi.
+`BOT_API_URL` **bo'sh qoldirilsa** Telegram'ning rasmiy serveri ishlatiladi va
+chegara `limits.max_file_size_mb` qiymatidan qat'i nazar **50 MB** ga tushadi.
+2 GB uchun lokal Bot API serveri kerak (ADR-004).
+
+Hozirgi holat quyidagi "Lokal Bot API serveri" bo'limida — **yoqilgan**.
+Chalkashmaslik uchun port va holat faqat o'sha yerda yoziladi.
 
 ## To'lov usullari
 
@@ -107,7 +109,9 @@ usul o'zi paydo bo'ladi.
 
 ## Lokal Bot API serveri (2 GB) — YOQILGAN
 
-`BOT_API_URL=http://localhost:8082`, konteyner `tezsaver-botapi`.
+`BOT_API_URL=http://localhost:8082`, konteyner `tezsaver-botapi`
+(`127.0.0.1:8082` → konteyner ichida `8081`). Faqat localhost'ga bog'langan —
+tekshirildi 2026-09-08.
 2026-09-05 da o'tkazildi va o'lchandi: **206 MB, 1080p, ~50 soniya**
 (yuklab olish + yuborish). Undan oldingi eng katta fayl 20 MB edi.
 

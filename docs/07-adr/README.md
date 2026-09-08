@@ -98,14 +98,14 @@ hamma narsa Telegram ichida qoladi.
 **Oqibatlari.**
 * ✅ Frontend loyihasi v1 dan chiqadi — eng ko'p to'xtab qoladigan qism
 * ✅ Kod sodda: `send_video` odatdagidek ishlaydi
-* ⚠️ RAM ~1 GB va fayl uchun disk kerak (nsn-pc: 44 GB bo'sh)
+* ⚠️ RAM ~1 GB va fayl uchun disk kerak (nsn-pc: 2026-09-08 da 24 GB bo'sh)
 * ⚠️ Bot token lokal serverga bog'lanadi — `logOut` qilib ko'chirish kerak
 
 Mini App v2 da qoladi: yuklashlar tarixi UI va mijoz kabineti uchun.
 
 ## ADR-010 — nsn-pc dan ko'chish triggeri
 
-**Kontekst.** Tekshirildi: root 366 GB, **88% band** (44 GB bo'sh);
+**Kontekst.** Tekshirildi (2026-09-04): root 366 GB, **88% band** (44 GB bo'sh);
 `redis-server` o'rnatilmagan; `ffmpeg` 6.1.1 mavjud. Mashina Kali bilan
 dual-boot.
 
@@ -209,7 +209,7 @@ bog'lanadi.
 
 **ADR-018 ning ikkinchi sababi — operatsion himoya.** `@download_it_bot` o'z
 e'lonida yozgan: foydalanuvchilarning 0.5% i umumiy yukning 20% ini bergan.
-Bizda fallback yo'q (ADR-006), bitta mashina va disk 88% band — limitsiz
+Bizda fallback yo'q (ADR-006), bitta mashina va disk 94% band — limitsiz
 bepul yuklash birinchi abuzchida butun xizmatni to'xtatadi.
 
 ## ADR-019 — Admin: v1 Telegram bot, v2 web
