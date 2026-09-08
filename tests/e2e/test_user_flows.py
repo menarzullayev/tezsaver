@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.container import Container
+from app.i18n.catalog import CATALOG
 from app.models.user import User
 from app.services.settings_service import SettingsService
 from tests.conftest import BOOTSTRAP_ADMIN_ID
@@ -102,6 +103,42 @@ class TestOnboarding:
 
         await dispatcher.feed_update(bot, make_message("/start", tg_id=USER))
         assert any("Salom" in text for text in _texts(telegram_state, USER))
+
+    async def test_language_prompt_speaks_every_language_it_offers(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Til so'ralayotgan ekran bitta tilda bo'lishi mumkin emas.
+
+        Uni ko'rgan odamning tili hali noma'lum — `resolve()` shu paytda
+        `ui.default_language` ga tushadi. Bitta tilda yozilsa, rus tilida
+        o'qiydigan odam "Tilni tanlang:" ni ko'radi, garchi ruscha tarjima
+        katalogda tursa ham.
+        """
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=USER))
+        page = " ".join(_texts(telegram_state, USER))
+
+        for code in ("uz", "ru", "en"):
+            phrase = CATALOG[code]["start.choose_language"]
+            assert phrase in page, f"{code}: '{phrase}' so'rovda yo'q"
+
+    async def test_language_prompt_drops_a_language_the_admin_disabled(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Matn qattiq yozilmagan: ro'yxat `ui.available_languages` dan keladi."""
+        await container.settings.set("ui.available_languages", ["uz", "ru"])
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=USER))
+        page = " ".join(_texts(telegram_state, USER))
+
+        assert CATALOG["uz"]["start.choose_language"] in page
+        assert CATALOG["ru"]["start.choose_language"] in page
+        assert CATALOG["en"]["start.choose_language"] not in page, "o'chirilgan til qoldi"
 
     async def test_single_language_skips_the_prompt(
         self,

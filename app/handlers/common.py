@@ -22,6 +22,20 @@ _REFERRAL = re.compile(r"^ref_(\d{5,15})$")
 _UTM = re.compile(r"^utm_(\w{2,32})$")
 
 
+def _language_prompt(languages: list[str]) -> str:
+    """Til so'rovini barcha mavjud tillarda birlashtiradi.
+
+    Bu ekranni ko'rayotgan odamning tili hali noma'lum — aynan shuning
+    uchun so'ralyapti. Bitta tilda yozilsa, boshqa tilda o'qiydigan odam
+    tushunmaydigan gapni ko'radi, garchi tarjima katalogda tursa ham:
+    `resolve()` til tanlanmaguncha `ui.default_language` ga tushadi.
+
+    Ro'yxat `ui.available_languages` dan keladi, ya'ni admin tilni
+    o'chirsa matn ham qisqaradi — bu yerda qattiq yozilmagan.
+    """
+    return " · ".join(CATALOG[code]["start.choose_language"] for code in languages)
+
+
 async def handle_start(
     message: Message,
     command: CommandObject,
@@ -40,7 +54,7 @@ async def handle_start(
         if len(languages) > 1:
             names = {code: CATALOG[code]["lang.name"] for code in languages}
             await message.answer(
-                t("start.choose_language"), reply_markup=language_keyboard(languages, names)
+                _language_prompt(languages), reply_markup=language_keyboard(languages, names)
             )
             return
 
