@@ -984,6 +984,12 @@ async def _replace_notice(
 
     Effekt bilan birga ishlamaydi: `editMessageMedia` da `message_effect_id`
     yo'q. Chaqiruvchi shuni tekshiradi.
+
+    DIQQAT: `ui.send_effect_id` sukut bo'yicha to'ldirilgan, ya'ni standart
+    sozlamada bu yo'l **ishlamaydi**. Bu buzuqlik emas — 2026-09-08 da
+    ongli tanlangan: salyut effekti yetkazib berishga bayramona tus beradi.
+    Yo'lni yoqish uchun `ui.send_effect_id` ni bo'sh qilish kifoya, kod
+    o'zgartirilmaydi.
     """
     source: str | FSInputFile
     path: Path | None = None
