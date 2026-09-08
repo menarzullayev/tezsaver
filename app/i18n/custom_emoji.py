@@ -1,8 +1,10 @@
 """Premium (custom) emoji — matndagi emojini animatsiyali ikonkaga almashtiradi.
 
-Manba: `TgAndroidIcons` (210 ta animatsiyali ikonka) va til bayroqlari uchun
-`FlagsEmoji` dan uchta ID. `RestrictedEmoji` ataylab ishlatilmaydi — undagi
-tasvirlar oddiy emojidan farq qilmaydi, ya'ni hech narsa qo'shmaydi.
+Manba: `TgAndroidIcons` (210 ta animatsiyali ikonka) va `FlagsEmoji`
+(248 ta bayroq, ular ham animatsiyali). Bayroqlarning hammasi olingan:
+yangi til qo'shilganda uning bayrog'i uchun ID qidirish kerak bo'lmasin
+— aks holda tugma qo'shnilaridan boshqacha ko'rinadi. `RestrictedEmoji`
+ataylab ishlatilmaydi — undagi tasvirlar oddiy emojidan farq qilmaydi.
 
 Ikkita nozik joy bor:
 

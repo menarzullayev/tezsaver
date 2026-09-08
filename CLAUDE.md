@@ -47,8 +47,10 @@ quriladi.
 `{parametr}` lar mos keladimi, `profile.description` Telegram chegarasiga
 sig'adimi, xato matnlarining o'rin egallovchilari ma'lummi.
 
-Bayroq uchun `custom_emoji_id` qidirish shart emas — `FlagsEmoji` packi
-animatsiyali emas, ID topilmasa oddiy Unicode bayrog'i chiqadi.
+Bayroq uchun `custom_emoji_id` qidirish shart emas: `FlagsEmoji` packining
+barcha 248 bayrog'i seed'da. Agar biror bayroq topilmasa test yiqiladi —
+u holda `lang.name` dan bayroqni butunlay olib tashlang, aks holda o'sha
+tugma qo'shnilaridan boshqacha ko'rinadi.
 
 Til tanlash menyusi 12 tadan sahifalanadi; klient tili ro'yxatning
 boshiga chiqadi (tanlov emas, tartib — `_order_languages`).

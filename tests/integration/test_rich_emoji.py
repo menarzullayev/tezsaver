@@ -9,7 +9,6 @@ chegarani qadaydi.
 from __future__ import annotations
 
 import json
-import re
 
 import pytest
 from aiogram import Bot
@@ -24,16 +23,6 @@ from tests.support.telegram_server import TelegramState
 pytestmark = pytest.mark.integration
 
 CHAT = 980_001
-
-#: Bayroq — ikkita regional indikator.
-#:
-#: Qamrov talabidan ataylab chetda. `FlagsEmoji` packi animatsiyali emas
-#: (seed'da `animated: false`), ya'ni maxsus ID oddiy Unicode bayrog'iga
-#: nisbatan hech narsa qo'shmaydi. Talab qoldirilsa, har bir yangi til uchun
-#: packdan `custom_emoji_id` qidirish kerak bo'lardi — tarjimadan boshqa ish,
-#: ya'ni tilni qo'shishga mexanik to'siq. ID topilmaganda `decorate` emojini
-#: o'z holicha qoldiradi, ya'ni yo'qotish yo'q.
-_FLAG = re.compile("[\U0001f1e6-\U0001f1ff]{2}")
 
 
 @pytest.fixture
@@ -116,7 +105,7 @@ class TestPlatformCoverage:
                     continue
                 for match in _PATTERN.finditer(value):
                     emoji = match.group(0)
-                    if emoji in seen or _FLAG.fullmatch(emoji):
+                    if emoji in seen:
                         continue
                     seen.add(emoji)
                     if icon_id(emoji) is None:
@@ -133,7 +122,7 @@ class TestPlatformCoverage:
         for path in Path("app").rglob("*.py"):
             for match in _PATTERN.finditer(path.read_text(encoding="utf-8")):
                 emoji = match.group(0)
-                if emoji in seen or _FLAG.fullmatch(emoji):
+                if emoji in seen:
                     continue
                 seen.add(emoji)
                 if icon_id(emoji) is None:
