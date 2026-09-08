@@ -18,10 +18,15 @@ from app.config.settings import BASE_DIR
 pytestmark = pytest.mark.unit
 
 CI_PATH = BASE_DIR / ".github" / "workflows" / "ci.yml"
+SECRETS_PATH = BASE_DIR / ".github" / "workflows" / "secrets.yml"
 
 
 def _ci() -> dict[str, Any]:
     return dict(yaml.safe_load(CI_PATH.read_text(encoding="utf-8")))
+
+
+def _secrets_ci() -> dict[str, Any]:
+    return dict(yaml.safe_load(SECRETS_PATH.read_text(encoding="utf-8")))
 
 
 def _pyproject() -> dict[str, Any]:
@@ -80,8 +85,27 @@ class TestContinuousIntegration:
         assert network_step.get("continue-on-error") is True
 
     def test_secret_leak_check_exists(self) -> None:
-        commands = " ".join(str(step.get("run", "")) for step in _ci()["jobs"]["secrets"]["steps"])
+        commands = " ".join(
+            str(step.get("run", "")) for step in _secrets_ci()["jobs"]["secrets"]["steps"]
+        )
         assert ".env" in commands
+
+    def test_secret_check_is_never_skipped_by_a_path_filter(self) -> None:
+        """Maxfiylik tekshiruvi alohida faylda va filtrsiz bo'lishi shart.
+
+        `ci.yml` da `paths-ignore` bor — faqat hujjat o'zgargan push testlarni
+        ishlatmaydi. Agar maxfiylik tekshiruvi ham o'sha faylda qolsa, `.env`
+        ni hujjat commiti bilan birga qo'shib yuborish tutilmaydi. Shuning
+        uchun u ajratilgan va bu test ajratilganicha qolishini kafolatlaydi.
+        """
+        triggers = _secrets_ci()["on"]
+        assert "push" in triggers, "push triggeri yo'q"
+        for event in ("push", "pull_request"):
+            filters = triggers.get(event) or {}
+            assert "paths-ignore" not in filters, f"{event}: yo'l filtri qo'yilgan"
+            assert "paths" not in filters, f"{event}: yo'l filtri qo'yilgan"
+
+        assert "secrets" not in _ci()["jobs"], "secrets jobi ci.yml ga qaytib kelgan"
 
     def test_matrix_covers_supported_python_versions(self) -> None:
         versions = _ci()["jobs"]["quality"]["strategy"]["matrix"]["python-version"]

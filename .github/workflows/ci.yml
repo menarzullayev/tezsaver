@@ -155,25 +155,3 @@ jobs:
         # shuning uchun ular CI'ni bloklamaydi — faqat ogohlantiradi.
         continue-on-error: true
         run: pytest -q -m network --override-ini="addopts="
-
-  secrets:
-    name: Maxfiy ma'lumot sizib chiqmaganini tekshirish
-    runs-on: [self-hosted, nsn-pc]
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: '.env commit qilinmaganini tekshirish'
-        run: |
-          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
-            echo "::error::.env fayli repozitoriyga qo'shilgan — uni olib tashlang va tokenlarni almashtiring."
-            exit 1
-          fi
-          echo "OK: .env repozitoriyda yo'q."
-
-      - name: "Ma'lumotlar bazasi fayllari commit qilinmaganini tekshirish"
-        run: |
-          if git ls-files '*.db' '*.sqlite' '*.sqlite3' | grep -q .; then
-            echo "::error::Baza fayllari repozitoriyga qo'shilgan."
-            exit 1
-          fi
-          echo "OK: baza fayllari yo'q."

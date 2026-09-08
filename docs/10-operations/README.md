@@ -195,6 +195,11 @@ yeydi, shuning uchun:
   marta (yakshanba 02:00 UTC) va qo'lda chaqirilganda. Relizdan oldin
   Actions sahifasidan **Run workflow** bilan chaqiring.
 * Lint, tip va tez testlar har kod push'ida ishlaydi — bu o'zgarmadi.
+* **Maxfiylik tekshiruvi alohida faylda** (`.github/workflows/secrets.yml`)
+  va hech qanday yo'l filtri yo'q: u har push'da, har branch'da ishlaydi.
+  Sabab — `.env` hujjat commiti bilan birga ham qo'shilishi mumkin, ya'ni
+  aynan `paths-ignore` o'tkazib yuboradigan holatda. Test buni majburlaydi
+  (`test_secret_check_is_never_skipped_by_a_path_filter`).
 
 Lokal darvozalar baribir har commitdan oldin bajariladi, ya'ni CI ikkinchi
 qatlam: u muhit farqini (3.11 ↔ 3.12) va `.env` sizib chiqishini tutadi.
