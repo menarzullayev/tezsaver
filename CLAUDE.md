@@ -73,10 +73,10 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 | Reklama broadcast (tezlik chegarasi bilan) | |
 | arq worker (`service.use_worker` bilan yoqiladi) | |
 | Handler'lar: start/til/yuklash/gate/sozlama/tarix/PRO/admin | |
-| i18n: uz/ru/en (240 kalit), buyruq menyusi, bot profili | |
+| i18n: uz/ru/en/tg (240 kalit), buyruq menyusi, bot profili | |
 | Maxfiylik siyosati va foydalanish shartlari — `/help` da | |
 | Kunlik baza zaxirasi (systemd timer, tiklash sinalgan) | |
-| 16 toifadagi 1271 test (qamrov 85%) | |
+| 16 toifadagi 1274 test (qamrov 85%) | |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 

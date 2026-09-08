@@ -32,6 +32,24 @@ class TestCatalogIntegrity:
         assert not empty, f"nomsiz til: {empty}"
         assert len(set(names.values())) == len(names), f"takrorlangan nom: {names}"
 
+    def test_no_word_mixes_cyrillic_and_latin(self) -> None:
+        """So'z ichida ikkala alifbo — har doim yozuv xatosi.
+
+        Tojikcha blok qo'shilganda "Karusel" so'zining yarmi kirill, yarmi
+        lotin bo'lib qoldi: klaviatura almashmay qolgan. Ko'z bilan topib
+        bo'lmaydi — kirill va lotin `a`, `c`, `o`, `p` bir xil ko'rinadi.
+        So'zlar orasidagi lotin (`Instagram`, `Stars`) tegilmaydi: faqat
+        so'z ICHIDAGI aralashuv qidiriladi.
+        """
+        mixed = re.compile(r"[\u0400-\u04ff]+[a-zA-Z]+|[a-zA-Z]+[\u0400-\u04ff]+")
+        found = [
+            f"{language}/{key}: {match.group(0)}"
+            for language, entries in CATALOG.items()
+            for key, value in entries.items()
+            for match in mixed.finditer(value)
+        ]
+        assert not found, f"alifbolar aralashgan: {found}"
+
     def test_fallback_language_exists(self) -> None:
         assert FALLBACK_LANGUAGE in CATALOG
 
