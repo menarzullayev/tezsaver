@@ -24,6 +24,7 @@ Qarorlar 2026-09-04 dagi sessiyada qabul qilindi.
 | 018 | Bepulda kunlik limit + 1 parallel vazifa | ✅ qabul qilindi |
 | 019 | Admin: v1 Telegram bot, v2 web | ✅ qabul qilindi |
 | 020 | 7 platforma rasmiy va'da bilan | ✅ e'tiroz bildirildi, **bekor qilindi** |
+| 021 | "Fayl sifatida yuborish" v1 ga kirmaydi | ❌ **rad etildi** 2026-09-08 |
 
 ---
 
@@ -233,3 +234,28 @@ qilingandi: uchtasini va'da qilib, qolganini "bonus, kafolatsiz" deb berish.
 
 **Qayd etilgan risk.** Smoke-test 7 platformani qamrashi shart
 (`10-operations`); bittasi buzilsa foydalanuvchi oldida javobgarlik bor.
+
+## ADR-021 — "Fayl sifatida yuborish" v1 ga kirmaydi
+
+**Qaror.** Media faqat o'z turida yuboriladi: video — video, audio — audio.
+`sendDocument` orqali "siqilmagan asl fayl" varianti taklif qilinmaydi.
+
+**Sabab — o'lchangan, taxmin emas.** `file_id` tur bilan bog'langan. Video
+uchun olingan `file_id` ni `sendDocument` ga uzatsak, Telegram
+`wrong file identifier` bilan rad etadi (2026-09-07 da tekshirildi). Ya'ni
+kesh bu yo'lni umuman qo'llab-quvvatlamaydi: har bir "fayl sifatida" so'rovi
+manbadan **to'liq qayta yuklash va qayta yuborish** degani.
+
+**Oqibatlari.**
+* ✅ `media_cache` bitta turdagi yozuv bilan qolaveradi — ikkinchi, hujjat
+  turidagi kesh qatlami kerak emas
+* ✅ Disk hisobi o'zgarmaydi: 2 GB lik fayl uchun ikkinchi marta joy
+  ajratilmaydi (`10-operations` dagi hisob shunga tayanadi)
+* ⚠️ Telegram video transkodlashi tufayli yuzaga keladigan sifat yo'qolishi
+  hal qilinmagan holicha qoladi
+* ⚠️ Qaytadan ko'rilsa, u PRO imkoniyati bo'lishi kerak: qayta yuklash narxi
+  bepul foydalanuvchida qoplanmaydi
+
+**Qayd etilgan risk.** Bu imkoniyat ba'zi raqobatchilarda bor. Foydalanuvchi
+so'rovi kelsa qaror qayta ko'riladi — lekin narx yuqoridagi o'lchovga
+tayanadi, qaytadan tekshirish shart emas.
