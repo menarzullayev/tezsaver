@@ -6,6 +6,7 @@ kodda birorta ham qattiq yozilgan matn yoki variant yo'q.
 
 from __future__ import annotations
 
+from math import ceil
 from urllib.parse import quote
 
 from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
@@ -41,12 +42,51 @@ def start_keyboard(
     return builder.as_markup()
 
 
-def language_keyboard(languages: list[str], names: dict[str, str]) -> InlineKeyboardMarkup:
-    """Til tanlash klaviaturasi."""
+#: Bir qatordagi til tugmalari. Uchta til bitta qatorga sig'adi — bu
+#: `@Gozilla_bot` (201k foydalanuvchi) da o'lchangan ixcham joylashuv.
+#: Ro'yxat o'sganda qator kengligi o'zgarmaydi, faqat qator soni ortadi.
+LANGUAGE_COLUMNS = 3
+
+#: Bir sahifadagi tillar. Telegram klaviaturaga 100 tagacha tugma qo'yishga
+#: ruxsat beradi, lekin telefonda 12 tadan ortig'i uzun aylantirishga
+#: aylanadi. Shu chegaradan oshgani sahifalanadi.
+LANGUAGE_PAGE_SIZE = 12
+
+
+def language_keyboard(
+    languages: list[str], names: dict[str, str], t: BoundTranslator, *, page: int = 0
+) -> InlineKeyboardMarkup:
+    """Til tanlash klaviaturasi, sahifalash bilan.
+
+    Hozir uchta til bor va ular bitta qatorga sig'adi. Yuz til qo'shilganda
+    ham bu funksiya o'zgarmaydi — ya'ni yangi til qo'shish katalogga
+    tarjima va `ui.available_languages` ga kod qo'shishdan iborat bo'lib
+    qoladi, klaviatura kodiga tegilmaydi.
+    """
+    pages = max(1, ceil(len(languages) / LANGUAGE_PAGE_SIZE))
+    page = max(0, min(page, pages - 1))
+    start = page * LANGUAGE_PAGE_SIZE
+    visible = languages[start : start + LANGUAGE_PAGE_SIZE]
+
     builder = InlineKeyboardBuilder()
-    for code in languages:
+    for code in visible:
         builder.button(text=names.get(code, code), callback_data=f"lang:{code}")
-    builder.adjust(1)
+    builder.adjust(LANGUAGE_COLUMNS)
+
+    # Prefiks ataylab `lang:` emas: `handle_language_choice` `lang:` bilan
+    # boshlanadigan hamma narsani til kodi deb o'qiydi.
+    if pages > 1:
+        nav: list[InlineKeyboardButton] = []
+        if page > 0:
+            nav.append(
+                InlineKeyboardButton(text=t("language.prev"), callback_data=f"lang_page:{page - 1}")
+            )
+        if page < pages - 1:
+            nav.append(
+                InlineKeyboardButton(text=t("language.next"), callback_data=f"lang_page:{page + 1}")
+            )
+        builder.row(*nav)
+
     return builder.as_markup()
 
 

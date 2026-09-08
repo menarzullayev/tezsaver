@@ -87,7 +87,7 @@ async def ask_language(callback: CallbackQuery, container: Container, t: BoundTr
     names = {code: CATALOG[code]["lang.name"] for code in languages}
     if isinstance(callback.message, Message):
         await callback.message.edit_text(
-            t("start.choose_language"), reply_markup=language_keyboard(languages, names)
+            t("start.choose_language"), reply_markup=language_keyboard(languages, names, t)
         )
     await callback.answer()
 

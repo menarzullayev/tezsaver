@@ -124,6 +124,32 @@ class TestOnboarding:
             phrase = CATALOG[code]["start.choose_language"]
             assert phrase in page, f"{code}: '{phrase}' so'rovda yo'q"
 
+    async def test_language_prompt_leads_with_the_telegram_app_language(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        """Klient tili javob emas, tartib.
+
+        O'zbek odam ingliz tilidagi Telegram'dan foydalanishi mumkin, ya'ni
+        bu qiymat o'quvchining afzalligi emas. Lekin ehtimoli eng yuqori
+        variantni birinchi qo'yish uchun yetarli — noto'g'ri bo'lsa
+        foydalanuvchi yonidagi tugmani bosadi.
+        """
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=USER, language_code="ru-RU"))
+        page = " ".join(_texts(telegram_state, USER))
+
+        assert page.startswith(CATALOG["ru"]["start.choose_language"]), (
+            "ruscha klientda ruscha birinchi turishi kerak"
+        )
+
+    async def test_unknown_app_language_leaves_the_order_alone(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        """Qo'llab-quvvatlanmaydigan til tartibni buzmasligi kerak."""
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=USER, language_code="de"))
+        page = " ".join(_texts(telegram_state, USER))
+
+        assert page.startswith(CATALOG["uz"]["start.choose_language"])
+
     async def test_language_prompt_drops_a_language_the_admin_disabled(
         self,
         dispatcher: Dispatcher,

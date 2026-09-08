@@ -22,6 +22,31 @@ _REFERRAL = re.compile(r"^ref_(\d{5,15})$")
 _UTM = re.compile(r"^utm_(\w{2,32})$")
 
 
+#: So'rovda ko'rsatiladigan tillar soni. Uchtasi bitta qatorga sig'adi;
+#: undan ortig'i — yuz til qo'shilganda ayniqsa — o'qib bo'lmas devor.
+PROMPT_LANGUAGES = 3
+
+
+def _order_languages(languages: list[str], client_language: str | None) -> list[str]:
+    """Telegram ilovasining tilini birinchi o'ringa qo'yadi.
+
+    Bu tanlov emas, TARTIB. Ilova tili o'quvchining afzalligini bildirmaydi
+    — o'zbek odam ingliz tilidagi Telegram'dan foydalanishi mumkin — shuning
+    uchun u standart qilib olinmaydi (`ui.follow_client_language` o'chiq
+    qoladi, sababi `translator.py` da yozilgan). Lekin ehtimoli eng yuqori
+    javobni birinchi qo'yish uchun yetarli signal: noto'g'ri bo'lsa
+    foydalanuvchi yonidagi tugmani bosadi, xolos.
+    """
+    if not client_language:
+        return languages
+
+    base = client_language.split("-", 1)[0].lower()
+    if base not in languages:
+        return languages
+
+    return [base, *(code for code in languages if code != base)]
+
+
 def _language_prompt(languages: list[str]) -> str:
     """Til so'rovini barcha mavjud tillarda birlashtiradi.
 
@@ -33,7 +58,8 @@ def _language_prompt(languages: list[str]) -> str:
     Ro'yxat `ui.available_languages` dan keladi, ya'ni admin tilni
     o'chirsa matn ham qisqaradi — bu yerda qattiq yozilmagan.
     """
-    return " · ".join(CATALOG[code]["start.choose_language"] for code in languages)
+    shown = languages[:PROMPT_LANGUAGES]
+    return " · ".join(CATALOG[code]["start.choose_language"] for code in shown)
 
 
 async def handle_start(
@@ -52,9 +78,11 @@ async def handle_start(
     if user.language is None:
         languages = await container.translator.available()
         if len(languages) > 1:
+            client = message.from_user.language_code if message.from_user else None
+            languages = _order_languages(languages, client)
             names = {code: CATALOG[code]["lang.name"] for code in languages}
             await message.answer(
-                _language_prompt(languages), reply_markup=language_keyboard(languages, names)
+                _language_prompt(languages), reply_markup=language_keyboard(languages, names, t)
             )
             return
 
@@ -148,6 +176,31 @@ async def handle_help(message: Message, container: Container, t: BoundTranslator
     await message.answer(text, parse_mode="HTML")
 
 
+async def handle_language_page(
+    callback: CallbackQuery, container: Container, t: BoundTranslator
+) -> None:
+    """Til ro'yxatining boshqa sahifasi.
+
+    Uchta tilda bu tugma umuman chiqmaydi — u ro'yxat bir sahifaga
+    sig'magandagina paydo bo'ladi.
+    """
+    raw = (callback.data or "").split(":", 1)[-1]
+    if not raw.isdigit():
+        await callback.answer()
+        return
+
+    languages = _order_languages(
+        await container.translator.available(),
+        callback.from_user.language_code if callback.from_user else None,
+    )
+    names = {code: CATALOG[code]["lang.name"] for code in languages}
+    if isinstance(callback.message, Message):
+        await callback.message.edit_reply_markup(
+            reply_markup=language_keyboard(languages, names, t, page=int(raw))
+        )
+    await callback.answer()
+
+
 async def handle_language_choice(
     callback: CallbackQuery,
     container: Container,
@@ -209,5 +262,6 @@ def build_router() -> Router:
     router.callback_query.register(handle_invite_button, F.data == "invite:open")
     router.message.register(handle_help, Command("help"))
     router.callback_query.register(handle_start_help, F.data == "start:help")
+    router.callback_query.register(handle_language_page, F.data.startswith("lang_page:"))
     router.callback_query.register(handle_language_choice, F.data.startswith("lang:"))
     return router
