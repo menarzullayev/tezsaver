@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import string
+from typing import ClassVar
 
 import pytest
 from loguru import logger
@@ -49,6 +50,50 @@ class TestCatalogIntegrity:
             for match in mixed.finditer(value)
         ]
         assert not found, f"alifbolar aralashgan: {found}"
+
+    #: Zaxira til bilan aynan bir xil bo'lishi HAQLI kalitlar.
+    #:
+    #: Har biriga sabab yozilgan. Ro'yxatda yo'q har qanday nusxa —
+    #: tarjima qilinmagan matn, ya'ni test yiqiladi. Yangi til qo'shishda
+    #: eng oson xato aynan shu: blok nusxalanadi, bir nechta qator
+    #: tarjimasiz qoladi va hech qanday belgi bermaydi.
+    UNTRANSLATED_BY_DESIGN: ClassVar[dict[str, str]] = {
+        "pay.stars_title": "brend nomi",
+        "start.tier_pro": "brend nomi",
+        "start.tier_free": "qisqa atama, ruscha interfeyslarda ham odatiy",
+        "start.tier_admin": "qisqa atama",
+        "admin.panel": "inglizchada ayni matn",
+        "admin.bc_btn_test": "inglizchada ayni matn",
+        "admin.bc_btn_export": "fayl formati nomi",
+        "admin.broadcast_draft_saved": "inglizchada ayni matn",
+        "paid.quality_button": "faqat parametr va belgi",
+    }
+
+    def test_nothing_is_left_untranslated(self) -> None:
+        """Kalit borligi tarjima qilinganini bildirmaydi.
+
+        Qolgan testlar kalitlar to'liqligini kafolatlaydi, matn boshqacha
+        ekanini emas. Ya'ni o'zbekcha matnni to'rt blokka nusxalasa ham
+        hammasi yashil bo'lardi.
+
+        Faqat ma'noli matn tekshiriladi: `{quality} · {size}` kabi qatorda
+        tarjima qiladigan narsaning o'zi yo'q.
+        """
+        meaningful = re.compile(r"[^\W\d_]{3,}")
+        base = CATALOG[FALLBACK_LANGUAGE]
+        copied: list[str] = []
+        for language, entries in CATALOG.items():
+            if language == FALLBACK_LANGUAGE:
+                continue
+            for key, value in entries.items():
+                if key in self.UNTRANSLATED_BY_DESIGN or value != base[key]:
+                    continue
+                if meaningful.search(re.sub(r"<[^>]+>|\{[^}]+\}", "", value)):
+                    copied.append(f"{language}/{key}: {value!r}")
+        assert not copied, (
+            "zaxira til bilan bir xil — tarjima qilinmagan yoki "
+            f"UNTRANSLATED_BY_DESIGN ga sabab bilan qo'shilishi kerak: {copied}"
+        )
 
     def test_fallback_language_exists(self) -> None:
         assert FALLBACK_LANGUAGE in CATALOG
@@ -104,24 +149,26 @@ class TestResolution:
         translator = Translator(settings_service)
         assert await translator.resolve(user_language="ru", client_language="en") == "ru"
 
-    async def test_ignores_the_telegram_language_by_default(
+    async def test_follows_the_telegram_language_when_nothing_was_chosen(
         self, settings_service: SettingsService
     ) -> None:
-        """Bozor O'zbekiston, telefonlar esa ruscha yoki inglizcha sotiladi.
+        """Tanlov yo'q joyda klient tili eng yaxshi ma'lumot.
 
-        Telegram ilovasining tili foydalanuvchining o'qish afzalligidan ko'ra
-        qurilma sozlamasini aks ettirishi mumkin, shuning uchun sukut bo'yicha
-        e'tiborga olinmaydi.
+        `/start` tilni so'raydi, lekin til so'ralmaydigan yo'llar ham bor:
+        guruh, inline rejim, to'g'ridan-to'g'ri tashlangan havola. U yerda
+        tanlov bilan raqobat yo'q — ruscha klientga o'zbekcha javob berish
+        shunchaki yomonroq.
         """
         translator = Translator(settings_service)
-        assert await translator.resolve(user_language=None, client_language="en") == "uz"
+        assert await translator.resolve(user_language=None, client_language="en") == "en"
 
-    async def test_follows_the_telegram_language_when_enabled(
+    async def test_falls_back_to_default_when_following_is_disabled(
         self, settings_service: SettingsService
     ) -> None:
+        """Admin o'chirsa bot bitta ovozda gapiradi."""
         translator = Translator(settings_service)
-        await settings_service.set("ui.follow_client_language", True)
-        assert await translator.resolve(user_language=None, client_language="en") == "en"
+        await settings_service.set("ui.follow_client_language", False)
+        assert await translator.resolve(user_language=None, client_language="en") == "uz"
 
     async def test_strips_region_from_client_language(
         self, settings_service: SettingsService

@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.container import Container
-from app.handlers.common import PROMPT_LANGUAGES
+from app.handlers.common import PROMPT_LANGUAGES, _language_sort_key
 from app.i18n.catalog import CATALOG
 from app.models.user import User
 from app.services.settings_service import SettingsService
@@ -163,10 +163,16 @@ class TestOnboarding:
     async def test_unknown_app_language_leaves_the_order_alone(
         self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
     ) -> None:
-        """Qo'llab-quvvatlanmaydigan til tartibni buzmasligi kerak."""
+        """Qo'llab-quvvatlanmaydigan til tartibni buzmasligi kerak.
+
+        Nemischa klient uchun ko'tariladigan til yo'q, ya'ni ro'yxat sof
+        alifbo tartibida qoladi. Bosh bozor tili emas, alifbo — bu ataylab:
+        yuz tilli ro'yxatda odam KO'Z bilan qidiradi.
+        """
         await dispatcher.feed_update(bot, make_message("/start", tg_id=USER, language_code="de"))
 
-        assert _leading_language(telegram_state, USER) == "uz"
+        alphabetical = sorted(CATALOG, key=_language_sort_key)
+        assert _leading_language(telegram_state, USER) == alphabetical[0]
 
     async def test_language_prompt_drops_a_language_the_admin_disabled(
         self,

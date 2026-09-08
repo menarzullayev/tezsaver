@@ -834,10 +834,12 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
     _spec(
         key="ui.follow_client_language",
         type=SettingType.BOOL,
-        default=False,
+        default=True,
         category="ui",
         description=(
-            "Til tanlanmagan bo'lsa Telegram ilovasining tili ishlatilsin. "
+            "Til TANLANMAGAN bo'lsa Telegram ilovasining tili ishlatilsin. "
+            "Tanlangan til har doim ustun turadi va `/start` baribir "
+            "so'raydi — bu faqat javob bermay turishning o'rniga. "
             "O'chirilganda har doim `ui.default_language` beriladi."
         ),
     ),

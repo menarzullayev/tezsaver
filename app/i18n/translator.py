@@ -44,7 +44,13 @@ class Translator:
         # Telegram ilovasining tili — bozorda telefonlar ko'pincha ruscha
         # yoki inglizcha sotiladi, ya'ni bu qiymat foydalanuvchining o'qish
         # afzalligidan ko'ra qurilma sozlamasini aks ettirishi mumkin.
-        # Shuning uchun sukut bo'yicha e'tiborga olinmaydi.
+        # Shuning uchun u TANLOV o'rnini bosmaydi: `/start` baribir
+        # so'raydi va tanlangan til yuqorida ustun turadi.
+        #
+        # Lekin til so'ralmagan yo'llar ham bor — guruh, inline rejim,
+        # to'g'ridan-to'g'ri tashlangan havola. U yerda tanlov yo'q, ya'ni
+        # tanlov o'rniga qo'yilmayapti; tanlov bo'lmaganda esa ruscha
+        # klientga o'zbekcha javob berishdan ko'ra ruscha javob yaxshiroq.
         #
         # Telegram `ru-RU` kabi qiymat berishi mumkin.
         if client_language and await self._settings.get_bool("ui.follow_client_language"):

@@ -29,6 +29,7 @@ class UserService:
         *,
         username: str | None = None,
         full_name: str | None = None,
+        client_language: str | None = None,
     ) -> User:
         """Foydalanuvchini qaytaradi; bo'lmasa yaratadi va profilni yangilaydi."""
         async with session_scope(self._session_factory) as session:
@@ -41,12 +42,14 @@ class UserService:
                     tg_id=tg_id,
                     username=username,
                     full_name=full_name,
+                    client_language=client_language,
                     last_seen_at=datetime.now(UTC),
                 )
                 session.add(user)
             else:
                 user.username = username or user.username
                 user.full_name = full_name or user.full_name
+                user.client_language = client_language or user.client_language
                 user.last_seen_at = datetime.now(UTC)
 
             # `flush` identifikatorni beradi. `refresh` bu yerda ishlatilmaydi:

@@ -27,7 +27,14 @@ class User(Base, TimestampMixin):
     username: Mapped[str | None] = mapped_column(String(64), nullable=True)
     full_name: Mapped[str | None] = mapped_column(String(256), nullable=True)
 
+    #: Foydalanuvchi O'ZI tanlagan til.
     language: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    #: Telegram ilovasining tili (`ru-RU` kabi bo'lsa ham xom holida).
+    #:
+    #: Tanlov emas — kuzatuv. Ikkisi ajratilgani uchun "klienti tojikcha,
+    #: lekin o'zbekchani tanlagan" degan savolga javob berish mumkin: yangi
+    #: til kimga kerakligini taxmin bilan emas, raqam bilan hal qilamiz.
+    client_language: Mapped[str | None] = mapped_column(String(16), nullable=True)
     preferred_quality: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

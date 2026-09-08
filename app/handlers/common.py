@@ -39,14 +39,26 @@ def _order_languages(languages: list[str], client_language: str | None) -> list[
     javobni birinchi qo'yish uchun yetarli signal: noto'g'ri bo'lsa
     foydalanuvchi yonidagi tugmani bosadi, xolos.
     """
+    ordered = sorted(languages, key=_language_sort_key)
     if not client_language:
-        return languages
+        return ordered
 
     base = client_language.split("-", 1)[0].lower()
-    if base not in languages:
-        return languages
+    if base not in ordered:
+        return ordered
 
-    return [base, *(code for code in languages if code != base)]
+    return [base, *(code for code in ordered if code != base)]
+
+
+def _language_sort_key(code: str) -> str:
+    """Alifbo tartibi uchun kalit — bayroqsiz, o'z tilidagi nom.
+
+    `lang.name` bayroq bilan boshlanadi (`🇺🇿 O'zbekcha`). Xom satr bo'yicha
+    saralash mamlakat kodi bo'yicha saralash bilan bir xil bo'lib qoladi —
+    ya'ni odam ko'rayotgan narsa bilan hech qanday aloqasi yo'q tartib.
+    """
+    name = CATALOG.get(code, {}).get("lang.name", code)
+    return name.lstrip("".join(chr(c) for c in range(0x1F1E6, 0x1F200))).strip().casefold()
 
 
 def _language_prompt(languages: list[str]) -> str:

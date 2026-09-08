@@ -43,6 +43,7 @@ class ContextMiddleware(BaseMiddleware):
             tg_user.id,
             username=tg_user.username,
             full_name=tg_user.full_name,
+            client_language=tg_user.language_code,
         )
         data["user"] = user
         data["is_pro"] = await container.users.is_pro(user.id)
