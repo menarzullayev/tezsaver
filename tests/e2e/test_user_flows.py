@@ -38,6 +38,24 @@ CHANNEL = -1003000000001
 REEL = "https://www.instagram.com/reel/DcyToM_IdCv/"
 
 
+def _leading_language(state: TelegramState, chat_id: int) -> str:
+    """Til so'rovining birinchi qatori — qaysi til boshda turgani.
+
+    Xom matnning boshiga qarash mo'rt: so'rov `🌐` bilan boshlanadi va
+    bezak o'zgarsa test yiqiladi, garchi tartib to'g'ri bo'lsa ham.
+    Bu yerda tekshirilayotgan narsa — TARTIB.
+    """
+    first_line = _texts(state, chat_id)[0].split("\n")[0]
+    return next(
+        (
+            code
+            for code, entries in CATALOG.items()
+            if entries["start.choose_language"] in first_line
+        ),
+        "",
+    )
+
+
 def _texts(state: TelegramState, chat_id: int) -> list[str]:
     """Foydalanuvchiga yuborilgan barcha matnlar."""
     return [
@@ -137,9 +155,8 @@ class TestOnboarding:
         foydalanuvchi yonidagi tugmani bosadi.
         """
         await dispatcher.feed_update(bot, make_message("/start", tg_id=USER, language_code="ru-RU"))
-        page = " ".join(_texts(telegram_state, USER))
 
-        assert page.startswith(CATALOG["ru"]["start.choose_language"]), (
+        assert _leading_language(telegram_state, USER) == "ru", (
             "ruscha klientda ruscha birinchi turishi kerak"
         )
 
@@ -148,9 +165,8 @@ class TestOnboarding:
     ) -> None:
         """Qo'llab-quvvatlanmaydigan til tartibni buzmasligi kerak."""
         await dispatcher.feed_update(bot, make_message("/start", tg_id=USER, language_code="de"))
-        page = " ".join(_texts(telegram_state, USER))
 
-        assert page.startswith(CATALOG["uz"]["start.choose_language"])
+        assert _leading_language(telegram_state, USER) == "uz"
 
     async def test_language_prompt_drops_a_language_the_admin_disabled(
         self,

@@ -47,6 +47,23 @@ def start_keyboard(
 #: Ro'yxat o'sganda qator kengligi o'zgarmaydi, faqat qator soni ortadi.
 LANGUAGE_COLUMNS = 3
 
+
+def _language_columns(count: int) -> int:
+    """Oxirgi qatorda yolg'iz tugma qolmaydigan eng keng joylashuv.
+
+    To'rt til uch ustunga 3+1 bo'lib tushardi va to'rtinchisi yolg'iz
+    qolardi. Ikki ustunda esa 2x2 chiqadi. Uch til uchun aksincha: uch
+    ustun bitta qator, ikki ustun 2+1. Ya'ni son qat'iy bo'lmasligi kerak.
+
+    Yettita kabi sonlarda ikkala variant ham yolg'iz tugma beradi — u holda
+    kengrog'i tanlanadi, chunki sahifa qisqaroq bo'ladi.
+    """
+    for columns in (LANGUAGE_COLUMNS, 2):
+        if count % columns != 1:
+            return columns
+    return LANGUAGE_COLUMNS
+
+
 #: Bir sahifadagi tillar. Telegram klaviaturaga 100 tagacha tugma qo'yishga
 #: ruxsat beradi, lekin telefonda 12 tadan ortig'i uzun aylantirishga
 #: aylanadi. Shu chegaradan oshgani sahifalanadi.
@@ -58,10 +75,10 @@ def language_keyboard(
 ) -> InlineKeyboardMarkup:
     """Til tanlash klaviaturasi, sahifalash bilan.
 
-    Hozir uchta til bor va ular bitta qatorga sig'adi. Yuz til qo'shilganda
-    ham bu funksiya o'zgarmaydi — ya'ni yangi til qo'shish katalogga
-    tarjima va `ui.available_languages` ga kod qo'shishdan iborat bo'lib
-    qoladi, klaviatura kodiga tegilmaydi.
+    Ustun soni tillar soniga moslashadi (`_language_columns`), sahifa
+    to'lganda sahifalanadi. Yuz til qo'shilganda ham bu funksiya
+    o'zgarmaydi — ya'ni yangi til qo'shish katalogga tarjima qo'shishdan
+    iborat bo'lib qoladi, klaviatura kodiga tegilmaydi.
     """
     pages = max(1, ceil(len(languages) / LANGUAGE_PAGE_SIZE))
     page = max(0, min(page, pages - 1))
@@ -71,7 +88,7 @@ def language_keyboard(
     builder = InlineKeyboardBuilder()
     for code in visible:
         builder.button(text=names.get(code, code), callback_data=f"lang:{code}")
-    builder.adjust(LANGUAGE_COLUMNS)
+    builder.adjust(_language_columns(len(visible)))
 
     # Prefiks ataylab `lang:` emas: `handle_language_choice` `lang:` bilan
     # boshlanadigan hamma narsani til kodi deb o'qiydi.

@@ -22,9 +22,11 @@ _REFERRAL = re.compile(r"^ref_(\d{5,15})$")
 _UTM = re.compile(r"^utm_(\w{2,32})$")
 
 
-#: So'rovda ko'rsatiladigan tillar soni. Uchtasi bitta qatorga sig'adi;
-#: undan ortig'i — yuz til qo'shilganda ayniqsa — o'qib bo'lmas devor.
-PROMPT_LANGUAGES = 3
+#: So'rovda ko'rsatiladigan tillar soni. Har biri alohida qatorda, ya'ni
+#: bu to'g'ridan-to'g'ri ekran balandligi. Yuz til qo'shilganda hammasini
+#: yozish o'qib bo'lmas devor beradi, shuning uchun chegara bor: klient
+#: tili birinchi turgani uchun kesilib qolgani eng ehtimoldan yiroq til.
+PROMPT_LANGUAGES = 4
 
 
 def _order_languages(languages: list[str], client_language: str | None) -> list[str]:
@@ -48,18 +50,23 @@ def _order_languages(languages: list[str], client_language: str | None) -> list[
 
 
 def _language_prompt(languages: list[str]) -> str:
-    """Til so'rovini barcha mavjud tillarda birlashtiradi.
+    """Til so'rovini har bir tilda, alohida qatorda yozadi.
 
     Bu ekranni ko'rayotgan odamning tili hali noma'lum — aynan shuning
     uchun so'ralyapti. Bitta tilda yozilsa, boshqa tilda o'qiydigan odam
     tushunmaydigan gapni ko'radi, garchi tarjima katalogda tursa ham:
     `resolve()` til tanlanmaguncha `ui.default_language` ga tushadi.
 
+    Iboralar `·` bilan bitta qatorga ulanmaydi: to'rttadan boshlab qator
+    o'ralib ketadi va qaysi ibora qayerda tugashi bilinmaydi. Alohida
+    qator klaviatura tartibi bilan ham mos tushadi.
+
     Ro'yxat `ui.available_languages` dan keladi, ya'ni admin tilni
     o'chirsa matn ham qisqaradi — bu yerda qattiq yozilmagan.
     """
     shown = languages[:PROMPT_LANGUAGES]
-    return " · ".join(CATALOG[code]["start.choose_language"] for code in shown)
+    lines = [CATALOG[code]["start.choose_language"] for code in shown]
+    return "🌐 " + "\n".join(lines)
 
 
 async def handle_start(
