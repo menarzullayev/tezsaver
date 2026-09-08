@@ -68,14 +68,13 @@ class TestImportSafety:
         result = subprocess.run(  # noqa: S603 — sobit argumentlar, foydalanuvchi kiritmasi yo'q
             [sys.executable, "-c", script],
             cwd=tmp_path,
-            env={
-                "PATH": "/usr/bin:/bin",
-                "HOME": str(tmp_path),
-                "PYTHONPATH": str(BASE_DIR),
-                "BOT_TOKEN": "ikki-nuqtasiz-yaroqsiz-token",
-                "DATA_DIR": str(tmp_path / "data"),
-                "LOG_FILE_PATH": str(tmp_path / "logs" / "bot.log"),
-            },
+            env=subprocess_env(
+                project_root=BASE_DIR,
+                HOME=str(tmp_path),
+                BOT_TOKEN="ikki-nuqtasiz-yaroqsiz-token",
+                DATA_DIR=str(tmp_path / "data"),
+                LOG_FILE_PATH=str(tmp_path / "logs" / "bot.log"),
+            ),
             capture_output=True,
             text=True,
             timeout=60,

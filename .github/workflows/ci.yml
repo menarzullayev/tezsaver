@@ -41,6 +41,12 @@ jobs:
 
     env:
       TEST_REDIS_URL: redis://localhost:6399/15
+      # Self-hosted runner shaxsiy mashinada ishlaydi va u yerda
+      # `~/.local/lib/python3.x/site-packages` bor. Usiz CI xostning
+      # paketlarini ko'radi: `dash` o'z pytest plaginini ro'yxatdan
+      # o'tkazgani uchun pytest uni yuklashga urinib, flask → jinja2
+      # zanjirida yiqiladi. Bu bayroq CI'ni xost muhitidan ajratadi.
+      PYTHONNOUSERSITE: "1"
 
     steps:
       - uses: actions/checkout@v7
@@ -112,6 +118,12 @@ jobs:
 
     env:
       TEST_REDIS_URL: redis://localhost:6399/15
+      # Self-hosted runner shaxsiy mashinada ishlaydi va u yerda
+      # `~/.local/lib/python3.x/site-packages` bor. Usiz CI xostning
+      # paketlarini ko'radi: `dash` o'z pytest plaginini ro'yxatdan
+      # o'tkazgani uchun pytest uni yuklashga urinib, flask → jinja2
+      # zanjirida yiqiladi. Bu bayroq CI'ni xost muhitidan ajratadi.
+      PYTHONNOUSERSITE: "1"
 
     steps:
       - uses: actions/checkout@v7

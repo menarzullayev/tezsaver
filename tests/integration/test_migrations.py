@@ -15,6 +15,7 @@ from sqlalchemy import create_engine, inspect
 
 from app.config.settings import BASE_DIR
 from app.models import Base
+from tests.conftest import subprocess_env
 
 pytestmark = pytest.mark.integration
 
@@ -23,15 +24,14 @@ MIGRATIONS_DIR = BASE_DIR / "migrations" / "versions"
 
 def _alembic(*args: str, db_path: Path) -> subprocess.CompletedProcess[str]:
     """Alembic buyrug'ini vaqtinchalik SQLite bazasi ustida ishga tushiradi."""
-    env = {
-        "PATH": "/usr/bin:/bin",
-        "PYTHONPATH": str(BASE_DIR),
-        "DB_URL": f"sqlite+aiosqlite:///{db_path}",
-        "DB_SYNC_URL": f"sqlite:///{db_path}",
-        "BOT_TOKEN": "1:test",
-        "DATA_DIR": str(db_path.parent / "data"),
-        "LOG_FILE_PATH": str(db_path.parent / "logs" / "bot.log"),
-    }
+    env = subprocess_env(
+        project_root=BASE_DIR,
+        DB_URL=f"sqlite+aiosqlite:///{db_path}",
+        DB_SYNC_URL=f"sqlite:///{db_path}",
+        BOT_TOKEN="1:test",
+        DATA_DIR=str(db_path.parent / "data"),
+        LOG_FILE_PATH=str(db_path.parent / "logs" / "bot.log"),
+    )
     return subprocess.run(  # noqa: S603 — sobit argumentlar
         [sys.executable, "-m", "alembic", *args],
         cwd=BASE_DIR,

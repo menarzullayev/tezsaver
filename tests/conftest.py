@@ -24,7 +24,7 @@ _ENV_PREFIXES = (
 )
 
 
-def subprocess_env(*, project_root: Path) -> dict[str, str]:
+def subprocess_env(*, project_root: Path, **extra: str) -> dict[str, str]:
     """`.env` ta'sirisiz alohida jarayon uchun minimal muhit.
 
     Import xavfsizligi testlari Python'ni butunlay tozalangan muhitda
@@ -41,6 +41,7 @@ def subprocess_env(*, project_root: Path) -> dict[str, str]:
     library_path = os.environ.get("LD_LIBRARY_PATH")
     if library_path:
         env["LD_LIBRARY_PATH"] = library_path
+    env.update(extra)
 
     return env
 
