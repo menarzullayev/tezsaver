@@ -27,6 +27,7 @@ from app.models.user import User
 from app.services.settings_service import SettingsService
 from app.services.url_parser import parse
 from app.services.user_service import UserService
+from tests.conftest import subprocess_env
 
 pytestmark = pytest.mark.regression
 
@@ -74,7 +75,7 @@ class TestImportSideEffects:
         result = subprocess.run(
             [sys.executable, "-c", "import app.config.settings"],
             cwd=tmp_path,
-            env={"PATH": "/usr/bin:/bin", "PYTHONPATH": str(BASE_DIR)},
+            env=subprocess_env(project_root=BASE_DIR),
             capture_output=True,
             text=True,
             timeout=60,
@@ -89,7 +90,7 @@ class TestImportSideEffects:
         result = subprocess.run(  # noqa: S603 — sobit argumentlar
             [sys.executable, "-c", f"import {module}"],
             cwd=tmp_path,
-            env={"PATH": "/usr/bin:/bin", "PYTHONPATH": str(BASE_DIR)},
+            env=subprocess_env(project_root=BASE_DIR),
             capture_output=True,
             text=True,
             timeout=60,

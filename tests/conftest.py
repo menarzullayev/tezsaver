@@ -24,6 +24,27 @@ _ENV_PREFIXES = (
 )
 
 
+def subprocess_env(*, project_root: Path) -> dict[str, str]:
+    """`.env` ta'sirisiz alohida jarayon uchun minimal muhit.
+
+    Import xavfsizligi testlari Python'ni butunlay tozalangan muhitda
+    chaqiradi — maqsad `.env` yo'qligida ham modul ko'tarilishini isbotlash.
+
+    `LD_LIBRARY_PATH` bitta istisno bo'lib saqlanadi. CI self-hosted
+    runner'da `actions/setup-python` ko'chma interpretator beradi va u
+    `libpython3.x.so` ni aynan shu yo'ldan topadi; tushib qolsa jarayon
+    hatto boshlanmasdan `error while loading shared libraries` bilan 127
+    qaytaradi. Bu yuklovchi yo'li, ilova sozlamasi emas — testning
+    maqsadiga daxli yo'q.
+    """
+    env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": str(project_root)}
+    library_path = os.environ.get("LD_LIBRARY_PATH")
+    if library_path:
+        env["LD_LIBRARY_PATH"] = library_path
+
+    return env
+
+
 class SettingsFactory(Protocol):
     """`make_settings` fixture'ining chaqiruv imzosi."""
 

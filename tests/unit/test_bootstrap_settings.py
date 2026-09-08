@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from app.config.settings import BASE_DIR, BootstrapSettings
 from app.core.errors import ConfigurationError
 from app.main import main, make_bot
-from tests.conftest import SettingsFactory
+from tests.conftest import SettingsFactory, subprocess_env
 
 pytestmark = pytest.mark.unit
 
@@ -31,7 +31,7 @@ class TestImportSafety:
         result = subprocess.run(
             [sys.executable, "-c", "import app.config.settings as m; print(m.BASE_DIR)"],
             cwd=tmp_path,
-            env={"PYTHONPATH": str(BASE_DIR), "PATH": "/usr/bin:/bin"},
+            env=subprocess_env(project_root=BASE_DIR),
             capture_output=True,
             text=True,
             timeout=60,
