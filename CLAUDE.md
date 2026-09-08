@@ -97,6 +97,16 @@ mypy                 # tip tekshiruvi (qat'iy: disallow_untyped_defs)
 pytest -q            # testlar (sekinlari o'tkazib yuboriladi)
 ```
 
+Bularni eslab qolish shart emas: `.githooks/pre-push` push'dan oldin
+o'zi ishlatadi va yiqilsa push'ni to'xtatadi. Bir marta yoqiladi:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Faqat hujjat o'zgargan push tekshirilmaydi. Ataylab o'tkazib yuborish —
+`git push --no-verify`.
+
 Sekin testlar (load/stress/spike/soak/migratsiya):
 
 ```bash
