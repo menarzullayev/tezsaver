@@ -145,13 +145,25 @@ Sinash:
 sudo kill -9 $(systemctl show tezsaver -p MainPID --value)
 ```
 
-## Zaxira — ~~kunlik dump~~ BEKOR QILINGAN (2026-09-05)
+## Zaxira — kunlik dump (2026-09-08 dan qayta yoqildi)
 
-Kunlik MySQL dump **qilinmaydi**. Bu ongli qaror.
+**2026-09-05 da bekor qilingan edi.** O'shandagi asos: yo'qoladigan narsa
+asosan `MediaCache`, u esa qayta yuklab olinadi.
 
-Qabul qilingan xavf: `MediaCache` yo'qolsa barcha yuklashlar noldan qayta
-bajariladi (bir martalik trafik va vaqt sarfi; ma'lumot qaytarilmas emas —
-foydalanuvchi, to'lov va homiy yozuvlari ham yo'qoladi).
+**2026-09-08 da qaror qaytarildi.** Asos o'zgardi: bazada endi **haqiqiy
+to'lov yozuvlari** bor. Eski qarorning o'z matni buni allaqachon tan olgan
+edi — "foydalanuvchi, to'lov va homiy yozuvlari ham yo'qoladi" — lekin
+o'shanda to'lov yo'q edi, shuning uchun bu nazariy qolgandi. Endi emas:
+to'lov tarixi va PRO huquqlari `MediaCache` dan farqli o'laroq **qayta
+tiklanmaydi**.
+
+Sozlash, tiklash buyrug'i va sinov natijasi: [`deploy/README.md`](../../deploy/README.md).
+Qisqacha: har kuni 04:30 da `mysqldump`, 7 kunlik rotatsiya, olinmasa
+Telegram xabari. Tiklash 2026-09-08 da alohida bazaga sinab ko'rildi.
+
+**Hal bo'lmagan qism.** Zaxira o'sha diskda yotadi — noto'g'ri `DELETE` dan
+himoya qiladi, disk yiqilishidan emas. Serverga ko'chishda nusxani boshqa
+xostga chiqarish kerak.
 
 * `.env` — hech qachon repozitoriyaga tushmasin (CI da tekshiriladi).
 
