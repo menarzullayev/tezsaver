@@ -185,3 +185,16 @@ Har o'zgarishdan keyin:
 ```
 
 CI: Python 3.11 va 3.12, `.env` sizib chiqmaganini tekshirish.
+
+**CI qachon ishlaydi (2026-09-08 dan).** Private repo Actions daqiqalarini
+yeydi, shuning uchun:
+
+* Faqat hujjat (`docs/**`, `*.md`) o'zgargan push — CI **ishlamaydi**.
+  Kod bilan aralash commit odatdagidek to'liq tekshiriladi.
+* Yuklama/stress/soak va tarmoq testlari har push'da **emas**: haftada bir
+  marta (yakshanba 02:00 UTC) va qo'lda chaqirilganda. Relizdan oldin
+  Actions sahifasidan **Run workflow** bilan chaqiring.
+* Lint, tip va tez testlar har kod push'ida ishlaydi — bu o'zgarmadi.
+
+Lokal darvozalar baribir har commitdan oldin bajariladi, ya'ni CI ikkinchi
+qatlam: u muhit farqini (3.11 ↔ 3.12) va `.env` sizib chiqishini tutadi.

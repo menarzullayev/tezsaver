@@ -3,7 +3,23 @@ name: CI
 on:
   push:
     branches: [master, main]
+    # Faqat hujjat o'zgargan push CI ishlatmaydi. Bu ro'yxatdagi fayllarning
+    # BARCHASI o'zgargandagina o'tkazib yuboriladi — kod bilan aralash commit
+    # odatdagidek to'liq tekshiriladi.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "LICENSE*"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "LICENSE*"
+  # Kerak bo'lganda qo'lda ishga tushirish (masalan relizdan oldin).
+  workflow_dispatch:
+  # Yuklama va tarmoq testlari uchun — haftada bir marta, yakshanba tunda.
+  schedule:
+    - cron: "0 2 * * 0"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -93,8 +109,11 @@ jobs:
   slow-tests:
     name: Yuklama va chidamlilik testlari
     runs-on: ubuntu-latest
-    # Sekin testlar har push'da emas, faqat master'da ishlaydi.
-    if: github.ref == 'refs/heads/master'
+    # Har push'da emas: bu eng og'ir job va yuklama testlari kunlik
+    # o'zgarishlarda deyarli hech qachon boshqacha natija bermaydi. Haftada
+    # bir marta va qo'lda chaqirilganda ishlaydi — relizdan oldin
+    # `workflow_dispatch` bilan chaqiring.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
 
     services:
       redis:
