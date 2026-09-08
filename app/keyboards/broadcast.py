@@ -5,6 +5,7 @@ from __future__ import annotations
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
+from app.i18n.catalog import CATALOG
 from app.i18n.translator import BoundTranslator
 from app.models.broadcast import BroadcastCampaign, BroadcastDraft, CampaignStatus
 
@@ -25,16 +26,26 @@ def main_menu(t: BoundTranslator) -> InlineKeyboardMarkup:
     return b.as_markup()
 
 
-def segment_picker(t: BoundTranslator) -> InlineKeyboardMarkup:
-    """Auditoriya segmentini tanlash."""
+def segment_picker(t: BoundTranslator, languages: dict[str, int]) -> InlineKeyboardMarkup:
+    """Auditoriya segmentini tanlash.
+
+    Til tugmalari qo'lda yozilmaydi — ular `languages` dan, ya'ni haqiqatan
+    foydalanuvchisi bor tillardan quriladi. Katalogda yuz til bo'lganda ham
+    bu ekran o'sha beshta-oltita tugmadan iborat qoladi, va yangi til
+    qo'shish bu faylga tegishni talab qilmaydi.
+
+    Nom `lang.name` dan olinadi — ya'ni tilning o'z yozuvida, bayrog'i bilan.
+    Ilgari buning uchun alohida `admin.bc_seg_<kod>` kalitlari bor edi va
+    ular `lang.name` ning nusxasi edi.
+    """
     b = InlineKeyboardBuilder()
     b.button(text=t("admin.bc_seg_all"), callback_data="bc:seg:all")
-    b.button(text=t("admin.bc_seg_uz"), callback_data="bc:seg:uz")
-    b.button(text=t("admin.bc_seg_ru"), callback_data="bc:seg:ru")
-    b.button(text=t("admin.bc_seg_en"), callback_data="bc:seg:en")
+    for code, count in languages.items():
+        name = CATALOG.get(code, {}).get("lang.name", code)
+        b.button(text=f"{name} ({count})", callback_data=f"bc:seg:{code}")
     b.button(text=t("admin.bc_seg_active7"), callback_data="bc:seg:7d")
     b.button(text=t("admin.bc_seg_pro"), callback_data="bc:seg:pro")
-    b.adjust(2, 2, 2)
+    b.adjust(2)
     b.row(_back_menu(t))
     return b.as_markup()
 

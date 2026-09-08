@@ -41,9 +41,33 @@ class TestMenus:
         assert "bc:new" in data
         assert "bc:view:camps" in data and "bc:view:stats" in data
 
-    def test_segment_picker_offers_every_language(self, t: BoundTranslator) -> None:
-        labels = " ".join(_buttons(segment_picker(t)))
-        assert labels.strip(), "segment tanlovi bo'sh"
+    def test_segment_picker_shows_only_languages_with_users(self, t: BoundTranslator) -> None:
+        """Til tugmalari katalogdan emas, haqiqiy auditoriyadan quriladi.
+
+        Katalogda yuz til bo'lsa ham, admin faqat odam bor segmentlarni
+        ko'rishi kerak — aks holda kerakli tugma 95 ta bo'sh tugma orasida
+        yo'qoladi.
+        """
+        markup = segment_picker(t, {"uz": 1240, "ru": 87})
+        data = [b.callback_data for row in markup.inline_keyboard for b in row if b.callback_data]
+
+        assert "bc:seg:uz" in data
+        assert "bc:seg:ru" in data
+        assert "bc:seg:en" not in data, "foydalanuvchisi yo'q til chiqib qoldi"
+
+    def test_segment_picker_shows_the_audience_size(self, t: BoundTranslator) -> None:
+        """Admin kimga yuborayotganini tugmaning o'zida ko'rishi kerak."""
+        labels = " ".join(_buttons(segment_picker(t, {"uz": 1240})))
+
+        assert "1240" in labels
+
+    def test_segment_picker_survives_an_empty_audience(self, t: BoundTranslator) -> None:
+        """Toza bazada hech kimning tili yo'q — ekran shunda ham ochilsin."""
+        markup = segment_picker(t, {})
+        data = [b.callback_data for row in markup.inline_keyboard for b in row if b.callback_data]
+
+        assert "bc:seg:all" in data
+        assert "bc:seg:pro" in data
 
     def test_preview_actions_include_a_test_send(self, t: BoundTranslator) -> None:
         """Sinov yuborish bo'lmasa, admin butun auditoriyada tekshirardi."""

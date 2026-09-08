@@ -29,6 +29,30 @@ admin panelga tegish kerak emas (u reyestrdan quriladi).
 `.env` ga yangi maydon qo'shsangiz — `.env.example` ga ham qo'shing,
 `tests/unit/test_bootstrap_settings.py::TestEnvExample` buni tekshiradi.
 
+## Yangi til qo'shish
+
+`app/i18n/catalog.py` ga bitta blok qo'shiladi — **boshqa hech narsa**.
+Til kodlari ro'yxati (`LANGUAGE_CHOICES`), til tanlash menyusi, admin
+paneldagi tanlovlar, reklama segmentlari va testlar shu lug'atdan
+quriladi.
+
+```python
+"tg": {
+    "lang.name": "🇹🇯 Тоҷикӣ",   # tugmadagi yagona matn — takrorlanmasin
+    ...                          # qolgan 239 kalit
+},
+```
+
+`pytest -q` shu zahoti yangi tilni ham tekshiradi: kalitlar to'liqmi,
+`{parametr}` lar mos keladimi, `profile.description` Telegram chegarasiga
+sig'adimi, xato matnlarining o'rin egallovchilari ma'lummi.
+
+Bayroq uchun `custom_emoji_id` qidirish shart emas — `FlagsEmoji` packi
+animatsiyali emas, ID topilmasa oddiy Unicode bayrog'i chiqadi.
+
+Til tanlash menyusi 12 tadan sahifalanadi; klient tili ro'yxatning
+boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
+
 ## Loyihaning holati
 
 | Tayyor | Hali yo'q |
@@ -49,10 +73,10 @@ admin panelga tegish kerak emas (u reyestrdan quriladi).
 | Reklama broadcast (tezlik chegarasi bilan) | |
 | arq worker (`service.use_worker` bilan yoqiladi) | |
 | Handler'lar: start/til/yuklash/gate/sozlama/tarix/PRO/admin | |
-| i18n: uz/ru/en (241 kalit), buyruq menyusi, bot profili | |
+| i18n: uz/ru/en (240 kalit), buyruq menyusi, bot profili | |
 | Maxfiylik siyosati va foydalanish shartlari — `/help` da | |
 | Kunlik baza zaxirasi (systemd timer, tiklash sinalgan) | |
-| 16 toifadagi 1258 test (qamrov 85%) | |
+| 16 toifadagi 1271 test (qamrov 85%) | |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 

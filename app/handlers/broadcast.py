@@ -13,6 +13,7 @@ from aiogram.types import BufferedInputFile, CallbackQuery, Message
 from loguru import logger
 
 from app.core.container import Container
+from app.i18n.catalog import CATALOG
 from app.i18n.translator import BoundTranslator
 from app.keyboards.broadcast import (
     _cancel_only,
@@ -68,18 +69,18 @@ def _segment_from_flags(flags: dict[str, str]) -> Segment:
 
 
 def _segment_from_key(key: str) -> tuple[Segment, bool]:
-    """Callback `bc:seg:*` dan segment."""
+    """Callback `bc:seg:*` dan segment.
+
+    Til kodlari sanab o'tilmaydi: katalogda bori — til, qolgani maxsus
+    kalit. Shu tufayli yangi til qo'shilganda bu funksiyaga tegilmaydi.
+    """
     match key:
-        case "uz":
-            return Segment(language="uz"), False
-        case "ru":
-            return Segment(language="ru"), False
-        case "en":
-            return Segment(language="en"), False
         case "7d":
             return Segment(active_within_days=7), False
         case "pro":
             return Segment(), True
+        case _ if key in CATALOG:
+            return Segment(language=key), False
         case _:
             return Segment(), False
 
@@ -87,12 +88,8 @@ def _segment_from_key(key: str) -> tuple[Segment, bool]:
 def _segment_label(t: BoundTranslator, segment: Segment, *, include_pro: bool) -> str:
     if include_pro:
         return t("admin.bc_seg_pro")
-    if segment.language == "uz":
-        return t("admin.bc_seg_uz")
-    if segment.language == "ru":
-        return t("admin.bc_seg_ru")
-    if segment.language == "en":
-        return t("admin.bc_seg_en")
+    if segment.language:
+        return str(CATALOG.get(segment.language, {}).get("lang.name", segment.language))
     if segment.active_within_days:
         return t("admin.bc_seg_active7")
     return t("admin.bc_seg_all")
@@ -332,7 +329,9 @@ async def ui_callback(
             return
         if isinstance(callback.message, Message):
             await callback.message.edit_text(
-                t("admin.bc_pick_segment"), parse_mode="HTML", reply_markup=segment_picker(t)
+                t("admin.bc_pick_segment"),
+                parse_mode="HTML",
+                reply_markup=segment_picker(t, await container.users.language_counts()),
             )
         await callback.answer()
         return

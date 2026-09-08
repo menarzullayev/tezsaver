@@ -25,6 +25,7 @@ from app.core.errors import (
     TezSaverError,
     UnsupportedUrlError,
 )
+from app.i18n.catalog import CATALOG
 from app.services.extractor import _classify
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message
@@ -164,12 +165,10 @@ class TestNoTemplateLeaksIntoTheMessage:
         assert "{platforms}" not in page, f"shablon o'rniga qo'yilmadi: {page}"
         assert "YouTube" in page
 
-    @pytest.mark.parametrize("language", ["uz", "ru", "en"])
+    @pytest.mark.parametrize("language", list(CATALOG))
     def test_every_error_template_is_fillable(self, language: str) -> None:
         """Har bir xato matnining o'rin egallovchilari ma'lum bo'lishi kerak."""
         import string
-
-        from app.i18n.catalog import CATALOG
 
         known = {
             "platforms",

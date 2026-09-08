@@ -1,11 +1,13 @@
-"""Tarjima katalogi (uz / ru / en).
+"""Tarjima katalogi.
 
 Matnlar `.po` fayllari o'rniga Python lug'atida saqlanadi: kompilyatsiya
 bosqichi kerak emas, tip tekshiruvi ishlaydi va testlar barcha tillarda
 barcha kalitlar borligini kafolatlaydi.
 
-Standart til va mavjud tillar ro'yxati sozlamalardan olinadi
-(`ui.default_language`, `ui.available_languages`).
+Bu lug'at — tillar ro'yxatining **yagona manbasi**: `LANGUAGE_CHOICES`
+shundan quriladi, ya'ni yangi til qo'shish uchun bu yerga blok qo'shish
+kifoya (tartib CLAUDE.md da). Standart til va yoqilgan tillar ro'yxati
+sozlamalardan olinadi (`ui.default_language`, `ui.available_languages`).
 """
 
 from __future__ import annotations
@@ -68,9 +70,6 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.bc_btn_export": "📄 CSV",
         "admin.bc_pick_segment": "👥 <b>Auditoriyani tanlang</b>",
         "admin.bc_seg_all": "🌍 Barchasi",
-        "admin.bc_seg_uz": "🇺🇿 O'zbek",
-        "admin.bc_seg_ru": "🇷🇺 Rus",
-        "admin.bc_seg_en": "🇬🇧 Ingliz",
         "admin.bc_seg_active7": "⚡ Faol 7 kun",
         "admin.bc_seg_pro": "⭐ PRO ham",
         "admin.bc_send_content": "✏️ <b>Matn yuboring</b>\n\nSegment: {segment}\n\nMatn, rasm yoki videoni yuboring — yoki xabarga javob qiling.",
@@ -364,9 +363,6 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.bc_btn_export": "📄 CSV",
         "admin.bc_pick_segment": "👥 <b>Выберите аудиторию</b>",
         "admin.bc_seg_all": "🌍 Все",
-        "admin.bc_seg_uz": "🇺🇿 Узбекский",
-        "admin.bc_seg_ru": "🇷🇺 Русский",
-        "admin.bc_seg_en": "🇬🇧 English",
         "admin.bc_seg_active7": "⚡ Активные 7 дн.",
         "admin.bc_seg_pro": "⭐ Включая PRO",
         "admin.bc_send_content": "✏️ <b>Отправьте текст</b>\n\nСегмент: {segment}",
@@ -640,9 +636,6 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.bc_btn_export": "📄 CSV",
         "admin.bc_pick_segment": "👥 <b>Pick audience</b>",
         "admin.bc_seg_all": "🌍 Everyone",
-        "admin.bc_seg_uz": "🇺🇿 Uzbek",
-        "admin.bc_seg_ru": "🇷🇺 Russian",
-        "admin.bc_seg_en": "🇬🇧 English",
         "admin.bc_seg_active7": "⚡ Active 7d",
         "admin.bc_seg_pro": "⭐ Include PRO",
         "admin.bc_send_content": "✏️ <b>Send your message</b>\n\nSegment: {segment}",

@@ -22,6 +22,7 @@ from typing import Any
 
 from app.constants import RICK_ROLL_URL
 from app.core.errors import SettingValidationError
+from app.i18n.catalog import CATALOG
 
 
 class SettingType(StrEnum):
@@ -210,7 +211,13 @@ PLATFORM_LABELS: dict[str, str] = {
     "pinterest": "Pinterest",
 }
 
-LANGUAGE_CHOICES: tuple[str, ...] = ("uz", "ru", "en")
+#: Qo'llab-quvvatlanadigan tillar — katalogda nima bo'lsa, o'sha.
+#:
+#: Ilgari bu ro'yxat qo'lda yozilardi va katalog bilan sinxron turishi
+#: `test_covers_every_configured_language` bilan majburlanardi. Yangi til
+#: qo'shgan odam ikkinchi joyni unutsa, sozlama tilni rad etardi — xato
+#: esa "nega ishlamayapti?" bo'lib chiqardi. Endi manba bitta.
+LANGUAGE_CHOICES: tuple[str, ...] = tuple(CATALOG)
 
 #: Telegram reaksiya sifatida faqat o'z ro'yxatidagi emojini qabul qiladi.
 #: Bu ro'yxat jonli tekshirilgan: `✅` rad etiladi, quyidagilar o'tadi.

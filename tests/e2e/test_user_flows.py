@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.container import Container
+from app.handlers.common import PROMPT_LANGUAGES
 from app.i18n.catalog import CATALOG
 from app.models.user import User
 from app.services.settings_service import SettingsService
@@ -120,9 +121,10 @@ class TestOnboarding:
         await dispatcher.feed_update(bot, make_message("/start", tg_id=USER))
         page = " ".join(_texts(telegram_state, USER))
 
-        for code in ("uz", "ru", "en"):
-            phrase = CATALOG[code]["start.choose_language"]
-            assert phrase in page, f"{code}: '{phrase}' so'rovda yo'q"
+        shown = [c for c in CATALOG if CATALOG[c]["start.choose_language"] in page]
+        assert len(shown) >= min(PROMPT_LANGUAGES, len(CATALOG)), (
+            f"so'rov {len(shown)} tilda ko'rindi: {page}"
+        )
 
     async def test_language_prompt_leads_with_the_telegram_app_language(
         self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState

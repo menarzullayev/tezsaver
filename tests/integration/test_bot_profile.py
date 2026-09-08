@@ -13,6 +13,7 @@ from typing import ClassVar
 import pytest
 from aiogram import Bot
 
+from app.i18n.catalog import CATALOG
 from app.i18n.translator import Translator
 from app.services.bot_profile_service import (
     ADMIN_COMMANDS,
@@ -99,11 +100,9 @@ class TestDescriptions:
         "profile.short_description": 120,
     }
 
-    @pytest.mark.parametrize("language", ["uz", "ru", "en"])
+    @pytest.mark.parametrize("language", list(CATALOG))
     @pytest.mark.parametrize("key", ["profile.description", "profile.short_description"])
     def test_fits_the_telegram_limit(self, key: str, language: str) -> None:
-        from app.i18n.catalog import CATALOG
-
         text = CATALOG[language][key]
         assert text.strip(), f"{language}/{key} bo'sh"
         assert len(text) <= self.LIMITS[key], f"{language}/{key}: {len(text)} > {self.LIMITS[key]}"

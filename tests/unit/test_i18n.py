@@ -8,7 +8,7 @@ import string
 import pytest
 from loguru import logger
 
-from app.config.registry import LANGUAGE_CHOICES, get_spec
+from app.config.registry import get_spec
 from app.handlers.download import _titled_caption
 from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
 from app.i18n.translator import BoundTranslator, Translator
@@ -20,8 +20,17 @@ pytestmark = pytest.mark.unit
 class TestCatalogIntegrity:
     """Katalogning o'zi izchilmi?"""
 
-    def test_covers_every_configured_language(self) -> None:
-        assert set(CATALOG) == set(LANGUAGE_CHOICES)
+    def test_every_language_has_a_distinct_button_label(self) -> None:
+        """`lang.name` — til tanlash tugmasidagi yagona matn.
+
+        Yangi til qo'shishning odatiy yo'li — mavjud blokni nusxalash.
+        Shunda `lang.name` ni almashtirishni unutish oson: ro'yxatda ikkita
+        bir xil tugma paydo bo'ladi va qaysi biri ekanini bilib bo'lmaydi.
+        """
+        names = {code: entries["lang.name"].strip() for code, entries in CATALOG.items()}
+        empty = [code for code, name in names.items() if not name]
+        assert not empty, f"nomsiz til: {empty}"
+        assert len(set(names.values())) == len(names), f"takrorlangan nom: {names}"
 
     def test_fallback_language_exists(self) -> None:
         assert FALLBACK_LANGUAGE in CATALOG

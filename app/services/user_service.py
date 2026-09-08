@@ -252,6 +252,29 @@ class UserService:
                 or 0
             )
 
+    async def language_counts(self) -> dict[str, int]:
+        """Til -> bloklamagan foydalanuvchilar soni, ko'pdan ozga.
+
+        Reklama segmentini tanlash shu ro'yxatdan quriladi. Sabab miqyos:
+        katalogda yuz til bo'lsa, ularning hammasini tugma qilib qo'yish
+        adminni 95 ta bo'sh segment orasidan qidirishga majbur qilardi.
+        Bu yerda faqat haqiqatan odam bor tillar qaytadi.
+
+        Tili tanlanmaganlar (`NULL`) tashlanadi: ular alohida segment emas,
+        "Barchasi" ichida qoladi.
+        """
+        async with self._session_factory() as session:
+            rows = (
+                await session.execute(
+                    select(User.language, func.count())
+                    .where(User.language.is_not(None), User.is_blocked.is_(False))
+                    .group_by(User.language)
+                    .order_by(func.count().desc())
+                )
+            ).all()
+
+        return {str(language): int(count) for language, count in rows if language}
+
     async def set_blocked(self, tg_id: int, *, blocked: bool) -> bool:
         """Foydalanuvchi botni bloklagan yoki qayta ochganini yozadi.
 
