@@ -1,5 +1,7 @@
 # 11 — Reliz materiallari
 
+Homiyga slot sotish uchun alohida hujjat: [`homiy-taklifi.md`](homiy-taklifi.md).
+
 Bu yerdagi matnlar **o'lchangan** faktlarga tayanadi:
 `docs/research/botlar-inventarizatsiya.md` (17 ta raqobatchi bot sinaldi) va
 `docs/07-adr/README.md` (qabul qilingan qarorlar).
@@ -107,7 +109,8 @@ tanlanadi.
 - [ ] `APP_ENV=production` (`.env`) — hozir `development`
 - [ ] Homiy kanallar sozlangan (hozir 0 ta homiy, gate bo'sh ishlaydi)
 - [ ] PRO narxi tasdiqlangan (`payments.*`)
-- [ ] Foydalanish shartlari nashr etilgan va botga ulangan
-      (`docs/terms-of-service.md` — hozircha faqat repoda)
+- [x] Foydalanish shartlari nashr etilgan va botga ulangan (2026-09-08:
+      telegra.ph + `/help`; BotFather'da bu maydon yo'q, faqat maxfiylik
+      siyosati uchun bor)
 - [ ] Serverga ko'chish — ADR-010 triggeri: **birinchi homiy to'lovi**
 - [ ] Zaxira boshqa xostga chiqariladi (hozir o'sha diskda)

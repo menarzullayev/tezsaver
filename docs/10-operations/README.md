@@ -1,5 +1,7 @@
 # 10 — Operations
 
+Kundalik boshqaruv (homiy qo'shish, to'lov tasdiqlash, reklama, nosozliklar): [`operator-qollanma.md`](operator-qollanma.md).
+
 ## Muhit
 
 **Bepul sinov davri** — `nsn-pc`.
