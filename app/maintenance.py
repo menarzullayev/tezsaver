@@ -1,0 +1,76 @@
+"""Muntazam tozalash ishlari.
+
+Ishga tushirish:
+
+    python -m app.maintenance
+
+systemd timer orqali kuniga bir marta chaqiriladi (`deploy/`). Bot
+jarayonining ichida emas: ikkalasi ham bazani tozalaydi, ya'ni ular
+polling bilan bir vaqtda ishlashi shart emas, va alohida jarayon
+yiqilsa bot ta'sirlanmaydi.
+
+2026-09-10 da qo'shildi. Ikkala tozalash ham allaqachon yozilgan edi,
+lekin ularni HECH KIM chaqirmasdi:
+
+* `purge_old_receipts` — chop etilgan maxfiylik siyosati "P2P to'lov
+  cheklari admin sozlamasidagi muddatdan keyin o'chiriladi" deb va'da
+  beradi. Chaqiruvchisiz bu va'da bajarilmasdi.
+* `purge_expired` — `cache.ttl_days` sozlamasi bor, lekin muddati
+  o'tgan yozuvlarni hech narsa o'chirmasdi.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import sys
+
+from loguru import logger
+
+from app.config.settings import ConfigurationError, get_settings
+from app.core.db import make_engine, make_session_factory
+from app.services.cache_service import CacheService
+from app.services.payment_service import PaymentService
+from app.services.settings_service import SettingsService
+from app.services.user_service import UserService
+
+
+async def run() -> None:
+    """Barcha tozalash ishlarini ketma-ket bajaradi.
+
+    Konteyner qurilmaydi: u `Bot` talab qiladi, tozalashga esa faqat
+    baza kerak. Telegram'ga chiqmaslik bu skriptni tarmoqdan ham
+    mustaqil qiladi.
+    """
+    bootstrap = get_settings()
+    engine = make_engine(
+        bootstrap.DB_URL,
+        pool_size=bootstrap.DB_POOL_SIZE,
+        max_overflow=bootstrap.DB_MAX_OVERFLOW,
+    )
+    try:
+        session_factory = make_session_factory(engine)
+        settings = SettingsService(session_factory)
+
+        payments = PaymentService(session_factory, settings, UserService(session_factory, settings))
+        receipts = await payments.purge_old_receipts()
+        logger.info("Chek suratlari tozalandi: {} yozuv", receipts)
+
+        cache = CacheService(session_factory, settings)
+        cached = await cache.purge_expired()
+        logger.info("Muddati o'tgan kesh yozuvlari o'chirildi: {}", cached)
+    finally:
+        await engine.dispose()
+
+
+def main() -> int:
+    """CLI kirish nuqtasi."""
+    try:
+        asyncio.run(run())
+    except ConfigurationError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

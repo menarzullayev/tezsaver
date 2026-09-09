@@ -142,6 +142,25 @@ class TestExpiry:
         await _age_entry(session_factory, days=10)
         assert await cache_service.lookup(PLATFORM, MEDIA_ID, QUALITY) is None
 
+    async def test_expired_entry_is_a_miss_on_the_download_path(
+        self,
+        cache_service: CacheService,
+        settings_service: SettingsService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """Muddat YUKLASH yo'lida ham hisobga olinishi kerak.
+
+        Yuqoridagi test `lookup` ni tekshiradi, ishlab chiqarish esa
+        `lookup_group` dan o'tadi. 2026-09-10 gacha ikkinchisi muddatni
+        umuman bilmasdi: `cache.ttl_days` inline rejimda ishlar, oddiy
+        yuklashda esa eski yozuv baribir berilardi.
+        """
+        await settings_service.set("cache.ttl_days", 7)
+        await _store(cache_service)
+        await _age_entry(session_factory, days=10)
+
+        assert not await cache_service.lookup_group(PLATFORM, MEDIA_ID, QUALITY)
+
     async def test_fresh_entry_within_ttl_is_a_hit(
         self,
         cache_service: CacheService,

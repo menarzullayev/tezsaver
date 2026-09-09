@@ -231,6 +231,14 @@ class BroadcastCampaignService:
             await session.commit()
 
     async def list_triggers(self) -> list[BroadcastTrigger]:
+        """Avtomatik tarqatish triggerlari.
+
+        DIQQAT: trigger tizimi TUGALLANMAGAN. Model, jadval va shu ikki
+        metod bor, lekin ularni BAHOLAYDIGAN kod ham, admin ekrani ham
+        yo'q — ya'ni yozilgan trigger hech qachon ishga tushmaydi.
+        `CLAUDE.md` ham buni tayyor deb ko'rsatmaydi. Tugatishdan oldin
+        baholovchi qayerdan chaqirilishini hal qiling (worker? taymer?).
+        """
         async with self._session_factory() as session:
             return list((await session.execute(select(BroadcastTrigger))).scalars())
 

@@ -1,0 +1,12 @@
+[Unit]
+Description=TezSaver tozalashni har kuni ishga tushiradi
+
+[Timer]
+# Zaxiradan keyin: zaxira o'chirilishidan OLDINGI holatni saqlab qolsin,
+# ya'ni tozalash xato ketsa ham kechagi nusxada ma'lumot bor bo'ladi.
+OnCalendar=*-*-* 05:00:00
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

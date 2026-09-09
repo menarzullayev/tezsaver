@@ -75,7 +75,12 @@ def ffprobe_path() -> str | None:
 
 
 async def probe_duration(path: Path) -> float | None:
-    """Fayl davomiyligini soniyalarda qaytaradi."""
+    """Fayl davomiyligini soniyalarda qaytaradi.
+
+    Ishlab chiqarish oqimi buni chaqirmaydi: davomiylik yt-dlp
+    metadatasidan keladi va qo'shimcha `ffprobe` chaqiruvi ortiqcha
+    bo'lardi. Kesish testlari natijani shu funksiya bilan o'lchaydi.
+    """
     binary = ffprobe_path()
     if binary is None:
         return None

@@ -82,7 +82,12 @@ class SettingsService:
         return list(value)
 
     async def all_effective(self) -> dict[str, Any]:
-        """Barcha sozlamalarning amaldagi qiymatlari (admin paneli uchun)."""
+        """Barcha sozlamalarning amaldagi qiymatlari.
+
+        Admin paneli buni ishlatmaydi — u ekranni reyestrdan quradi.
+        Yagona chaqiruvchi — deploymentdan keyingi smoke test: reyestrdagi
+        har bir kalit haqiqatan qiymat qaytarishini tekshiradi.
+        """
         await self._ensure_loaded()
         return {key: await self.get(key) for key in REGISTRY}
 
@@ -138,7 +143,14 @@ class SettingsService:
         return default
 
     async def reset_all(self, *, updated_by: int | None = None) -> None:
-        """Barcha o'zgartirishlarni bekor qiladi."""
+        """Barcha o'zgartirishlarni bekor qiladi.
+
+        Admin panelida ATAYLAB tugma yo'q: bitta bosishda 76 sozlamani
+        yo'qotib qo'yish — homiy slotlaridan tortib to'lov kalitlarigacha
+        — qaytarib bo'lmaydigan xato bo'lardi. Kerak bo'lganda bazadan
+        `DELETE FROM settings` bilan bajariladi va bot qayta ishga
+        tushiriladi.
+        """
         async with session_scope(self._session_factory) as session:
             await session.execute(delete(Setting))
         await self._invalidate()

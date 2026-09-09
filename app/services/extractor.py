@@ -740,8 +740,13 @@ def _as_int(value: Any) -> int | None:
 async def available_impersonate_targets() -> int:
     """Mavjud impersonate target'lar soni.
 
-    Nolga teng bo'lsa `curl-cffi` o'rnatilmagan va Instagram/TikTok ishlamaydi.
-    `10-operations` dagi majburiy tekshiruv shu funksiyaga tayanadi.
+    Nolga teng bo'lsa `curl-cffi` o'rnatilmagan va Instagram ishlamaydi.
+
+    Ishlab chiqarish oqimi buni chaqirmaydi — u faqat diagnostika:
+    `smoke` testlari muhitni tekshirish uchun ishlatadi.
+    `docs/10-operations/README.md` esa xuddi shu tekshiruvni yt-dlp'ni
+    to'g'ridan-to'g'ri chaqirib bajaradi, ya'ni operator uchun venv shart
+    emas.
     """
 
     def _count() -> int:

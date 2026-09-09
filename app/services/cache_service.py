@@ -198,6 +198,14 @@ class CacheService:
                 .scalars()
                 .all()
             )
+            # Muddat SHU YERDA ham tekshiriladi. 2026-09-10 gacha uni
+            # faqat `lookup` va `lookup_any` bilardi, ya'ni `cache.ttl_days`
+            # inline rejimda ishlar, oddiy yuklashda esa e'tiborsiz
+            # qolardi: admin muddatni belgilasa ham eski yozuv baribir
+            # berilardi va hech narsa uni o'chirmasdi.
+            if rows and await self._is_expired(rows[0]):
+                rows = []
+
             if not rows:
                 await self._count_miss()
                 return []

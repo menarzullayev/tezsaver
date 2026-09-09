@@ -293,3 +293,65 @@ class TestNetworkFailureOnSend:
 
         with pytest.raises(TelegramNetworkError):
             await _send_with_retry(always_down, attempts=2)
+
+
+@pytest.mark.e2e
+@pytest.mark.requires_redis
+class TestStaleFileIdHealsItself:
+    """Telegram rad etgan `file_id` keshda qolmasligi kerak.
+
+    `file_id` abadiy emas — fayl Telegram serveridan yo'qolishi mumkin.
+    2026-09-10 gacha `cache.invalidate()` yozilgan edi, lekin uni hech
+    kim chaqirmasdi: yaroqsiz yozuv keshda qolar va o'sha media UMRBOD
+    buzuq bo'lardi, chunki har so'rov o'sha `file_id` ni qayta yuborardi.
+    """
+
+    async def test_rejected_file_id_is_removed_from_the_cache(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        tg_id = USER + 9
+        await _cached(container, tg_id)
+        assert await container.cache.lookup_group("youtube", "dQw4w9WgXcQ", "720p")
+
+        telegram_state.fail(
+            "sendVideo", 400, "Bad Request: wrong file identifier/HTTP URL specified"
+        )
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=tg_id))
+
+        assert not await container.cache.lookup_group("youtube", "dQw4w9WgXcQ", "720p"), (
+            "yaroqsiz `file_id` keshda qoldi — media umrbod buzuq bo'lardi"
+        )
+
+    async def test_the_user_is_offered_a_retry(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Kesh tozalangach qayta urinish HAQIQATAN yordam beradi."""
+        import json
+
+        tg_id = USER + 10
+        await _cached(container, tg_id)
+        telegram_state.fail(
+            "sendVideo", 400, "Bad Request: wrong file identifier/HTTP URL specified"
+        )
+
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=tg_id))
+
+        targets: list[str] = []
+        for message in telegram_state.messages_to(tg_id):
+            markup = message.payload.get("reply_markup")
+            if not markup:
+                continue
+            data = json.loads(markup) if isinstance(markup, str) else markup
+            targets += [b.get("callback_data", "") for row in data["inline_keyboard"] for b in row]
+
+        assert any(t.startswith("retry:") for t in targets), (
+            f"qayta urinish tugmasi yo'q: {targets}"
+        )

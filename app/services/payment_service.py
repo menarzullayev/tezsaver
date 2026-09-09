@@ -377,7 +377,13 @@ class PaymentService:
         return list(rows)
 
     async def by_external_id(self, external_id: str) -> Payment | None:
-        """Tashqi tizim identifikatori bo'yicha topadi (Click/Payme callback)."""
+        """Tashqi tizim identifikatori bo'yicha topadi.
+
+        Click/Payme callback'i uchun. Ular hali ulanmagan (`CLAUDE.md`
+        dagi "Hali yo'q" ro'yxati), shuning uchun bu metodni hozircha
+        faqat testlar chaqiradi — `vulture` ruxsat ro'yxatidagi yozuv
+        ham shu sababdan.
+        """
         async with self._session_factory() as session:
             return (
                 await session.execute(select(Payment).where(Payment.external_id == external_id))

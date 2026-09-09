@@ -40,7 +40,7 @@ from redis.exceptions import RedisError
 
 from app.config.registry import PLATFORM_LABELS
 from app.core.container import Container
-from app.core.errors import DailyLimitReachedError, TezSaverError
+from app.core.errors import DailyLimitReachedError, ExtractorError, TezSaverError
 from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
 from app.i18n.translator import BoundTranslator
 from app.keyboards.common import gate_keyboard, quality_keyboard
@@ -837,6 +837,33 @@ async def _run_download(
             quality=quality,
             paid_stars=paid_stars,
         )
+    except TelegramBadRequest as exc:
+        if not _is_stale_file_id(exc):
+            raise
+        # Kesh yozuvi o'chiriladi, aks holda bu media umrbod buzuq
+        # qolardi: keyingi har bir so'rov o'sha yaroqsiz `file_id` ni
+        # yuborib, o'sha xatoni olardi. `cache.invalidate()` aynan shu
+        # uchun yozilgan edi va 2026-09-10 gacha hech kim chaqirmasdi.
+        removed = await container.cache.invalidate(parsed.platform, parsed.media_id, quality)
+        logger.warning(
+            "Keshdagi file_id yaroqsiz ({} yozuv o'chirildi): {}", removed, parsed.canonical_url
+        )
+        await container.limits.refund_daily(user.tg_id)
+        await container.downloads.mark_undelivered(
+            result.download_id, error_key="error.extract_failed"
+        )
+        # Xato `retriable` — foydalanuvchi qayta urinish tugmasini oladi,
+        # kesh esa endi bo'sh, ya'ni fayl yangidan yuklanadi.
+        await _fail(
+            notice,
+            container,
+            user,
+            t,
+            ExtractorError("keshdagi file_id yaroqsiz", url=parsed.original_url),
+            url=parsed.original_url,
+            quality=quality,
+        )
+        return False
     except TelegramRetryAfter as exc:
         # Urinishlar tugadi. Bu yerda tutilmasa istisno yuqoriga chiqib
         # ketardi va foydalanuvchi "yuklanmoqda" holatida qotib qolardi —
@@ -1082,6 +1109,27 @@ def _cache_meta(item: DownloadResult) -> _CacheMeta:
         "thumbnail_url": item.thumbnail_url,
         "view_count": item.view_count,
     }
+
+
+#: Telegram keshdagi `file_id` ni rad etganda beradigan xabarlar.
+#:
+#: `file_id` abadiy emas: fayl Telegram serveridan yo'qolishi yoki
+#: identifikator yaroqsiz bo'lib qolishi mumkin. Bunday yozuv keshda
+#: qolsa, o'sha media UMRBOD buzuq bo'ladi — har so'rovda o'sha xato
+#: qaytadi va hech narsa uni tuzatmaydi.
+_STALE_FILE_ID = (
+    "wrong file identifier",
+    "wrong remote file identifier",
+    "file_id",
+    "file is temporarily unavailable",
+    "file reference expired",
+)
+
+
+def _is_stale_file_id(exc: TelegramBadRequest) -> bool:
+    """Xato keshdagi `file_id` eskirganini bildiradimi?"""
+    message = str(exc).lower()
+    return any(sign in message for sign in _STALE_FILE_ID)
 
 
 async def _send_with_retry(call: Callable[[], Awaitable[_T]], *, attempts: int) -> _T:
