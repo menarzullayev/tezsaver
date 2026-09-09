@@ -119,6 +119,15 @@ class DownloadedFile:
         """Fayl audiomi?"""
         return self.ext in ("mp3", "m4a", "opus", "ogg", "wav", "aac")
 
+    @property
+    def is_photo(self) -> bool:
+        """Fayl rasmmi?
+
+        Pinterest pinlarining ko'pi va Instagram postlarining bir qismi
+        videosiz keladi — ular rasm sifatida yuboriladi.
+        """
+        return self.ext in ("jpg", "jpeg", "png", "webp")
+
 
 #: Telegram'ning rasmiy Bot API'si yuklamani shu chegarada to'xtatadi (MB).
 #: Lokal Bot API serveri (ADR-004) bu chegarani 2000 MB gacha ko'taradi.
@@ -459,7 +468,14 @@ class Extractor:
             # Shuning uchun u faqat sonni yozadi va Telegram'ga hech narsa
             # yubormaydi — xabarni async tomondagi puls yangilaydi.
             options["progress_hooks"] = [_progress_hook(on_progress)]
-        raw = await asyncio.to_thread(self._extract_info, url, options, download=True)
+        try:
+            raw = await asyncio.to_thread(self._extract_info, url, options, download=True)
+        except ExtractorError as exc:
+            # "No video formats found" — pin yoki post videosiz. Rasmni
+            # olishga urinamiz: Pinterest'da rasm pinlari videodan ko'p.
+            if "no video formats" not in str(exc).lower():
+                raise
+            return [await self._download_photo(url, platform=platform)]
 
         max_bytes = await self._max_bytes()
         paths = self._resolve_paths(raw)
@@ -504,6 +520,47 @@ class Extractor:
         if not results:
             raise MediaTooLargeError("barcha fayllar juda katta", limit=max_bytes, url=url)
         return [self._with_cover(await self._with_dimensions(item)) for item in results]
+
+    async def _download_photo(self, url: str, *, platform: str) -> DownloadedFile:
+        """Videosiz postdan rasmni oladi.
+
+        yt-dlp format topmasa ham metadata beradi, ichida original o'lchamli
+        rasm manzili bo'ladi. Rasmni ham yt-dlp yozadi (`writethumbnail`),
+        ya'ni taqlid va sarlavhalar boshqa yuklashlar bilan bir xil yo'ldan
+        o'tadi — CDN'lar `httpx` so'rovini rad etardi.
+        """
+        options = await self.build_options(platform=platform, quality="720p", for_probe=True)
+        options |= {
+            "writethumbnail": True,
+            "ignore_no_formats_error": True,
+            "skip_download": True,
+            "postprocessors": [
+                {"key": "FFmpegThumbnailsConvertor", "format": "jpg", "when": "before_dl"}
+            ],
+        }
+        raw = await asyncio.to_thread(self._extract_info, url, options, download=True)
+
+        images = sorted(self._download_dir.glob(f"{raw.get('id', '*')}*.jpg"))
+        if not images:
+            raise MediaNotFoundError("rasm topilmadi", url=url)
+
+        image = images[0]
+        size = image.stat().st_size
+        if size > await self._max_bytes():
+            raise MediaTooLargeError(
+                "rasm juda katta", size=size, limit=await self._max_bytes(), url=url
+            )
+
+        return DownloadedFile(
+            path=image,
+            size=size,
+            ext="jpg",
+            title=str(raw.get("title") or image.stem),
+            duration_s=None,
+            width=_as_int(raw.get("width")),
+            height=_as_int(raw.get("height")),
+            **_metadata_fields(raw),
+        )
 
     @staticmethod
     def _with_cover(item: DownloadedFile) -> DownloadedFile:

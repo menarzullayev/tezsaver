@@ -699,3 +699,23 @@ class TestVideoCover:
         song = tmp_path / "muqovasiz.mp3"
         song.write_bytes(b"id3")
         assert extractor._with_cover(TestDimensionBackfill._file(song)).cover_path is None
+
+
+class TestPhotoDetection:
+    """Videosiz post rasm sifatida yuborilishi kerak.
+
+    Pinterest pinlarining ko'pi va Instagram postlarining bir qismi
+    videosiz keladi. Ilgari ular "video format topilmadi" xatosini berardi
+    va foydalanuvchi hech narsa olmasdi, holbuki `platform.pinterest`
+    "video va rasm" deb va'da qilardi.
+    """
+
+    @pytest.mark.parametrize("ext", ["jpg", "jpeg", "png", "webp"])
+    def test_image_extensions_are_photos(self, ext: str, tmp_path: Path) -> None:
+        item = TestDimensionBackfill._file(tmp_path / f"rasm.{ext}")
+        assert item.is_photo is True
+        assert item.is_audio is False
+
+    @pytest.mark.parametrize("ext", ["mp4", "mkv", "mp3"])
+    def test_other_extensions_are_not_photos(self, ext: str, tmp_path: Path) -> None:
+        assert TestDimensionBackfill._file(tmp_path / f"fayl.{ext}").is_photo is False

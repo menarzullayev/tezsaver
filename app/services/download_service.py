@@ -31,7 +31,7 @@ from app.models.media import Download, DownloadStatus, MediaCache
 from app.models.user import User
 from app.services import url_parser
 from app.services.cache_service import CacheService
-from app.services.extractor import Extractor
+from app.services.extractor import DownloadedFile, Extractor
 from app.services.gate_service import GateChannel, GateService
 from app.services.limit_service import LimitService
 from app.services.settings_service import SettingsService
@@ -104,6 +104,17 @@ class DownloadBatch:
     def title(self) -> str:
         """Guruhning umumiy sarlavhasi (birinchi elementdan)."""
         return self.items[0].title if self.items else ""
+
+
+def _media_type(item: DownloadedFile) -> str:
+    """Telegram uchun media turi.
+
+    Rasm alohida: Pinterest pinlarining ko'pi va Instagram postlarining bir
+    qismi videosiz keladi, ularni video sifatida yuborish xato beradi.
+    """
+    if item.is_audio:
+        return "audio"
+    return "photo" if item.is_photo else "video"
 
 
 class DownloadService:
@@ -312,7 +323,7 @@ class DownloadService:
                     title=item.title,
                     size=item.size,
                     duration_s=item.duration_s,
-                    media_type="audio" if item.is_audio else "video",
+                    media_type=_media_type(item),
                     item_index=index,
                     width=item.width,
                     height=item.height,
