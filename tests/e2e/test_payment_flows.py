@@ -222,19 +222,28 @@ class TestP2PFlow:
         assert user is not None
         assert await container.users.is_pro(user.id) is False
 
-    async def test_non_photo_message_is_asked_again(
+    async def test_the_bot_still_works_while_a_receipt_is_pending(
         self,
         dispatcher: Dispatcher,
         bot: Bot,
         container: Container,
         telegram_state: TelegramState,
     ) -> None:
+        """Chek kutish holati boshqa hech narsani yutmasligi kerak.
+
+        Ilgari u FILTRSIZ ro'yxatdan o'tgan edi: `/start`, `/tarix` va oddiy
+        havola ham "chek suratini yuboring" javobini olardi va bot
+        foydalanuvchi uchun butunlay ishlamay qolardi — chiqish yo'li yo'q.
+        """
         await container.settings.set("payments.p2p_card_number", "8600 1111")
         await dispatcher.feed_update(bot, make_callback("pro:p2p", tg_id=USER))
         telegram_state.sent.clear()
 
-        await dispatcher.feed_update(bot, make_message("to'ladim", tg_id=USER))
-        assert any("chek suratini" in t.lower() for t in _texts(telegram_state, USER))
+        await dispatcher.feed_update(bot, make_message("/tarix", tg_id=USER))
+
+        answers = _texts(telegram_state, USER)
+        assert answers, "javob yo'q"
+        assert not any("chek suratini" in a.lower() for a in answers), answers
 
 
 class TestAdminQueue:

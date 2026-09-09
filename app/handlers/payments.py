@@ -14,6 +14,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
+    InlineKeyboardMarkup,
     LabeledPrice,
     Message,
     PreCheckoutQuery,
@@ -194,14 +195,32 @@ async def start_p2p_payment(
                 amount=f"{price.uzs:,}".replace(",", " "),
             ),
             parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [InlineKeyboardButton(text=t("common.cancel"), callback_data="pay:cancel")]
+                ]
+            ),
         )
     await callback.answer()
+
+
+async def cancel_receipt(callback: CallbackQuery, state: FSMContext, t: BoundTranslator) -> None:
+    """Chek kutishdan voz kechish."""
+    await state.clear()
+    if isinstance(callback.message, Message):
+        await callback.message.edit_reply_markup(reply_markup=None)
+    await callback.answer(t("settings.saved"))
 
 
 async def receive_receipt(
     message: Message, state: FSMContext, container: Container, t: BoundTranslator
 ) -> None:
-    """Chek suratini qabul qilib, admin ko'rigiga yuboradi."""
+    """Chek suratini qabul qilib, admin ko'rigiga yuboradi.
+
+    Hujjat sifatida yuborilgan chek ham shu yerga tushadi — odamlar
+    ko'pincha shunday qiladi — va surat so'raladi. Boshqa har qanday xabar
+    bu handler'ga umuman yetib kelmaydi: u oddiy yo'l bilan ishlanadi.
+    """
     if not message.photo:
         await message.answer(t("pay.receipt_expected"))
         return
@@ -431,5 +450,9 @@ def build_router() -> Router:
     router.message.register(refund_payment, Command("qaytarish"))
     router.pre_checkout_query.register(confirm_pre_checkout)
     router.message.register(handle_successful_payment, F.successful_payment)
-    router.message.register(receive_receipt, PaymentStates.waiting_receipt)
+    # Faqat media: aks holda holat HAMMA narsani yutardi. `/start`, `/tarix`
+    # va oddiy havola ham "chek suratini yuboring" javobini olardi va bot
+    # foydalanuvchi uchun butunlay ishlamay qolardi — chiqish yo'li yo'q edi.
+    router.message.register(receive_receipt, PaymentStates.waiting_receipt, F.photo | F.document)
+    router.callback_query.register(cancel_receipt, F.data == "pay:cancel")
     return router
