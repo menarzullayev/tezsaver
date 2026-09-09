@@ -461,11 +461,19 @@ class Extractor:
             options["progress_hooks"] = [_progress_hook(on_progress)]
         raw = await asyncio.to_thread(self._extract_info, url, options, download=True)
 
+        max_bytes = await self._max_bytes()
         paths = self._resolve_paths(raw)
         if not paths:
+            # yt-dlp `max_filesize` dan oshgan faylni JIMGINA o'tkazib
+            # yuboradi: xato ham bermaydi, fayl ham yozmaydi. Uni "fayl
+            # topilmadi" deb umumiy xatoga aylantirish foydalanuvchiga
+            # "havolani tekshiring" va ishlamaydigan "qayta urinish"
+            # tugmasini berardi — havola joyida, fayl chegaradan katta.
+            estimate = _known_size(raw)
+            if estimate and estimate > max_bytes:
+                raise MediaTooLargeError("fayl juda katta", size=estimate, limit=max_bytes, url=url)
             raise ExtractorError("yuklangan fayl topilmadi", url=url)
 
-        max_bytes = await self._max_bytes()
         metas = self._entry_meta(raw)
 
         results: list[DownloadedFile] = []
