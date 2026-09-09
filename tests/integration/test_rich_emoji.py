@@ -15,7 +15,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from app.i18n.custom_emoji import decorate, icon_id
+from app.i18n.custom_emoji import decorate, icon_id, split_icon
 from app.middlewares.rich_emoji import RichEmojiMiddleware
 from app.services.settings_service import SettingsService
 from tests.support.telegram_server import TelegramState
@@ -71,6 +71,20 @@ class TestLookup:
 
         assert out.count("<tg-emoji") == 2, out
         assert f'emoji-id="{icon_id("⭐")}"' in out, out
+
+    def test_an_emoji_only_label_keeps_its_text(self) -> None:
+        """Faqat emojidan iborat tugma matnsiz qolmasligi kerak.
+
+        Emojini ikonka maydoniga ko'chirsak matn bo'sh qoladi va Telegram
+        butun so'rovni rad etadi: "inline keyboard button text must be
+        non-empty". Admin panelidagi `✏️` va `↩️` tugmalari aynan shunday
+        edi — jonli muhitda har bir sozlama ekrani ochilmasdi, testlar esa
+        o'tardi, chunki soxta server buni tekshirmasdi.
+        """
+        for label in ("✏️", "↩️", "⭐"):
+            text, cid = split_icon(label)
+            assert text == label, label
+            assert cid is None, label
 
     def test_flags_survive_as_one_unit(self) -> None:
         """Bayroq ikki kod nuqtasi — bo'lib yuborilsa ikkita harf chiqardi."""

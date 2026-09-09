@@ -165,11 +165,19 @@ def split_icon(label: str) -> tuple[str, str | None]:
 
     Tugmada `<tg-emoji>` ishlamaydi — u yerda entity yo'q. Telegram buning
     o'rniga alohida maydon beradi, ya'ni emoji matndan olib tashlanadi.
+
+    Yorliq FAQAT emojidan iborat bo'lsa u tegilmaydi. Aks holda matn bo'sh
+    qolardi va Telegram butun so'rovni rad etardi: "inline keyboard button
+    text must be non-empty". Admin panelidagi `✏️` va `↩️` tugmalari aynan
+    shunday edi va har bir sozlama ekrani ochilmasdi.
     """
     match = _PATTERN.match(label)
     if match is None:
         return label, None
+    rest = label[match.end() :].lstrip()
+    if not rest:
+        return label, None
     cid, _ = _resolve(match.group(0))
     if cid is None:
         return label, None
-    return label[match.end() :].lstrip(), cid
+    return rest, cid

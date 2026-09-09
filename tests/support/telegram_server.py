@@ -189,6 +189,16 @@ async def _handle(request: web.Request) -> web.Response:
             {"ok": False, "error_code": code, "description": description}, status=code
         )
 
+    if _empty_button(payload):
+        return web.json_response(
+            {
+                "ok": False,
+                "error_code": 400,
+                "description": "Bad Request: inline keyboard button text must be non-empty",
+            },
+            status=400,
+        )
+
     result = _dispatch(state, method, payload)
     if result is None:
         return web.json_response(
@@ -196,6 +206,31 @@ async def _handle(request: web.Request) -> web.Response:
             status=404,
         )
     return web.json_response({"ok": True, "result": result})
+
+
+def _empty_button(payload: dict[str, Any]) -> bool:
+    """Bo'sh matnli tugma bormi?
+
+    Haqiqiy Telegram bunday so'rovni butunlay rad etadi. Bu server uni
+    qabul qilardi va shu sababli jiddiy nuqson testlardan o'tib ketdi:
+    `RichEmojiMiddleware` faqat emojidan iborat yorliqni ikonkaga ko'chirib,
+    matnni bo'shatardi — admin panelidagi HAR BIR sozlama ekrani jonli
+    muhitda ochilmasdi, testlar esa yashil edi.
+    """
+    markup = payload.get("reply_markup")
+    if isinstance(markup, str):
+        try:
+            markup = json.loads(markup)
+        except ValueError:
+            return False
+    if not isinstance(markup, dict):
+        return False
+    rows = markup.get("inline_keyboard") or markup.get("keyboard") or []
+    for row in rows:
+        for button in row:
+            if isinstance(button, dict) and not str(button.get("text", "")).strip():
+                return True
+    return False
 
 
 def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any:
