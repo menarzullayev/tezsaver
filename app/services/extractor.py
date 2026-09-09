@@ -404,12 +404,20 @@ class Extractor:
         options = await self.build_options(platform=platform, quality=quality)
         raw = await asyncio.to_thread(self._extract_info, url, options, download=True)
 
+        max_bytes = await self._max_bytes()
         path = self._resolve_path(raw)
         if path is None or not path.exists():
+            # yt-dlp `max_filesize` dan oshgan faylni JIMGINA o'tkazib
+            # yuboradi: xato ham bermaydi, fayl ham yozmaydi. Bu yerda uni
+            # "fayl topilmadi" deb umumiy xatoga aylantirish foydalanuvchiga
+            # "havolani tekshiring" va ishlamaydigan "qayta urinish" tugmasini
+            # berardi — havola joyida, fayl esa shunchaki chegaradan katta.
+            estimate = _known_size(raw)
+            if estimate and estimate > max_bytes:
+                raise MediaTooLargeError("fayl juda katta", size=estimate, limit=max_bytes, url=url)
             raise ExtractorError("yuklangan fayl topilmadi", url=url)
 
         size = path.stat().st_size
-        max_bytes = await self._max_bytes()
         if size > max_bytes:
             path.unlink(missing_ok=True)
             raise MediaTooLargeError("fayl juda katta", size=size, limit=max_bytes, url=url)
@@ -663,6 +671,25 @@ async def available_impersonate_targets() -> int:
             return 0
 
     return await asyncio.to_thread(_count)
+
+
+def _known_size(raw: dict[str, Any]) -> int | None:
+    """yt-dlp bergan ma'lumotdan fayl hajmini taxmin qiladi.
+
+    Yuklash o'tkazib yuborilganda ham format ma'lumoti qoladi, ya'ni
+    "qancha katta edi" degan savolga javob bor.
+    """
+    candidates: list[Any] = list(raw.get("requested_downloads") or [])
+    candidates.append(raw)
+    candidates.extend(raw.get("requested_formats") or [])
+    sizes = [
+        int(value)
+        for item in candidates
+        if isinstance(item, dict)
+        for key in ("filesize", "filesize_approx")
+        if (value := item.get(key))
+    ]
+    return max(sizes) if sizes else None
 
 
 def available_qualities(info: MediaInfo, offered: list[str]) -> list[str]:
