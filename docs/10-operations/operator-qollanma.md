@@ -170,3 +170,24 @@ keshlanadi: bazaga qo'ldan yozilgan o'zgarish bot qayta ishga
 tushmaguncha ta'sir qilmaydi. `service.use_worker` yoqilgan bo'lsa worker
 ham alohida jarayon — u ham panel orqali kiritilgan o'zgarishni darhol
 ko'rmaydi, qayta ishga tushirish kerak.
+
+## Huquqiy sahifalarni yangilash
+
+Maxfiylik siyosati va foydalanish shartlari Telegraph'da, ikkalasi ham
+`TezSaver` akkauntida:
+
+* [Maxfiylik siyosati](https://telegra.ph/TezSaver-Bot--Maxfiylik-siyosati-09-07)
+* [Foydalanish shartlari](https://telegra.ph/TezSaver-Bot--Foydalanish-shartlari-09-08)
+
+Manba matn repozitoriyda: [`docs/privacy-policy.md`](../privacy-policy.md) va
+[`docs/terms-of-service.md`](../terms-of-service.md) — to'rt tilda, bitta
+sahifada.
+
+Sahifalarni **faqat** `access_token` bilan tahrirlash mumkin; u
+`~/.config/tezsaver/telegraph.json` (rejim 600) da. Token yo'qolsa sahifa
+abadiy o'zgarmas qoladi va yangi havolani `legal.privacy_url`,
+`legal.terms_url`, BotFather va shartlar matnining 9-bandida almashtirish
+kerak bo'ladi.
+
+Markdown'dan Telegraph tugunlariga aylantirish: `h1`/`h2` qo'llanmaydi,
+`h3`/`h4` ga tushiriladi; ichki langarlar (`<a name=…>`) tashlanadi.
