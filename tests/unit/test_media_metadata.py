@@ -62,3 +62,16 @@ def test_truncate_description() -> None:
     escaped = truncate_description("<script>")
     assert escaped is not None
     assert "&lt;" in escaped
+
+
+def test_a_numeric_id_is_not_a_handle() -> None:
+    """VK, Facebook va Instagram `uploader_id` da raqam beradi.
+
+    Unga `@` qo'shilsa caption'da `@-22822305` chiqardi — uchala
+    platformada ham kuzatilgan. Raqam handle emas, ko'rinadigan nom
+    ishlatiladi.
+    """
+    assert format_channel_label("VK Zvonki", "-22822305") == "VK Zvonki"
+    assert format_channel_label("Meta", "100064860875397") == "Meta"
+    assert format_channel_label("jawed", "@jawed") == "@jawed"
+    assert format_channel_label("Nom", "handle_uz") == "@handle_uz"

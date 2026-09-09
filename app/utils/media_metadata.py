@@ -22,12 +22,20 @@ def format_view_count(count: int | None) -> str | None:
 
 
 def format_channel_label(uploader: str | None, uploader_id: str | None) -> str | None:
-    """Kanal/muallif qatorini HTML-ekranlangan holda qaytaradi."""
+    """Kanal/muallif qatorini HTML-ekranlangan holda qaytaradi.
+
+    `uploader_id` har doim ham handle emas: VK guruh raqamini beradi
+    (`-22822305`), Facebook sahifa raqamini, Instagram esa hisob raqamini.
+    Ularga `@` qo'shilsa caption'da `@-22822305` kabi ma'nosiz narsa
+    chiqadi — kuzatilgan, uchala platformada ham. Faqat raqamdan iborat
+    qiymat handle emas, ko'rinadigan nomga tushamiz.
+    """
     if uploader_id:
         handle = uploader_id.strip()
         if handle.startswith("@"):
             return html.escape(handle, quote=False)
-        if not handle.startswith("UC") and len(handle) <= 64:
+        numeric = handle.lstrip("-").isdigit()
+        if not numeric and not handle.startswith("UC") and len(handle) <= 64:
             return html.escape(f"@{handle}", quote=False)
     if uploader:
         return html.escape(uploader.strip(), quote=False)
