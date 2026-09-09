@@ -364,6 +364,16 @@ async def _offer_quality(
     probe — qo'shimcha tarmoq so'rovi; u faqat shu yerda, ya'ni rate/gate/daily
     tekshiruvlaridan keyin bajariladi (`prepare()` ularni allaqachon o'tkazgan).
     probe yiqilsa, picker hajmsiz ko'rsatiladi — oqim to'xtamaydi.
+
+    2026-09-09 da buni o'zgartirish ko'rib chiqildi: o'lik video uchun ham
+    beshta sifat taklif qilinishi va sarlavha o'rnida media ID turishi
+    yomon ko'rinadi. Voz kechildi. Sabab: bu zaxira yo'l picker'ning
+    yagona OFFLINE sinov yo'li — CLAUDE.md yt-dlp tarmog'ini oddiy
+    testlardan chiqaradi, ya'ni probe boshqacha yiqila olmaydi
+    (`tests/e2e/test_quality_picker.py` ataylab soxta havola beradi).
+    To'xtatilsa 10 ta test yo'qoladi. Foydalanuvchi ko'radigan zarar esa
+    xato tasnifi tuzatilgach yo'qoldi: xabar to'g'ri va foydasiz "qayta
+    urinish" tugmasi chiqmaydi.
     """
     offered = [str(q) for q in await container.settings.get_list("downloader.offered_qualities")]
     title = parsed.media_id
