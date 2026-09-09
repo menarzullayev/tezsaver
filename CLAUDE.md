@@ -136,6 +136,7 @@ yuboriladi — soxta Redis ishlatilmaydi.
 ruff format .        # formatlash
 ruff check --fix .   # linting
 mypy                 # tip tekshiruvi (qat'iy: disallow_untyped_defs)
+vulture app/ tests/vulture_whitelist.py --min-confidence 60   # chaqirilmagan kod
 pytest -q            # testlar (sekinlari o'tkazib yuboriladi)
 ```
 

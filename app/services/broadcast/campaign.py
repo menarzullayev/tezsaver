@@ -27,7 +27,6 @@ from app.services.broadcast.segment import (
     Segment,
     audience_count,
     audience_page,
-    audience_query,
 )
 from app.services.settings_service import SettingsService
 
@@ -255,13 +254,6 @@ class BroadcastCampaignService:
             await session.commit()
             await session.refresh(trigger)
             return trigger
-
-    async def audience_for_campaign(
-        self, campaign: BroadcastCampaign
-    ) -> list[tuple[int, int, User]]:
-        segment = Segment.from_json(campaign.segment_json)
-        async with self._session_factory() as session:
-            return await audience_query(session, segment, include_pro=campaign.include_pro)
 
     async def audience_size(self, campaign: BroadcastCampaign) -> int:
         """Auditoriya hajmi — ro'yxatni yuklamasdan."""

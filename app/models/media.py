@@ -31,6 +31,11 @@ class DownloadStatus(StrEnum):
     RUNNING = "running"
     DONE = "done"
     FAILED = "failed"
+    #: Fayl yuklab olindi, lekin foydalanuvchiga YETIB BORMADI (Telegram
+    #: yuborishni rad etdi). `done` deb sanash statistikani yolg'onchi
+    #: qilardi: panel muvaffaqiyat ko'rsatardi, odam esa hech narsa
+    #: olmagan bo'lardi.
+    UNDELIVERED = "undelivered"
     CANCELLED = "cancelled"
 
 

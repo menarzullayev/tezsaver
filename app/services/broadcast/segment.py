@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, TypeVar
@@ -101,35 +100,12 @@ async def audience_query(
     """Segment bo'yicha `(user_id, tg_id, user)` ro'yxati.
 
     HAMMASINI xotiraga yuklaydi. Bir million foydalanuvchida bu 3 GB
-    (o'lchangan), shuning uchun tarqatish sikli `audience_batches` dan
-    foydalanadi; bu funksiya ko'rib chiqish va testlar uchun qoladi.
+    (o'lchangan), shuning uchun tarqatish sikli `audience_page` dan
+    sahifa-sahifa o'qiydi; bu funksiya ko'rib chiqish va testlar uchun
+    qoladi.
     """
     rows = (await session.execute(audience_stmt(segment, include_pro=include_pro, now=now))).all()
     return [(int(uid), int(tgid), user) for uid, tgid, user in rows]
-
-
-async def audience_batches(
-    session: AsyncSession,
-    segment: Segment,
-    *,
-    include_pro: bool = False,
-    now: datetime | None = None,
-    size: int = 1000,
-) -> AsyncIterator[list[tuple[int, int, User]]]:
-    """Auditoriyani bo'lak-bo'lak beradi — xotira auditoriyaga bog'liq emas.
-
-    Kalit bo'yicha sahifalash (`id > oxirgi`) ishlatiladi: `OFFSET` million
-    qatorda har sahifada sekinlashib boradi.
-    """
-    last = 0
-    while True:
-        page = await audience_page(
-            session, segment, include_pro=include_pro, now=now, after=last, size=size
-        )
-        if not page:
-            return
-        yield page
-        last = page[-1][0]
 
 
 async def audience_page(

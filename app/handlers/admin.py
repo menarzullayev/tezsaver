@@ -295,7 +295,9 @@ async def show_stats(
         f"Jami: <b>{overview.downloads_total}</b>",
         f"Kuniga o'rtacha: <b>{overview.downloads_per_day:.1f}</b>",
         f"Muvaffaqiyat: <b>{overview.success_rate:.0%}</b> · "
-        f"xato: <b>{overview.downloads_failed}</b>{_top_errors(overview.top_errors)}",
+        f"xato: <b>{overview.downloads_failed}</b> · "
+        f"yetkazilmadi: <b>{overview.downloads_undelivered}</b>"
+        f"{_top_errors(overview.top_errors)}",
         "",
         "💰 <b>Daromad</b>",
         f"Stars balansi: <b>{await _star_balance(callback)}</b>",

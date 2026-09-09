@@ -12,7 +12,18 @@ line-length = 100
 target-version = "py311"
 # `analysis_reports/` mashina tomonidan generatsiya qilingan matn fayllari.
 # `.venv` va kesh papkalari ham tekshirilmaydi.
-extend-exclude = [".venv", "analysis_reports", "cache", "data", "logs"]
+#
+# `vulture_whitelist.py` — `vulture --make-whitelist` chiqargan fayl. U
+# ataylab e'lon qilinmagan nomlarga murojaat qiladigan ifodalardan iborat
+# (`F821`, `B018`), ya'ni uni linting qilish ma'nosiz.
+extend-exclude = [
+    ".venv",
+    "analysis_reports",
+    "cache",
+    "data",
+    "logs",
+    "tests/vulture_whitelist.py",
+]
 
 [tool.ruff.lint]
 select = [
@@ -56,7 +67,7 @@ warn_unused_ignores = true
 disallow_untyped_defs = true
 no_implicit_optional = true
 show_error_codes = true
-exclude = "^(\\.venv|analysis_reports)/"
+exclude = "^(\\.venv/|analysis_reports/|tests/vulture_whitelist\\.py$)"
 
 # Tashqi kutubxonalarda tip annotatsiyalari to'liq emas.
 [[tool.mypy.overrides]]

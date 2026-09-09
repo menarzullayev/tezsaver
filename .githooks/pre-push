@@ -54,6 +54,11 @@ echo "pre-push: darvozalar ishlamoqda…"
 "$PY/ruff" check . || fail "ruff check"
 "$PY/mypy" >/dev/null 2>&1 || { "$PY/mypy"; fail "mypy"; }
 
+# Chaqirilmagan kod. Ruxsat ro'yxati `tests/vulture_whitelist.py` da —
+# u ham skanerga beriladi, aks holda undagi nomlarning o'zi "o'lik"
+# bo'lib ko'rinardi.
+"$PY/vulture" app/ tests/vulture_whitelist.py --min-confidence 60 || fail "vulture"
+
 # Sekin va tarmoqli testlar bu yerda ishlamaydi — ular haftalik CI'da.
 #
 # `< /dev/null`: git hook'ga ref'larni stdin orqali beradi. Darvoza

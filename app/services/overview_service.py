@@ -43,6 +43,8 @@ class AdminOverview:
     peak_hours: dict[int, int]
     #: Muvaffaqiyatsiz yuklashlar soni (butun tarix).
     downloads_failed: int
+    #: Yuklab olingan, lekin foydalanuvchiga yetib bormagan fayllar.
+    downloads_undelivered: int
     #: Eng ko'p uchragan xato kalitlari: kalit -> soni.
     top_errors: dict[str, int]
 
@@ -58,7 +60,7 @@ class AdminOverview:
         Urinish bo'lmasa 1.0 qaytadi: nol bo'linish o'rniga "hammasi joyida"
         deyish panelda tushunarliroq.
         """
-        attempts = self.downloads_total + self.downloads_failed
+        attempts = self.downloads_total + self.downloads_failed + self.downloads_undelivered
         return self.downloads_total / attempts if attempts else 1.0
 
 
@@ -140,12 +142,15 @@ class OverviewService:
                 # muvaffaqiyatlilarni sanardi, ya'ni butunlay buzilgan
                 # platforma ham ko'rsatkichlarda ko'rinmasdi.
                 downloads_failed=await count(Download, Download.status == DownloadStatus.FAILED),
+                downloads_undelivered=await count(
+                    Download, Download.status == DownloadStatus.UNDELIVERED
+                ),
                 top_errors={
                     str(key): int(number)
                     for key, number in await self._counted(
                         session,
                         Download.error_key,
-                        Download.status == DownloadStatus.FAILED,
+                        Download.status.in_([DownloadStatus.FAILED, DownloadStatus.UNDELIVERED]),
                         Download.error_key.is_not(None),
                         limit=3,
                     )

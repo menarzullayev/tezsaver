@@ -845,6 +845,7 @@ async def _run_download(
             "Tezlik chegarasi yengib bo'lmadi ({}s): {}", exc.retry_after, parsed.media_id
         )
         await container.limits.refund_daily(user.tg_id)
+        await container.downloads.mark_undelivered(result.download_id, error_key="error.bot_busy")
         await _set_notice(notice, t("error.bot_busy"))
         return False
     except Exception:
@@ -854,6 +855,7 @@ async def _run_download(
         # chaqirmasdi, ya'ni olinmagan fayl uchun kunlik hisobdan bittasi
         # yo'qolardi.
         await container.limits.refund_daily(user.tg_id)
+        await container.downloads.mark_undelivered(result.download_id, error_key="error.unknown")
         raise
     return True
 

@@ -606,6 +606,20 @@ class DownloadService:
             await session.flush()
             return int(row.id)
 
+    async def mark_undelivered(self, download_id: int, *, error_key: str) -> None:
+        """Yuklab olingan, lekin yetkazilmagan faylni belgilaydi.
+
+        `execute()` yozuvni `done` qiladi — fayl tayyor bo'lgani uchun.
+        Yuborish esa handler'da, keyin bo'ladi; u yiqilsa yozuv `done`
+        bo'lib qolardi va panel odam olmagan faylni muvaffaqiyat deb
+        sanardi. 2026-09-10 da shu aniqlandi.
+        """
+        async with session_scope(self._session_factory) as session:
+            row = await session.get(Download, download_id)
+            if row is not None and row.status == DownloadStatus.DONE:
+                row.status = DownloadStatus.UNDELIVERED
+                row.error_key = error_key
+
     async def _record_finish(
         self,
         *,

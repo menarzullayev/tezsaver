@@ -107,6 +107,33 @@ class TestFloodWaitOnSend:
             f"yetkazilmagan fayl uchun limit yechildi: {status.daily_used}"
         )
 
+    async def test_undelivered_is_not_counted_as_success(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Yetib bormagan fayl statistikada muvaffaqiyat bo'lmasligi kerak.
+
+        `execute()` yozuvni `done` qiladi — fayl tayyor bo'lgani uchun.
+        Yuborish keyin, handler'da bo'ladi. 2026-09-10 gacha u yiqilsa
+        yozuv `done` bo'lib qolardi va panel odam olmagan faylni
+        muvaffaqiyat deb sanardi.
+        """
+        tg_id = USER + 8
+        await _cached(container, tg_id)
+        await container.settings.set("service.send_attempts", 2)
+        telegram_state.flood("sendVideo", retry_after=1, times=5)
+
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=tg_id))
+
+        overview = await container.overview.collect()
+        assert overview.downloads_undelivered == 1, "yetkazilmagan yuklash qayd etilmadi"
+        assert overview.downloads_total == 0, (
+            f"yetib bormagan fayl `done` deb sanaldi: {overview.downloads_total}"
+        )
+
     async def test_attempt_count_comes_from_settings(self, container: Container) -> None:
         """Kodda qattiq yozilgan son bo'lmasin."""
         await container.settings.set("service.send_attempts", 7)

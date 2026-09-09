@@ -139,7 +139,9 @@ class TestBlockedPlatformExplainsItself:
         page = " ".join(
             str(m.payload.get("text") or "") for m in telegram_state.messages_to(7_700_002)
         )
-        assert "⏸" in page
+        # Emoji katalogdan olinadi, qattiq yozilmaydi: premium pack qaysi
+        # belgini beradi degan savol bu testning mavzusi emas.
+        assert CATALOG["uz"]["error.platform_disabled"][0] in page
         assert "platform_note" not in page, "kalit matn bo'lib chiqib ketdi"
 
 

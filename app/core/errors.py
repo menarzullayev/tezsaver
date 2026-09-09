@@ -157,12 +157,6 @@ class BotBusyError(ConcurrencyLimitError):
     message_key = "error.bot_busy"
 
 
-class SubscriptionRequiredError(TezSaverError):
-    """Homiy kanallariga obuna bo'lish talab qilinadi."""
-
-    message_key = "error.subscription_required"
-
-
 class PaymentError(TezSaverError):
     """To'lovni qayta ishlashda xatolik."""
 

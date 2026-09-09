@@ -264,17 +264,27 @@ class TestAudienceIsStreamed:
     """
 
     async def test_every_recipient_appears_exactly_once(self, container: Container) -> None:
-        from app.services.broadcast.segment import Segment, audience_batches, audience_count
+        """Tarqatish HAQIQATAN ishlatadigan yo'l sinaladi.
+
+        Ilgari bu test `audience_batches` ni chaqirardi — u esa
+        2026-09-10 dan keyin hech kim ishlatmaydigan funksiyaga aylandi,
+        ya'ni test o'zidan boshqa hech narsani himoya qilmasdi.
+        """
+        from app.services.broadcast.campaign import BroadcastCampaignService
+        from app.services.broadcast.segment import Segment, audience_count
 
         for i in range(7):
             await container.users.get_or_create(5_500_000 + i)
+        campaigns = BroadcastCampaignService(container.session_factory, container.settings)
+        campaign = await campaigns.create(created_by_tg_id=5_500_000, content_text="salom")
 
         async with container.session_factory() as session:
             total = await audience_count(session, Segment())
-            seen: list[int] = []
-            async for chunk in audience_batches(session, Segment(), size=2):
-                assert len(chunk) <= 2, "bo'lak hajmi buzildi"
-                seen.extend(uid for uid, _, _ in chunk)
+
+        seen: list[int] = []
+        async for chunk in campaigns.audience_chunks(campaign, size=2):
+            assert len(chunk) <= 2, "bo'lak hajmi buzildi"
+            seen.extend(uid for uid, _, _ in chunk)
 
         assert len(seen) == total, (len(seen), total)
         assert len(set(seen)) == len(seen), "takrorlangan qabul qiluvchi"

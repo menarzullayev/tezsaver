@@ -129,6 +129,33 @@ class TestPatternCoversTheCatalogue:
 class TestPlatformCoverage:
     """Platformadagi (catalog + app) barcha emojilar custom_emoji_id oladi."""
 
+    def test_catalog_emojis_are_shown_as_written(self) -> None:
+        """Katalogda yozilgan emoji ekranda ham AYNAN shu bo'lishi kerak.
+
+        `_SUBSTITUTES` premium ekvivalenti yo'q emojini yaqiniga
+        almashtiradi — xabar chiroyli chiqadi, lekin ma'no o'zgarishi
+        mumkin. 2026-09-10 da shu chalg'itdi: caption'ga `\U0001f91d`
+        (hamkorlik) yozilgan edi, foydalanuvchi `\U0001f44d` (ma'qullash)
+        ko'rdi. Endi katalogda darhol ko'rinadigan variant yoziladi, ya'ni
+        kodni o'qigan odam natijani taxmin qilmaydi.
+        """
+        from app.i18n.catalog import CATALOG
+        from app.i18n.custom_emoji import _PATTERN, _resolve
+
+        swapped: dict[str, str] = {}
+        for entries in CATALOG.values():
+            for value in entries.values():
+                for match in _PATTERN.finditer(value):
+                    emoji = match.group(0)
+                    shown = _resolve(emoji)[1]
+                    if shown != emoji:
+                        swapped[emoji] = shown
+
+        assert not swapped, (
+            "katalogdagi emoji ekranda boshqacha ko'rinadi — "
+            f"o'rniga ko'rinadiganini yozing: {swapped}"
+        )
+
     def test_all_catalog_emojis_resolve(self) -> None:
         from app.i18n.catalog import CATALOG
         from app.i18n.custom_emoji import _PATTERN
