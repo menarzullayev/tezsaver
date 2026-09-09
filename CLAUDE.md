@@ -22,6 +22,13 @@ limit = await settings.get_int("limits.free_daily_downloads")
 limit = 10
 ```
 
+**Sozlamani faqat admin panel orqali o'zgartiring.** Qiymatlar jarayon
+ichida keshlanadi va kesh o'sha jarayonning o'z yozuvida yangilanadi.
+Bazaga to'g'ridan-to'g'ri (yoki boshqa jarayondan) yozilgan qiymatni bot
+qayta ishga tushmaguncha ko'rmaydi — 2026-09-09 da shu chalg'itdi.
+`service.use_worker` yoqilsa worker ham alohida jarayon: unga ham shu
+tegishli.
+
 **Yangi tunable qo'shganda:** `registry.py` ga `SettingSpec` qo'shing va
 tamom. Migratsiya kerak emas (jadvalda faqat o'zgartirilganlar saqlanadi),
 admin panelga tegish kerak emas (u reyestrdan quriladi).

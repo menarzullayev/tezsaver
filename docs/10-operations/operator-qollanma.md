@@ -161,3 +161,12 @@ sababini aytadi. Migratsiya yoki ko'chishdan oldin shu yoqiladi.
   (`editMessageMedia` yo'li yoqiladi). Ongli qaror bilan effekt tanlangan.
 - **`limits.max_file_size_mb`** — 2000 dan oshirish foyda bermaydi, Telegram
   shifti (ADR-004).
+
+
+## Sozlamani o'zgartirish
+
+Faqat `/admin` → Sozlamalar orqali. Qiymatlar bot jarayoni ichida
+keshlanadi: bazaga qo'ldan yozilgan o'zgarish bot qayta ishga
+tushmaguncha ta'sir qilmaydi. `service.use_worker` yoqilgan bo'lsa worker
+ham alohida jarayon — u ham panel orqali kiritilgan o'zgarishni darhol
+ko'rmaydi, qayta ishga tushirish kerak.

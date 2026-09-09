@@ -1023,3 +1023,23 @@ class TestStartGroupButton:
             assert any("TezSaverTestBot" in url for url in urls), urls
             return
         pytest.fail("guruhga qo'shish tugmasi topilmadi")
+
+
+class TestEveryLinkIsTaken:
+    """Bitta xabarda bir nechta havola bo'lsa hammasi ishlanadi.
+
+    Ilgari faqat birinchisi olinardi va qolgani jimgina yo'qolardi:
+    foydalanuvchi ikkinchi videosi qayerga ketganini bilmasdi.
+    """
+
+    async def test_two_links_start_two_downloads(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        chat = 910_777
+        await dispatcher.feed_update(
+            bot,
+            make_message("https://youtu.be/aaaaaaaaaaa https://youtu.be/bbbbbbbbbbb", tg_id=chat),
+        )
+
+        # Har bir havola o'z javobini oladi — bitta emas.
+        assert len(telegram_state.messages_to(chat)) >= 2, _texts(telegram_state, chat)

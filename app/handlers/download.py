@@ -74,13 +74,18 @@ async def handle_link(
     qiladi va havola o'sha postning caption'ida keladi.
 
     Guruhda bu handler ishlamaydi — u yerda faqat `/dl <havola>`.
+
+    Xabardagi HAR BIR havola ishlanadi, ketma-ket. Ilgari faqat birinchisi
+    olinardi va qolgani jimgina yo'qolardi. Ketma-ket, chunki har biri
+    kunlik limit va bir vaqtdagi ish chegarasidan alohida o'tadi — ya'ni
+    uzun xabar botni band qilib qo'ymaydi, foydalanuvchining o'z limiti
+    uni to'xtatadi.
     """
     urls = url_parser.find_urls(f"{message.text or ''}\n{message.caption or ''}")
-    if not urls:
-        return
-    await _process_link(
-        message, urls[0], container=container, user=user, is_pro=is_pro, is_admin=is_admin, t=t
-    )
+    for url in urls:
+        await _process_link(
+            message, url, container=container, user=user, is_pro=is_pro, is_admin=is_admin, t=t
+        )
 
 
 async def handle_dl_command(
@@ -103,9 +108,10 @@ async def handle_dl_command(
     if not urls:
         await message.answer(t("group.dl_usage"), parse_mode="HTML")
         return
-    await _process_link(
-        message, urls[0], container=container, user=user, is_pro=is_pro, is_admin=is_admin, t=t
-    )
+    for url in urls:
+        await _process_link(
+            message, url, container=container, user=user, is_pro=is_pro, is_admin=is_admin, t=t
+        )
 
 
 async def _process_link(
@@ -1172,6 +1178,12 @@ async def _send_single(
                 caption=caption,
                 parse_mode="HTML",
                 title=item.title,
+                performer=item.uploader,
+                duration=item.duration_s,
+                # Video muqovasi MP3 uchun ham ishlaydi: Telegram pleerida va
+                # telefon musiqa ro'yxatida ko'rinadi. Ilgari audio muqovasiz
+                # ketardi, holbuki fayl allaqachon yuklab olingan edi.
+                thumbnail=_cover(item),
                 message_effect_id=effect,
             ),
             effect_id=effect_id,

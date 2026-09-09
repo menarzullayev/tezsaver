@@ -121,3 +121,51 @@ class TestPaging:
         callbacks = _callbacks(telegram_state, USER + 3)
         assert not [c for c in callbacks if c.startswith("hist:")]
         assert "/" not in " ".join(_texts(telegram_state, USER + 3)).split("\n")[-1]
+
+
+class TestRepeatsCollapse:
+    """Bir xil media bir marta ko'rinadi.
+
+    Kesh urilishi ham yangi `downloads` yozuvi yaratadi: bitta videoni ikki
+    marta so'ragan odam uni tarixda ikki marta ko'rardi va ro'yxat foydali
+    bo'lish o'rniga takrorga to'lardi.
+    """
+
+    async def test_the_same_media_appears_once(self, container: Container) -> None:
+        user = await container.users.get_or_create(9_900_777)
+        async with container.session_factory() as session:
+            for _ in range(3):
+                session.add(
+                    Download(
+                        user_id=user.id,
+                        platform="youtube",
+                        media_id="same",
+                        source_url="https://youtu.be/same",
+                        quality="720p",
+                        status=DownloadStatus.DONE,
+                    )
+                )
+            await session.commit()
+
+        rows = await container.downloads.history(user.id)
+
+        assert len(rows) == 1, [r.id for r in rows]
+        assert await container.downloads.history_count(user.id) == 1
+
+    async def test_a_different_quality_is_its_own_entry(self, container: Container) -> None:
+        user = await container.users.get_or_create(9_900_778)
+        async with container.session_factory() as session:
+            for quality in ("720p", "audio"):
+                session.add(
+                    Download(
+                        user_id=user.id,
+                        platform="youtube",
+                        media_id="same",
+                        source_url="https://youtu.be/same",
+                        quality=quality,
+                        status=DownloadStatus.DONE,
+                    )
+                )
+            await session.commit()
+
+        assert len(await container.downloads.history(user.id)) == 2

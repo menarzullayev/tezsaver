@@ -10,6 +10,7 @@ from app.core.container import Container
 from app.i18n.catalog import CATALOG
 from app.i18n.translator import BoundTranslator
 from app.keyboards.common import (
+    back_to_settings_keyboard,
     history_keyboard,
     language_keyboard,
     pro_keyboard,
@@ -76,8 +77,11 @@ async def save_quality(
     await container.users.set_quality(user.tg_id, quality or None)
     await callback.answer(t("settings.saved"))
     if isinstance(callback.message, Message):
+        # Tugmasiz ekran o'lik uch: qaytish uchun `/sozlamalar` ni QAYTA
+        # yozish kerak edi. Klaviatura sozlamalar ko'rinishiga qaytaradi.
         await callback.message.edit_text(
-            t("settings.quality", quality=quality or t("settings.quality_unset"))
+            t("settings.quality", quality=quality or t("settings.quality_unset")),
+            reply_markup=back_to_settings_keyboard(t),
         )
 
 

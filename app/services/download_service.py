@@ -403,34 +403,50 @@ class DownloadService:
         return {media_id: title for media_id, title in found if title}
 
     async def history_count(self, user_db_id: int) -> int:
-        """Muvaffaqiyatli yuklashlarning umumiy soni (sahifalash uchun)."""
-        async with self._session_factory() as session:
-            return int(
-                await session.scalar(
-                    select(func.count())
-                    .select_from(Download)
-                    .where(
-                        Download.user_id == user_db_id,
-                        Download.status == DownloadStatus.DONE,
-                    )
-                )
-                or 0
+        """Sahifalash uchun son — `history()` bilan bir xil hisoblanadi.
+
+        U takrorlarni yig'adi, shuning uchun bu ham yig'ishi shart: aks
+        holda oxirgi sahifa bo'sh chiqardi.
+        """
+        distinct = (
+            select(Download.platform, Download.media_id, Download.quality)
+            .where(
+                Download.user_id == user_db_id,
+                Download.status == DownloadStatus.DONE,
             )
+            .group_by(Download.platform, Download.media_id, Download.quality)
+            .subquery()
+        )
+        async with self._session_factory() as session:
+            return int(await session.scalar(select(func.count()).select_from(distinct)) or 0)
 
     async def history(
         self, user_db_id: int, *, limit: int | None = None, offset: int = 0
     ) -> list[Download]:
-        """Foydalanuvchining muvaffaqiyatli yuklashlari (eng yangisi birinchi)."""
+        """Foydalanuvchining muvaffaqiyatli yuklashlari (eng yangisi birinchi).
+
+        Bir xil media va sifat bir marta ko'rinadi. Kesh urilishi ham yangi
+        yozuv yaratadi, shuning uchun bitta videoni ikki marta so'ragan odam
+        tarixda uni ikki marta ko'rardi — ro'yxat foydali bo'lish o'rniga
+        takrorga to'lardi. Eng yangi yozuv qoladi: qayta yuklash tugmasi
+        o'sha yozuvga ishora qiladi.
+        """
         page_size = limit or await self._settings.get_int("ui.history_page_size")
+        newest = (
+            select(func.max(Download.id).label("id"))
+            .where(
+                Download.user_id == user_db_id,
+                Download.status == DownloadStatus.DONE,
+            )
+            .group_by(Download.platform, Download.media_id, Download.quality)
+            .subquery()
+        )
         async with self._session_factory() as session:
             rows = (
                 (
                     await session.execute(
                         select(Download)
-                        .where(
-                            Download.user_id == user_db_id,
-                            Download.status == DownloadStatus.DONE,
-                        )
+                        .join(newest, Download.id == newest.c.id)
                         .order_by(Download.created_at.desc())
                         .offset(max(0, offset))
                         .limit(page_size)

@@ -119,6 +119,17 @@ def help_keyboard(t: BoundTranslator) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
+def back_to_settings_keyboard(t: BoundTranslator) -> InlineKeyboardMarkup:
+    """Saqlangandan keyin sozlamalarga qaytaradigan yagona tugma.
+
+    Ilgari sifat yoki til saqlangach ekranda bitta ham tugma qolmasdi va
+    qaytish uchun `/sozlamalar` ni qayta yozish kerak edi.
+    """
+    builder = InlineKeyboardBuilder()
+    builder.button(text=t("common.back"), callback_data="set:open")
+    return builder.as_markup()
+
+
 def gate_keyboard(
     channels: tuple[GateChannel, ...],
     t: BoundTranslator,
