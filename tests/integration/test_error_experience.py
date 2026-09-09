@@ -50,6 +50,9 @@ class TestClassifyingYtDlpFailures:
             ("HTTP Error 429: Too Many Requests", PlatformRateLimitError),
             ("Rate limit exceeded, try later", PlatformRateLimitError),
             ("Video unavailable, it has been removed", MediaNotFoundError),
+            # YouTube aynan shunday yozadi. "not available" bunga mos kelmaydi
+            # va bu xato umumiy `ExtractorError` ga tushib ketardi.
+            ("ERROR: [youtube] BaW_jenozKc: This video is unavailable", MediaNotFoundError),
             ("This post is private", MediaNotFoundError),
             ("HTTP Error 404: Not Found", MediaNotFoundError),
         ],

@@ -140,7 +140,15 @@ _ERROR_SIGNS: tuple[tuple[tuple[str, ...], type[ExtractorError]], ...] = (
         AuthRequiredError,
     ),
     (("too many requests", "rate limit", "http error 429"), PlatformRateLimitError),
-    (("not available", "private", "removed", "deleted", "404"), MediaNotFoundError),
+    (
+        # "unavailable" alohida: YouTube "This video is unavailable" deydi va
+        # "not available" bunga MOS KELMAYDI. Shu bir so'z farqi tufayli eng
+        # ko'p uchraydigan xato umumiy `ExtractorError` ga tushardi: xabar
+        # "havolani tekshiring" bo'lardi (havola joyida edi) va yonida
+        # "qayta urinish" tugmasi chiqardi (hech qachon ishlamasdi).
+        ("not available", "unavailable", "private", "removed", "deleted", "404"),
+        MediaNotFoundError,
+    ),
 )
 
 
