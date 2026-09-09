@@ -162,16 +162,27 @@ async def _alert_admins(update: ChatMemberUpdated, container: Container, text: s
 
 
 async def track_membership(update: ChatMemberUpdated, container: Container) -> None:
-    """Homiy kanalidan chiqib ketishni yozadi.
+    """Homiy kanaliga qo'shilish va undan chiqishni qayd etadi.
 
-    Bot kanalda admin bo'lgani uchun Telegram chiqishni **darhol** xabar
-    qiladi. Usiz a'zolik keshi eskirgunicha odam obunachi bo'lib sanalardi va
-    homiyga haqiqatdan katta raqam ko'rsatilardi.
+    Bot kanalda admin bo'lgani uchun Telegram ikkalasini ham **darhol**
+    xabar qiladi.
+
+    Chiqish yozib qo'yiladi: usiz a'zolik keshi eskirgunicha odam obunachi
+    bo'lib sanalardi va homiyga haqiqatdan katta raqam ko'rsatilardi.
+
+    Qo'shilishda esa faqat kesh bekor qilinadi. 2026-09-10 jonli sinovda
+    topildi: kanalga a'zo bo'lgan odam «Tasdiqlash» o'rniga YANGI HAVOLA
+    yuborsa, gate uni o'sha kanalga qayta chaqirardi — 10 daqiqagacha
+    (`cache.subscription_ttl_seconds`). «Tasdiqlash» keshni majburan
+    yangilagani uchun bu faqat o'sha yo'ldan yurmaganlarda ko'rinardi va
+    bot buzuqday tuyulardi.
     """
-    if update.new_chat_member.status not in ("left", "kicked"):
-        return
     if not await container.gate.should_auto_approve(update.chat.id):
         # Bizga tegishli bo'lmagan kanal — bot boshqa joylarda ham admin.
+        return
+
+    if update.new_chat_member.status not in ("left", "kicked"):
+        await container.gate.invalidate_membership(update.chat.id, update.new_chat_member.user.id)
         return
     marked = await container.gate.mark_left(update.chat.id, update.new_chat_member.user.id)
     if marked:

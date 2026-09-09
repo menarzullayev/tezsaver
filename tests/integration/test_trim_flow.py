@@ -12,10 +12,12 @@ from pathlib import Path
 
 import pytest
 
+from app.core.container import Container
 from app.services.download_service import DownloadService
 from app.services.extractor import DownloadedFile
 from app.services.media_tools import probe_duration
 from app.services.time_range import TimeRange
+from app.services.url_parser import parse
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 
@@ -83,3 +85,55 @@ class TestTrimIsApplied:
 
         assert item.path.exists()
         assert item.size > 0
+
+
+class TestTrimNeverTouchesTheCache:
+    """Kesilgan bo'lak umumiy keshni zaharlamasligi kerak.
+
+    2026-09-10 jonli sinovda topildi: kesh kaliti `(platforma, media_id,
+    sifat)` dan iborat va oraliqni BILMAYDI. Kesilgan nusxa o'sha kalitni
+    egallab, oraliqsiz so'ragan keyingi odamga ham qaytarilardi — u 19
+    soniyalik video o'rniga birovning 7 soniyalik bo'lagini oldi.
+    """
+
+    URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+
+    async def test_untrimmed_result_stays_cacheable(
+        self, download_service: DownloadService, container: Container
+    ) -> None:
+        parsed = parse(self.URL)
+        await container.cache.store(
+            platform="youtube", media_id=parsed.media_id, quality="360p", file_id="TOLIQ"
+        )
+        user = await container.users.get_or_create(5_302)
+
+        batch = await download_service.execute(
+            user_db_id=user.id, tg_id=5_302, parsed=parsed, quality="360p", is_pro=True
+        )
+
+        assert batch.items[0].cacheable
+        assert batch.from_cache, "oraliqsiz so'rov keshdan kelishi kerak edi"
+
+    async def test_trim_request_ignores_the_cache(
+        self, download_service: DownloadService, container: Container
+    ) -> None:
+        """Kesish so'ralganda keshdagi TO'LIQ nusxa ishlatilmasligi kerak.
+
+        Aks holda oraliq jimgina e'tiborsiz qolardi: odam bo'lak so'rab,
+        butun videoni olardi.
+        """
+        parsed = parse(self.URL)
+        await container.cache.store(
+            platform="youtube", media_id=parsed.media_id, quality="360p", file_id="TOLIQ"
+        )
+        user = await container.users.get_or_create(5_303)
+
+        with pytest.raises(Exception):  # noqa: B017 — tarmoqsiz yuklash yiqiladi
+            await download_service.execute(
+                user_db_id=user.id,
+                tg_id=5_303,
+                parsed=parsed,
+                quality="360p",
+                is_pro=True,
+                trim=TimeRange(start_s=0.0, end_s=1.0),
+            )

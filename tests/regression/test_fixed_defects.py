@@ -28,9 +28,16 @@ from sqlalchemy.schema import CreateTable
 from app.config.registry import get_spec
 from app.config.settings import BASE_DIR, BootstrapSettings, setup_logging
 from app.core.container import Container
-from app.core.errors import BotBusyError, ConcurrencyLimitError, UnsupportedUrlError
+from app.core.errors import (
+    BotBusyError,
+    ConcurrencyLimitError,
+    DailyLimitReachedError,
+    UnsupportedUrlError,
+)
 from app.models import Base
+from app.models.media import Download
 from app.models.user import User
+from app.services.download_service import DownloadService
 from app.services.limit_service import _CONCURRENT_KEY as USER_CONCURRENT_KEY
 from app.services.limit_service import _GLOBAL_CONCURRENT_KEY as GLOBAL_CONCURRENT_KEY
 from app.services.limit_service import LimitService
@@ -618,3 +625,47 @@ class TestSettingEditHasAnExit:
         # qabul qilinmasligi kerak.
         await dispatcher.feed_update(bot, make_message("777", tg_id=BOOTSTRAP_ADMIN_ID))
         assert await container.settings.get_int(self.KEY) == before
+
+
+@pytest.mark.requires_redis
+class TestDailyLimitClosesTheRecord:
+    """Limitga urilgan so'rov bazada `running` bo'lib qolmasligi kerak.
+
+    2026-09-10 jonli sinovda topildi: gate va sifat tanlash so'rovni
+    to'xtatib turadi, shu orada kunlik hisoblagich to'ladi. Fayl to'liq
+    yuklab olingan, keyin `consume_daily` xato bergan va `_record_finish`
+    umuman chaqirilmagan — yozuv na `done`, na `failed` bo'lib qolgan va
+    admin statistikasida ko'rinmagan.
+    """
+
+    async def test_record_is_marked_failed(
+        self,
+        download_service: DownloadService,
+        settings_service: SettingsService,
+        session_factory: async_sessionmaker[AsyncSession],
+        container: Container,
+    ) -> None:
+        await settings_service.set("limits.free_daily_downloads", 1)
+        user = await container.users.get_or_create(5_201)
+        parsed = parse("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        await container.cache.store(
+            platform="youtube", media_id=parsed.media_id, quality="360p", file_id="CACHED"
+        )
+
+        # Birinchisi limitni to'ldiradi, ikkinchisi unga uriladi.
+        await download_service.execute(
+            user_db_id=user.id, tg_id=5_201, parsed=parsed, quality="360p", is_pro=False
+        )
+        with pytest.raises(DailyLimitReachedError):
+            await download_service.execute(
+                user_db_id=user.id, tg_id=5_201, parsed=parsed, quality="360p", is_pro=False
+            )
+
+        async with session_factory() as session:
+            statuses = list(
+                (await session.execute(select(Download.status).where(Download.user_id == user.id)))
+                .scalars()
+                .all()
+            )
+        assert "running" not in statuses, f"yozuv `running` bo'lib qoldi: {statuses}"
+        assert statuses.count("failed") == 1, f"limit yozuvi `failed` emas: {statuses}"

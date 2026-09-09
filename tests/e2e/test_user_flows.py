@@ -25,6 +25,7 @@ from tests.support.factories import create_placement
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import (
     make_callback,
+    make_chat_member,
     make_forwarded_media,
     make_group_message,
     make_message,
@@ -386,6 +387,44 @@ class TestGateFlow:
         await dispatcher.feed_update(bot, make_callback(f"gate:check:{token}", tg_id=USER))
         answers = [m for m in telegram_state.sent if m.method == "answerCallbackQuery"]
         assert any("obuna bo'lmadingiz" in str(m.payload.get("text", "")) for m in answers)
+
+    async def test_partial_subscription_shrinks_the_list(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        session_factory: async_sessionmaker[AsyncSession],
+        telegram_state: TelegramState,
+    ) -> None:
+        """Obuna bo'lingan kanallar ro'yxatdan chiqishi kerak.
+
+        2026-09-10 jonli sinovda topildi: 10 kanaldan uchtasiga obuna
+        bo'lgan odam «Tasdiqlash» bosgach o'sha 10 tani QAYTA ko'rardi —
+        allaqachon obuna bo'lganlari ham joyida turardi. Qaysi biri
+        qolganini bilishning yagona yo'li hammasini birma-bir ochib
+        chiqish edi.
+        """
+        await container.settings.set("gate.slots", 3)
+        for slot in (1, 2, 3):
+            await create_placement(
+                session_factory, chat_id=CHANNEL - slot, slot_no=slot, title=f"Homiy {slot}"
+            )
+        await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER))
+        token = _gate_token(telegram_state, USER)
+
+        telegram_state.set_member(CHANNEL - 1, USER)
+        await dispatcher.feed_update(bot, make_callback(f"gate:check:{token}", tg_id=USER))
+
+        # Faqat ENG OXIRGI klaviatura: birinchi renderda uchalasi ham bor edi.
+        latest = next(
+            m for m in reversed(telegram_state.messages_to(USER)) if m.payload.get("reply_markup")
+        )
+        markup = latest.payload["reply_markup"]
+        data = json.loads(markup) if isinstance(markup, str) else markup
+        titles = " ".join(b.get("text", "") for row in data["inline_keyboard"] for b in row)
+
+        assert "Homiy 1" not in titles, f"obuna bo'lingan kanal ro'yxatda qoldi: {titles}"
+        assert "Homiy 2" in titles and "Homiy 3" in titles, f"qolganlari yo'qoldi: {titles}"
 
     async def test_pending_request_resumes_after_subscribing(
         self,
@@ -1043,3 +1082,43 @@ class TestEveryLinkIsTaken:
 
         # Har bir havola o'z javobini oladi — bitta emas.
         assert len(telegram_state.messages_to(chat)) >= 2, _texts(telegram_state, chat)
+
+
+@pytest.mark.e2e
+@pytest.mark.requires_redis
+class TestJoiningRefreshesTheCache:
+    """Kanalga qo'shilish a'zolik keshini darhol bekor qilishi kerak.
+
+    2026-09-10 jonli sinovda topildi: `track_membership` faqat CHIQISHNI
+    kuzatardi. A'zo bo'lgan odam «Tasdiqlash» o'rniga yangi havola
+    yuborsa, gate uni o'sha kanalga qayta chaqirardi — kesh muddati
+    (`cache.subscription_ttl_seconds`, standart 10 daqiqa) tugagunicha.
+    «Tasdiqlash» keshni majburan yangilagani uchun muammo faqat o'sha
+    yo'ldan yurmaganlarda ko'rinardi.
+    """
+
+    CHANNEL = -1003000009001
+    USER = 915_101
+
+    async def test_join_invalidates_a_stale_negative_entry(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        session_factory: async_sessionmaker[AsyncSession],
+        telegram_state: TelegramState,
+    ) -> None:
+        await create_placement(session_factory, chat_id=self.CHANNEL, slot_no=1)
+
+        # "A'zo emas" natijasi keshga tushadi.
+        assert not await container.gate._is_member_cached(self.CHANNEL, self.USER)
+
+        # Odam kanalga qo'shiladi.
+        telegram_state.set_member(self.CHANNEL, self.USER)
+        await dispatcher.feed_update(
+            bot, make_chat_member(chat_id=self.CHANNEL, tg_id=self.USER, status="member")
+        )
+
+        assert await container.gate._is_member_cached(self.CHANNEL, self.USER), (
+            "qo'shilgandan keyin ham kesh eski 'a'zo emas' qiymatini qaytardi"
+        )

@@ -548,6 +548,26 @@ async def handle_gate_check(
     decision = await container.gate.check(user.tg_id, is_pro=is_pro)
     if decision.requires_action:
         await callback.answer(t("gate.not_subscribed"), show_alert=True)
+        # Ekran ham yangilanadi: qolgan kanallar ro'yxati qisqaradi.
+        #
+        # 2026-09-10 da jonli sinovda topildi: 10 kanaldan 3 tasiga obuna
+        # bo'lgan odam «Tasdiqlash» bosgach, o'sha 10 tani QAYTA ko'rardi —
+        # allaqachon obuna bo'lganlari ham joyida turardi. Qaysi biri
+        # qolganini bilishning yagona yo'li hammasini birma-bir ochib
+        # chiqish edi. `decision.missing` da esa aniq ro'yxat bor.
+        if isinstance(callback.message, Message):
+            # "message is not modified" — hech narsa o'zgarmagan bo'lsa
+            # (odam yangi kanalga qo'shilmagan) Telegram tahrirni rad
+            # etadi. Bu xato emas, kutilgan holat.
+            with suppress(TelegramBadRequest):
+                await callback.message.edit_reply_markup(
+                    reply_markup=gate_keyboard(
+                        decision.missing,
+                        t,
+                        pending_token=token,
+                        paid_stars=await container.paid_media.price(),
+                    )
+                )
         return
 
     await container.gate.count_passed()
@@ -1152,7 +1172,7 @@ async def _replace_notice(
 
     if isinstance(edited, Message):
         sent = edited.video or edited.audio
-        if sent is not None and item.file_id is None:
+        if sent is not None and item.file_id is None and item.cacheable:
             await container.downloads.remember_file_id(
                 download_id=item.download_id,
                 parsed=parsed,
@@ -1317,7 +1337,7 @@ async def _send_single(
         )
         media = sent.video
 
-    if media is not None:
+    if media is not None and item.cacheable:
         await container.downloads.remember_file_id(
             download_id=item.download_id,
             parsed=parsed,

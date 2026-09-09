@@ -27,7 +27,7 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import session_scope
-from app.core.errors import JobTimeoutError, UnsupportedUrlError
+from app.core.errors import DailyLimitReachedError, JobTimeoutError, UnsupportedUrlError
 from app.models.media import Download, DownloadStatus, MediaCache
 from app.models.user import User
 from app.services import url_parser
@@ -89,6 +89,13 @@ class DownloadResult:
     uploader_id: str | None = None
     view_count: int | None = None
     thumbnail_url: str | None = None
+    #: Natija KESHLANMASLIGI kerak. Kesilgan bo'lak faqat shu so'rovga
+    #: tegishli: kesh kaliti `(platforma, media_id, sifat)` dan iborat va
+    #: oraliqni bilmaydi, ya'ni kesilgan nusxa o'sha kalitni egallab,
+    #: keyingi HAR QANDAY so'rovga qaytarilardi. 2026-09-10 jonli sinovda
+    #: aynan shu yuz berdi: oraliqsiz so'ragan odam boshqa birovning 7
+    #: soniyalik bo'lagini oldi.
+    cacheable: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -237,13 +244,15 @@ class DownloadService:
         started = datetime.now(UTC)
         download = await self._record_start(user_db_id=user_db_id, parsed=parsed, quality=quality)
 
-        cached = await self._cache.lookup_group(
-            parsed.platform, parsed.media_id, quality, is_paid=paid
+        cached = (
+            None
+            if trim is not None
+            else await self._cache.lookup_group(
+                parsed.platform, parsed.media_id, quality, is_paid=paid
+            )
         )
         if cached:
-            await self._limits.consume_daily(
-                tg_id, is_pro=is_pro, bonus=await self._referral_bonus(tg_id, is_pro=is_pro)
-            )
+            await self._consume_quota(tg_id, is_pro=is_pro, download_id=download, started=started)
             await self._record_finish(
                 download_id=download,
                 status=DownloadStatus.DONE,
@@ -329,9 +338,7 @@ class DownloadService:
         if trim is not None:
             downloaded = await self._trim_all(downloaded, trim, download_id=download)
 
-        await self._limits.consume_daily(
-            tg_id, is_pro=is_pro, bonus=await self._referral_bonus(tg_id, is_pro=is_pro)
-        )
+        await self._consume_quota(tg_id, is_pro=is_pro, download_id=download, started=started)
         total_size = sum(f.size for f in downloaded)
         await self._record_finish(
             download_id=download,
@@ -362,10 +369,39 @@ class DownloadService:
                     uploader_id=item.uploader_id,
                     view_count=item.view_count,
                     thumbnail_url=item.thumbnail_url,
+                    cacheable=trim is None,
                 )
                 for index, item in enumerate(downloaded)
             ],
         )
+
+    async def _consume_quota(
+        self, tg_id: int, *, is_pro: bool, download_id: int, started: datetime
+    ) -> None:
+        """Kunlik hisoblagichni oshiradi; limitga urilsa yozuvni yopadi.
+
+        Yozuvni yopish SHART. Usiz limitga urilgan so'rov bazada `running`
+        bo'lib qolardi — na `done`, na `failed` — ya'ni admin
+        statistikasida umuman ko'rinmasdi. 2026-09-10 jonli sinovda aynan
+        shunday qator topildi.
+
+        Limit `prepare()` da ham tekshiriladi, lekin gate va sifat tanlash
+        so'rovni to'xtatib turadi: tekshiruv bilan sarflash orasida vaqt
+        o'tadi va hisoblagich o'zgarishi mumkin. Shuning uchun bu yerdagi
+        ikkinchi tekshiruv ortiqcha emas.
+        """
+        try:
+            await self._limits.consume_daily(
+                tg_id, is_pro=is_pro, bonus=await self._referral_bonus(tg_id, is_pro=is_pro)
+            )
+        except DailyLimitReachedError:
+            await self._record_finish(
+                download_id=download_id,
+                status=DownloadStatus.FAILED,
+                error_key="error.daily_limit",
+                started=started,
+            )
+            raise
 
     async def _trim_all(
         self, files: list[DownloadedFile], span: TimeRange, *, download_id: int
