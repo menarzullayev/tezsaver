@@ -680,8 +680,22 @@ class TestVideoCover:
         item = TestDimensionBackfill._file(sample_video, width=320, height=240)
         assert extractor._with_cover(item).cover_path is None
 
-    async def test_audio_never_gets_a_cover(self, extractor: Extractor, tmp_path: Path) -> None:
+    async def test_audio_gets_a_cover_too(self, extractor: Extractor, tmp_path: Path) -> None:
+        """MP3 yonidagi jpg muqova bo'lib biriktiriladi.
+
+        Ilgari audio bu yerda ataylab chetlab o'tilardi. Qaror 2026-09-09
+        da qaytarildi: muqova Telegram pleerida va telefonning musiqa
+        ro'yxatida ko'rinadi.
+        """
         song = tmp_path / "qoshiq.mp3"
         song.write_bytes(b"id3")
-        (tmp_path / "qoshiq.jpg").write_bytes(b"\xff\xd8\xff")
+        cover = tmp_path / "qoshiq.jpg"
+        cover.write_bytes(b"\xff\xd8\xff")
+        assert extractor._with_cover(TestDimensionBackfill._file(song)).cover_path == cover
+
+    async def test_audio_without_a_cover_is_fine(
+        self, extractor: Extractor, tmp_path: Path
+    ) -> None:
+        song = tmp_path / "muqovasiz.mp3"
+        song.write_bytes(b"id3")
         assert extractor._with_cover(TestDimensionBackfill._file(song)).cover_path is None

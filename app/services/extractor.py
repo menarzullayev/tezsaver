@@ -485,12 +485,14 @@ class Extractor:
     def _with_cover(item: DownloadedFile) -> DownloadedFile:
         """Yonida turgan thumbnail faylini topib biriktiradi.
 
-        yt-dlp uni `<id>.jpg` nomi bilan video yoniga yozadi. Topilmasa
+        yt-dlp uni `<id>.jpg` nomi bilan fayl yoniga yozadi. Topilmasa
         (sozlama o'chiq, manbada thumbnail yo'q, konvertatsiya yiqildi) —
         muqovasiz davom etamiz, bu xato emas.
+
+        Audio ham shu yerdan o'tadi: MP3 muqovasi Telegram pleerida va
+        telefonning musiqa ro'yxatida ko'rinadi. Ilgari audio bu yerda
+        ataylab chetlab o'tilardi.
         """
-        if item.is_audio:
-            return item
         cover = item.path.with_suffix(".jpg")
         if cover == item.path or not cover.exists():
             return item
