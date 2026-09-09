@@ -10,7 +10,7 @@ yt-dlp[curl-cffi] + FFmpeg, pydantic-settings, loguru.
 ## Eng muhim tamoyil: sozlamalar kodda emas
 
 `.env` da **faqat** bazaga va Redis'ga yetib borish uchun kerak bo'lgan 17 ta
-qiymat bor. Qolgan **77 ta** tunable qiymat `app/config/registry.py` da
+qiymat bor. Qolgan **76 ta** tunable qiymat `app/config/registry.py` da
 e'lon qilinadi, `settings` jadvalida saqlanadi va admin panel orqali ish
 vaqtida o'zgartiriladi — botni qayta ishga tushirmasdan.
 
@@ -32,6 +32,11 @@ tegishli.
 **Yangi tunable qo'shganda:** `registry.py` ga `SettingSpec` qo'shing va
 tamom. Migratsiya kerak emas (jadvalda faqat o'zgartirilganlar saqlanadi),
 admin panelga tegish kerak emas (u reyestrdan quriladi).
+
+**Lekin uni haqiqatan o'qishni ham yozing.** 2026-09-09 da tekshirildi:
+77 sozlamadan oltitasi hech qayerdan o'qilmasdi — admin ularni panelda
+o'zgartira olardi va hech narsa bo'lmasdi.
+`tests/unit/test_registry_is_wired.py` endi buni CI'da tutadi.
 
 `.env` ga yangi maydon qo'shsangiz — `.env.example` ga ham qo'shing,
 `tests/unit/test_bootstrap_settings.py::TestEnvExample` buni tekshiradi.
@@ -69,7 +74,8 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 | Dinamik sozlamalar — 77 ta, admin panel bilan | Tashqi to'lov sahifasi (Click/Payme callback) |
 | 15 ta ORM jadvali + Alembic migratsiyalari | Mini App (v2 rejasida) |
 | `file_id` keshi, limitlar, homiy gate | Mijoz self-service kabineti (v2) |
-| Havola tahlili (7 platforma), yt-dlp, ffmpeg trim | |
+| Havola tahlili (7 platforma), yt-dlp | |
+| Kesish: havola yoniga `1:30-2:00` yoziladi | |
 | Instagram karusel — barcha elementlar `media_group` | |
 | Lokal Bot API serveri — 2000 MB (o'lchandi: 206 MB) | |
 | Stars evaziga sotish (`sendPaidMedia`, 3 kirish nuqtasi) | |
@@ -82,10 +88,11 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 | Reklama broadcast (tezlik chegarasi bilan) | |
 | arq worker (`service.use_worker` bilan yoqiladi) | |
 | Handler'lar: start/til/yuklash/gate/sozlama/tarix/PRO/admin | |
-| i18n: uz/ru/en/tg (240 kalit), buyruq menyusi, bot profili | |
+| i18n: uz/ru/en/tg (245 kalit), buyruq menyusi, bot profili | |
 | Maxfiylik siyosati va foydalanish shartlari — `/help` da | |
-| Kunlik baza zaxirasi (systemd timer, tiklash sinalgan) | |
-| 16 toifadagi 1278 test (qamrov 85%) | |
+| Kunlik baza zaxirasi (butunlik tekshiruvi bilan) | |
+| Sog'liq taymeri: Telegram/MySQL/Redis/disk, har 10 daqiqa | |
+| 16 toifadagi 1366 test (qamrov 85%) | |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 

@@ -1,0 +1,11 @@
+[Unit]
+Description=TezSaver bog'liqliklari tirikmi — tashqi tekshiruv
+
+[Service]
+Type=oneshot
+User=nsn
+# Skript xato bilan tugasa ham timer ishlashda davom etadi: xabar
+# `notify.sh` orqali allaqachon yuborilgan, systemd'ning qayta urinishi
+# faqat takroriy shovqin bo'lardi.
+SuccessExitStatus=1
+ExecStart=/home/nsn/Telegram/tezsaver/deploy/health.sh /home/nsn/Telegram/tezsaver/.env

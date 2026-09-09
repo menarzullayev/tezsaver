@@ -13,9 +13,11 @@ Bepul tarifning daromad yo'li (ADR-002). Bu hujjat ikki qismdan iborat:
 Bepul foydalanuvchi yuklashdan oldin gate ekranini ko'radi: unda bir vaqtda
 **3 ta** homiy kanali (`gate.slots`). Obuna bo'lmasa yuklay olmaydi.
 
-Muhim tafsilot: **obuna har yuklashda qayta tekshiriladi**
-(`gate.recheck_every_download = True`). Ya'ni obuna bo'lib, darhol chiqib
-ketgan odam keyingi safar yana to'xtatiladi. Ko'p botlarda tekshiruv bir
+Muhim tafsilot: **obuna har yuklashda qayta tekshiriladi** — bu
+o'chirib bo'lmaydigan xatti-harakat, admin sozlamasi emas (natija
+`cache.subscription_ttl_seconds` davomida keshlanadi, standart 10 daqiqa).
+Ya'ni obuna bo'lib, darhol chiqib ketgan odam keyingi safar yana
+to'xtatiladi. Ko'p botlarda tekshiruv bir
 marta bo'ladi — u yerda raqam ko'tarilib, bir kunda tushadi.
 
 PRO obunachilar gate'ni ko'rmaydi. Ya'ni homiyga yetadigan auditoriya —

@@ -41,11 +41,25 @@ class AdminOverview:
     languages: dict[str, int]
     #: Eng faol soatlar (UTC): soat -> yuklashlar soni.
     peak_hours: dict[int, int]
+    #: Muvaffaqiyatsiz yuklashlar soni (butun tarix).
+    downloads_failed: int
+    #: Eng ko'p uchragan xato kalitlari: kalit -> soni.
+    top_errors: dict[str, int]
 
     @property
     def downloads_per_day(self) -> float:
         """Haftalik o'rtacha — homiyga aytiladigan raqam shu."""
         return self.downloads_week / 7
+
+    @property
+    def success_rate(self) -> float:
+        """Muvaffaqiyatli yuklashlar ulushi (0..1).
+
+        Urinish bo'lmasa 1.0 qaytadi: nol bo'linish o'rniga "hammasi joyida"
+        deyish panelda tushunarliroq.
+        """
+        attempts = self.downloads_total + self.downloads_failed
+        return self.downloads_total / attempts if attempts else 1.0
 
 
 class OverviewService:
@@ -120,6 +134,20 @@ class OverviewService:
                     int(hour): int(count)
                     for hour, count in await self._counted(
                         session, extract("hour", Download.created_at), done, limit=3
+                    )
+                },
+                # Xatolar `done` filtridan tashqarida: ilgari panel faqat
+                # muvaffaqiyatlilarni sanardi, ya'ni butunlay buzilgan
+                # platforma ham ko'rsatkichlarda ko'rinmasdi.
+                downloads_failed=await count(Download, Download.status == DownloadStatus.FAILED),
+                top_errors={
+                    str(key): int(number)
+                    for key, number in await self._counted(
+                        session,
+                        Download.error_key,
+                        Download.status == DownloadStatus.FAILED,
+                        Download.error_key.is_not(None),
+                        limit=3,
                     )
                 },
                 sponsor_income=int(

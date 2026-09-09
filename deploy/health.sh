@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Bog'liqliklar tirikmi — jarayondan TASHQARIDA tekshiradi.
+#
+# `Restart=always` faqat jarayon o'lganini tutadi. MySQL yoki Redis yiqilsa
+# bot jarayoni tirik qoladi va systemd "active" ko'rsatadi: Redis uzilishi
+# kodda ataylab yumshoq kechiriladi (sozlamalar va kesh usiz ham ishlaydi),
+# ya'ni bot jimgina buzilgan holatda ishlab yuraveradi.
+#
+# Tekshiruv ataylab botning ichida emas: jarayonning o'zi qotib qolsa yoki
+# event loop bloklansa, ichkaridagi tekshiruv ham qotardi — eng muhim
+# holatda ishlamasdi.
+#
+# systemd timer orqali chaqiriladi. Xabar `notify.sh` orqali ketadi, ya'ni
+# cheklangan: har 15 daqiqada bittadan ko'p emas.
+set -uo pipefail
+
+ENV_FILE="${1:-/home/nsn/Telegram/tezsaver/.env}"
+
+[ -r "$ENV_FILE" ] || { echo "env fayli o'qilmadi: $ENV_FILE" >&2; exit 1; }
+
+# shellcheck source=deploy/notify.sh
+. "$(dirname "$(readlink -f "$0")")/notify.sh"
+
+FAILURES=()
+
+# --- Telegram ---
+TOKEN="$(notify_read_env "$ENV_FILE" BOT_TOKEN)"
+if [ -z "$TOKEN" ]; then
+    FAILURES+=("BOT_TOKEN .env da yo'q")
+elif ! curl -fsS -o /dev/null --max-time 15 "https://api.telegram.org/bot${TOKEN}/getMe"; then
+    FAILURES+=("Telegram API javob bermadi (getMe)")
+fi
+
+# --- MySQL ---
+# Baza nomi va foydalanuvchisi `DB_SYNC_URL` dan olinadi, chunki u
+# `mysql+pymysql://user:parol@host:port/baza` ko'rinishida va parsing
+# oddiy. Parol o'zgaruvchida qoladi, hech qayerga chiqarilmaydi.
+DB_URL="$(notify_read_env "$ENV_FILE" DB_SYNC_URL)"
+if [ -z "$DB_URL" ]; then
+    FAILURES+=("DB_SYNC_URL .env da yo'q")
+else
+    CRED="${DB_URL#*://}"; CRED="${CRED%%@*}"
+    HOSTPART="${DB_URL##*@}"
+    DB_USER="${CRED%%:*}"; DB_PASS="${CRED#*:}"
+    DB_NAME="${HOSTPART##*/}"; DB_NAME="${DB_NAME%%\?*}"
+    DB_HOST="${HOSTPART%%:*}"
+    if ! MYSQL_PWD="$DB_PASS" mysql -h "$DB_HOST" -u "$DB_USER" \
+        -e 'SELECT 1' "$DB_NAME" >/dev/null 2>&1; then
+        FAILURES+=("MySQL javob bermadi (SELECT 1)")
+    fi
+fi
+
+# --- Redis ---
+REDIS_URL="$(notify_read_env "$ENV_FILE" REDIS_URL)"
+if [ -z "$REDIS_URL" ]; then
+    FAILURES+=("REDIS_URL .env da yo'q")
+else
+    REDIS_HOSTPORT="${REDIS_URL#*://}"; REDIS_HOSTPORT="${REDIS_HOSTPORT%%/*}"
+    REDIS_HOST="${REDIS_HOSTPORT%%:*}"; REDIS_PORT="${REDIS_HOSTPORT##*:}"
+    [ "$REDIS_PORT" = "$REDIS_HOST" ] && REDIS_PORT=6379
+    if ! redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" ping 2>/dev/null | grep -q PONG; then
+        FAILURES+=("Redis javob bermadi (PING)")
+    fi
+fi
+
+# --- Diskda joy ---
+# Bot yuklashni diskka yozadi. Disk to'lsa yuklash ham, MySQL ham yiqiladi,
+# lekin jarayon tirik qolaveradi.
+FREE_MB="$(df -Pm /home/nsn/Telegram/tezsaver | awk 'NR==2 {print $4}')"
+if [ "${FREE_MB:-0}" -lt 2000 ]; then
+    FAILURES+=("Diskda atigi ${FREE_MB} MB bo'sh joy qoldi")
+fi
+
+if [ ${#FAILURES[@]} -eq 0 ]; then
+    echo "sog'liq: hammasi joyida"
+    exit 0
+fi
+
+printf "sog'liq: %s\n" "${FAILURES[@]}" >&2
+notify_throttled "$ENV_FILE" "health" "⚠️ TezSaver sog'liq tekshiruvi
+
+Vaqt: $(date '+%Y-%m-%d %H:%M:%S %Z')
+
+$(printf '• %s\n' "${FAILURES[@]}")
+
+Bot jarayoni ishlayotgan bo'lishi mumkin — systemd buni yiqilish deb
+hisoblamaydi."
+exit 1

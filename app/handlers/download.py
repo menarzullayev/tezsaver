@@ -45,11 +45,12 @@ from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
 from app.i18n.translator import BoundTranslator
 from app.keyboards.common import gate_keyboard, quality_keyboard
 from app.models.user import User
-from app.services import url_parser
+from app.services import time_range, url_parser
 from app.services.download_service import DownloadBatch, DownloadResult, Outcome
 from app.services.extractor import available_qualities, estimate_quality_sizes
 from app.services.pending_store import PendingRequest, PendingStore
 from app.services.start_screen import platform_labels
+from app.services.time_range import TimeRange
 from app.services.url_parser import ParsedUrl
 from app.utils.media_metadata import format_caption_meta, truncate_description
 
@@ -82,10 +83,20 @@ async def handle_link(
     uzun xabar botni band qilib qo'ymaydi, foydalanuvchining o'z limiti
     uni to'xtatadi.
     """
-    urls = url_parser.find_urls(f"{message.text or ''}\n{message.caption or ''}")
-    for url in urls:
+    raw = f"{message.text or ''}\n{message.caption or ''}"
+    # Oraliq havoladan TASHQARIDA yoziladi, shuning uchun u butun matndan
+    # bir marta ajratiladi va xabardagi barcha havolalarga qo'llanadi.
+    _, span = time_range.extract(raw)
+    for url in url_parser.find_urls(raw):
         await _process_link(
-            message, url, container=container, user=user, is_pro=is_pro, is_admin=is_admin, t=t
+            message,
+            url,
+            container=container,
+            user=user,
+            is_pro=is_pro,
+            is_admin=is_admin,
+            t=t,
+            span=span,
         )
 
 
@@ -115,6 +126,17 @@ async def handle_dl_command(
         )
 
 
+def _pending_span(pending: PendingRequest) -> TimeRange | None:
+    """Saqlangan so'rovdan kesish oralig'ini tiklaydi.
+
+    Gate va sifat tanlash so'rovni to'xtatib turadi: oraliq `PendingRequest`
+    da saqlanmasa, foydalanuvchi tugma bosgach kesish jimgina yo'qolardi.
+    """
+    if pending.trim_start is None or pending.trim_end is None:
+        return None
+    return TimeRange(start_s=pending.trim_start, end_s=pending.trim_end)
+
+
 async def _process_link(
     message: Message,
     url: str,
@@ -124,6 +146,7 @@ async def _process_link(
     is_pro: bool,
     is_admin: bool,
     t: BoundTranslator,
+    span: TimeRange | None = None,
 ) -> None:
     """Bitta havola uchun yuklash oqimini boshlaydi."""
     await _sweep_sponsor_slots(message, container)
@@ -162,10 +185,12 @@ async def _process_link(
                 ),
                 platforms=platforms,
             )
+            # Katalogdan oldin tekshiriladi: `t()` topilmagan kalitga
+            # ogohlantirish yozadi va izohi yo'q platformalarda log bekorga
+            # to'lardi. `_with_platform_note` da ham xuddi shu naqsh.
             note_key = f"platform_note.{prepared.parsed.platform}"
-            note = t(note_key)
-            if note != note_key:
-                text = f"{text}\n\n{note}"
+            if note_key in CATALOG[FALLBACK_LANGUAGE]:
+                text = f"{text}\n\n{t(note_key)}"
             await _set_notice(notice, text)
             return
         case Outcome.GATE_REQUIRED:
@@ -178,6 +203,8 @@ async def _process_link(
                     platform=prepared.parsed.platform,
                     media_id=prepared.parsed.media_id,
                     quality=quality or "",
+                    trim_start=span.start_s if span else None,
+                    trim_end=span.end_s if span else None,
                 )
             )
             await container.gate.count_shown()
@@ -204,6 +231,7 @@ async def _process_link(
             t=t,
             parsed=prepared.parsed,
             quality=prepared.quality,
+            span=span,
         )
         if delivered:
             await _mark_done(message, container)
@@ -216,6 +244,7 @@ async def _process_link(
         is_pro=is_pro,
         t=t,
         parsed=prepared.parsed,
+        span=span,
     )
 
 
@@ -366,6 +395,7 @@ async def _offer_quality(
     is_pro: bool,
     t: BoundTranslator,
     parsed: ParsedUrl,
+    span: TimeRange | None = None,
 ) -> None:
     """Media haqida ma'lumot olib, hajm bilan sifat tanlash ko'rsatadi.
 
@@ -426,6 +456,8 @@ async def _offer_quality(
             platform=parsed.platform,
             media_id=parsed.media_id,
             quality="",  # sifat hali tanlanmagan
+            trim_start=span.start_s if span else None,
+            trim_end=span.end_s if span else None,
         )
     )
     paid_stars = await container.paid_media.price()
@@ -489,6 +521,7 @@ async def handle_quality_choice(
         t=t,
         parsed=parsed,
         quality=quality,
+        span=_pending_span(pending),
     )
 
 
@@ -551,6 +584,7 @@ async def handle_gate_check(
         t=t,
         parsed=parsed,
         quality=pending.quality,
+        span=_pending_span(pending),
     )
 
 
@@ -713,6 +747,7 @@ async def _run_download(
     parsed: ParsedUrl,
     quality: str,
     paid_stars: int = 0,
+    span: TimeRange | None = None,
 ) -> bool:
     """Yuklashni bajaradi va natijani yuboradi.
 
@@ -756,6 +791,7 @@ async def _run_download(
                 quality=quality,
                 is_pro=is_pro,
                 paid=paid_stars > 0,
+                trim=span,
                 on_progress=progress.set,
             )
     except TezSaverError as exc:
@@ -816,6 +852,7 @@ async def send_batch(
     plain = t("download.caption", bot_username=container.bootstrap.BOT_USERNAME)
     # Karuselda sarlavha ma'nosiz: elementlar bitta postning bo'laklari va
     # `show_caption_above_media` media_group'da qo'llanmaydi.
+    sponsor_line = await _sponsor_line(container, t)
     caption = (
         plain
         if batch.is_group
@@ -827,8 +864,11 @@ async def send_batch(
             uploader=batch.items[0].uploader,
             uploader_id=batch.items[0].uploader_id,
             view_count=batch.items[0].view_count,
+            sponsor=sponsor_line,
         )
     )
+    if batch.is_group and sponsor_line:
+        caption = f"{caption}\n\n{sponsor_line}"
 
     async def drop_notice() -> None:
         if notice_message_id is None:
@@ -907,6 +947,30 @@ async def _send_with_effect(
 _CAPTION_LIMIT = 1024
 
 
+async def _sponsor_line(container: Container, t: BoundTranslator) -> str:
+    """Media caption'iga qo'shiladigan homiy qatori (`ads.attach_to_media`).
+
+    Reklama matni broadcast kampaniyasidan OLINMAYDI: kampaniyalarning o'z
+    yetkazish va klik hisoboti bor, ularni caption'ga tortish o'sha hisobni
+    buzardi. Bu yerda gate'dagi FAOL homiy kanali ishlatiladi — slot uchun
+    to'lagan odam qo'shimcha ko'rinish oladi (ADR-002).
+
+    Bir nechta slot bo'lsa birinchisi olinadi: caption chegarasi 1024 belgi
+    va sarlavha ham shu yerdan joy oladi.
+    """
+    if not await container.settings.get_bool("ads.attach_to_media"):
+        return ""
+    channels = await container.gate.active_channels()
+    if not channels:
+        return ""
+    first = channels[0]
+    return t(
+        "download.caption_sponsor",
+        title=html.escape(first.title, quote=False),
+        link=html.escape(first.invite_link, quote=True),
+    )
+
+
 def _titled_caption(
     t: BoundTranslator,
     title: str,
@@ -916,6 +980,7 @@ def _titled_caption(
     uploader: str | None = None,
     uploader_id: str | None = None,
     view_count: int | None = None,
+    sponsor: str = "",
 ) -> str:
     """Sarlavhani brend qatori bilan birlashtiradi.
 
@@ -925,10 +990,14 @@ def _titled_caption(
     """
     meta = format_caption_meta(uploader=uploader, uploader_id=uploader_id, view_count=view_count)
     meta_suffix = f"\n{meta}" if meta else ""
+    # Homiy qatori sarlavhadan OLDIN hisoblanadi: u qat'iy uzunlik, sarlavha
+    # esa qisqartirilishi mumkin. Teskarisi bo'lsa homiy qatori kesilib,
+    # to'lagan odam yarim havola olardi.
+    sponsor_suffix = f"\n\n{sponsor}" if sponsor else ""
 
     clean = (title or "").strip()
     if not clean and not meta:
-        return fallback
+        return f"{fallback}{sponsor_suffix}" if sponsor else fallback
 
     overhead = len(
         t(
@@ -937,10 +1006,10 @@ def _titled_caption(
             meta=meta_suffix,
             bot_username=bot_username,
         )
-    )
+    ) + len(sponsor_suffix)
     room = _CAPTION_LIMIT - overhead
     if room < 1 and clean:
-        return fallback
+        return f"{fallback}{sponsor_suffix}" if sponsor else fallback
 
     if clean:
         if len(clean) > room:
@@ -949,11 +1018,14 @@ def _titled_caption(
     else:
         title_esc = ""
 
-    return t(
-        "download.caption_titled",
-        title=title_esc,
-        meta=meta_suffix,
-        bot_username=bot_username,
+    return (
+        t(
+            "download.caption_titled",
+            title=title_esc,
+            meta=meta_suffix,
+            bot_username=bot_username,
+        )
+        + sponsor_suffix
     )
 
 
@@ -1511,6 +1583,7 @@ async def handle_retry(
         t=t,
         parsed=parsed,
         quality=pending.quality or await container.settings.get_str("downloader.default_quality"),
+        span=_pending_span(pending),
     )
 
 
@@ -1607,6 +1680,7 @@ async def handle_paid_choice(
         parsed=parsed,
         quality=quality,
         paid_stars=stars,
+        span=_pending_span(pending),
     )
 
 

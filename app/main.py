@@ -27,6 +27,7 @@ from app.handlers import (
     broadcast,
     common,
     download,
+    errors,
     inline,
     payments,
     sponsors,
@@ -82,6 +83,9 @@ def build_dispatcher(container: Container, *, storage: BaseStorage | None = None
     for observer in (dispatcher.message, dispatcher.callback_query):
         observer.middleware(maintenance)
 
+    # Xato routeri birinchi ulanadi: u `errors` kuzatuvchisiga yozadi va
+    # oddiy yangilanishlar bilan raqobatlashmaydi.
+    dispatcher.include_router(errors.build_router(container))
     # Admin birinchi: `/admin` boshqa handler'ga tushib ketmasligi kerak.
     dispatcher.include_router(admin.build_router())
     dispatcher.include_router(payments.build_router())

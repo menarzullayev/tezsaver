@@ -107,6 +107,25 @@ class NoDiskSpaceError(ExtractorError):
     retriable = True
 
 
+class NetworkUnreachableError(ExtractorError):
+    """Manba serveriga umuman yetib borilmadi.
+
+    Havola bilan bog'liq emas: ulanish uzildi, TLS qo'l siqishmadi yoki
+    sahifa yuklanmadi. Shuning uchun "havolani tekshiring" xabari noto'g'ri
+    bo'lardi — tekshiradigan narsa yo'q, kutish kerak.
+    """
+
+    message_key = "error.network"
+    retriable = True
+
+
+class JobTimeoutError(ExtractorError):
+    """Yuklash `limits.job_timeout_seconds` dan uzoq davom etdi."""
+
+    message_key = "error.job_timeout"
+    retriable = True
+
+
 class RateLimitedError(TezSaverError):
     """Foydalanuvchi so'rov chastotasi chegarasidan oshdi."""
 

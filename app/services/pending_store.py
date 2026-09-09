@@ -31,6 +31,11 @@ class PendingRequest:
     platform: str
     media_id: str
     quality: str
+    #: Kesish oralig'i (sekund). Sifat tanlash ekrani va gate so'rovni
+    #: to'xtatib turadi, ya'ni oraliq shu yerda saqlanmasa yo'qolardi.
+    #: Standart `None` — eski yozuvlar ham o'qilaveradi.
+    trim_start: float | None = None
+    trim_end: float | None = None
 
     def to_json(self) -> str:
         """Redis'da saqlash uchun."""

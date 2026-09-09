@@ -80,6 +80,27 @@ chmod 600 "$OUT"
 SIZE="$(stat -c %s "$OUT")"
 if [ "$SIZE" -lt 1024 ]; then
   echo "dump juda kichik (${SIZE} bayt), saqlanmadi: $OUT" >&2
+  rm -f "$OUT"
+  exit 1
+fi
+
+# Hajm yetarli bo'lishi hali zaxira ochilishini bildirmaydi. Ikki tekshiruv:
+#
+# 1. `gzip -t` — arxiv butunligi (disk to'lib qolgan yoki yozuv yarmida
+#    uzilgan bo'lsa shu yerda ko'rinadi).
+# 2. `-- Dump completed` — mysqldump bu qatorni ENG OXIRIDA yozadi. U
+#    bo'lmasa dump o'rtasida uzilgan: fayl to'g'ri gzip, ichi esa chala.
+#
+# Buzuq zaxira yo'q zaxiradan yomonroq — u borga o'xshab turadi.
+if ! gzip -t "$OUT" 2>/dev/null; then
+  echo "zaxira arxivi buzuq, saqlanmadi: $OUT" >&2
+  rm -f "$OUT"
+  exit 1
+fi
+
+if ! zcat "$OUT" | tail -5 | grep -q -- "-- Dump completed"; then
+  echo "dump chala (yakuniy qator yo'q), saqlanmadi: $OUT" >&2
+  rm -f "$OUT"
   exit 1
 fi
 

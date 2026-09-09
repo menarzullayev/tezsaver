@@ -26,6 +26,7 @@ from app.core.errors import (
     GeoBlockedError,
     MediaNotFoundError,
     MediaTooLargeError,
+    NetworkUnreachableError,
     NoDiskSpaceError,
     PlatformRateLimitError,
 )
@@ -165,6 +166,23 @@ _ERROR_SIGNS: tuple[tuple[tuple[str, ...], type[ExtractorError]], ...] = (
         # "qayta urinish" tugmasi chiqardi (hech qachon ishlamasdi).
         ("not available", "unavailable", "private", "removed", "deleted", "404"),
         MediaNotFoundError,
+    ),
+    (
+        # Tarmoq eng OXIRIDA: bu naqshlar keng va yuqoridagi aniqroq
+        # toifalarni yutib yuborishi mumkin. Bu yerga tushgan xato manbaga
+        # umuman yetib bormagan degani — havolada aybi yo'q, shuning uchun
+        # "havolani tekshiring" o'rniga "biroz o'tib urinib ko'ring" deyiladi.
+        (
+            "connection timed out",
+            "curl: (28)",
+            "curl: (35)",
+            "tls connect error",
+            "unable to download webpage",
+            "connection reset",
+            "name or service not known",
+            "temporary failure in name resolution",
+        ),
+        NetworkUnreachableError,
     ),
 )
 
@@ -836,8 +854,17 @@ def estimate_quality_sizes(info: MediaInfo, offered: list[str]) -> dict[str, str
 
 
 def _format_size(size_bytes: int) -> str:
-    """Baytlarni o'qiladigan hajmga aylantiradi."""
+    """Baytlarni o'qiladigan hajmga aylantiradi.
+
+    Pastki bosqich ham kerak: usiz 1 MB dan kichik hamma narsa `0.0 MB`
+    bo'lardi va sifat tugmalari bir-biridan farq qilmasdi — jonli sinovda
+    72 KB lik videoda uchala tugma ham `0.0 MB` ko'rsatdi.
+    """
     mb = size_bytes / 1_048_576
     if mb >= 1024:
         return f"{mb / 1024:.1f} GB"
+    if mb < 1:
+        # `max` bilan: 1 KB dan kichik hajm ham `0 KB` bo'lib chiqmasin —
+        # tuzatilayotgan muammoning aynan o'zi takrorlanardi.
+        return f"{max(1, round(size_bytes / 1024))} KB"
     return f"{mb:.1f} MB"

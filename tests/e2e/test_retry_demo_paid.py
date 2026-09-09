@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 from aiogram import Bot, Dispatcher
-from aiogram.exceptions import TelegramBadRequest
+from loguru import logger
 
 from app.constants import RICK_ROLL_MEDIA_ID, RICK_ROLL_URL
 from app.core.container import Container
@@ -265,6 +265,13 @@ class TestNoticeEditingIsForgiving:
 
         Xabar o'chirilgan bo'lsa jimgina davom etish noto'g'ri: foydalanuvchi
         hech narsa ko'rmaydi va biz ham bilmay qolamiz.
+
+        2026-09-09 gacha bu xato `feed_update` dan tashqariga chiqardi va
+        test shuni tekshirardi. Ishlab chiqarishda esa uni aiogram bir
+        qavat yuqorida ushlab, standart `logging` ga yozardi — ya'ni
+        "bilmay qolamiz" aynan yuz berardi. Endi `app.handlers.errors`
+        uni ushlaydi: log ham qoladi, odam ham javob oladi. Test shu
+        maqsadning o'zini tekshiradi, uning eski mexanizmini emas.
         """
         await container.cache.store(
             platform="instagram", media_id=MEDIA, quality="720p", file_id="SAME"
@@ -272,5 +279,12 @@ class TestNoticeEditingIsForgiving:
         await _prefer_quality(container, USER + 31)
         telegram_state.fail("editMessageText", 400, "Bad Request: message to edit not found")
 
-        with pytest.raises(TelegramBadRequest, match="message to edit not found"):
+        seen: list[str] = []
+        sink = logger.add(lambda m: seen.append(m), level="ERROR")
+        try:
             await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER + 31))
+        finally:
+            logger.remove(sink)
+
+        assert any("message to edit not found" in line for line in seen), "xato loglanmadi"
+        assert "Kutilmagan xatolik" in _texts(telegram_state, USER + 31)[-1]

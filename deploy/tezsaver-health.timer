@@ -1,0 +1,13 @@
+[Unit]
+Description=TezSaver sog'liq tekshiruvini muntazam ishga tushiradi
+
+[Timer]
+# Yuklangandan 5 daqiqa keyin boshlanadi: bot ham ko'tarilib ulgursin.
+OnBootSec=5min
+OnUnitActiveSec=10min
+# Bir vaqtda ko'tarilgan boshqa timerlar bilan to'qnashmasin.
+RandomizedDelaySec=60
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

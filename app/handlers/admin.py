@@ -19,6 +19,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from loguru import logger
 
 from app.config.registry import CATEGORIES, get_spec, specs_by_category
+from app.config.settings import setup_logging
 from app.core.container import Container
 from app.core.errors import SettingValidationError
 from app.i18n.translator import BoundTranslator
@@ -128,8 +129,10 @@ async def show_setting(
         builder.button(text=t("common.no"), callback_data=f"adm:set:{key}:false")
         builder.adjust(2)
 
-    builder.row(InlineKeyboardButton(text="✏️", callback_data=f"adm:edit:{key}"))
-    builder.row(InlineKeyboardButton(text="↩️", callback_data=f"adm:reset:{key}"))
+    builder.row(InlineKeyboardButton(text=t("admin.setting_edit"), callback_data=f"adm:edit:{key}"))
+    builder.row(
+        InlineKeyboardButton(text=t("admin.setting_reset_button"), callback_data=f"adm:reset:{key}")
+    )
     builder.row(
         InlineKeyboardButton(text=t("common.back"), callback_data=f"adm:cat:{spec.category}")
     )
@@ -159,6 +162,7 @@ async def set_from_button(
     _, _, key, raw = (callback.data or "").split(":", 3)
     try:
         value = await container.settings.set(key, raw, updated_by=callback.from_user.id)
+        _apply_log_level(container, key, value)
     except SettingValidationError as exc:
         await callback.answer(t("error.setting_invalid", detail=exc.detail), show_alert=True)
         return
@@ -190,8 +194,18 @@ async def ask_value(
     if spec.type in ("list_str", "list_int"):
         hint.append("Vergul bilan ajrating: <code>a,b,c</code>")
 
+    # Bekor qilish tugmasi SHART. Holat Redis'da saqlanadi va qayta ishga
+    # tushirishdan omon qoladi: tugmasiz ekranda admin qiymat kiritmasa,
+    # keyingi HAR QANDAY xabari — jumladan oddiy yuklash havolasi ham —
+    # sozlama qiymati deb qabul qilinardi. 2026-09-10 da jonli sinovda
+    # aynan shu yuz berdi.
+    builder = InlineKeyboardBuilder()
+    builder.button(text=t("common.cancel"), callback_data=f"adm:key:{key}")
+
     if isinstance(callback.message, Message):
-        await callback.message.edit_text("\n".join(hint), parse_mode="HTML")
+        await callback.message.edit_text(
+            "\n".join(hint), parse_mode="HTML", reply_markup=builder.as_markup()
+        )
     await callback.answer()
 
 
@@ -206,6 +220,13 @@ async def receive_value(
     if not is_admin:
         await state.clear()
         await message.answer(t("admin.denied"))
+        return
+
+    # Buyruq — bu qiymat emas, chiqish. Usiz `/admin` yoki `/start` ham
+    # sozlama qiymati sifatida yeyilardi va admin holatdan chiqolmasdi.
+    if (message.text or "").startswith("/"):
+        await state.clear()
+        await message.answer(t("admin.setting_edit_cancelled"))
         return
 
     data = await state.get_data()
@@ -223,6 +244,7 @@ async def receive_value(
     except SettingValidationError as exc:
         await message.answer(t("error.setting_invalid", detail=exc.detail))
         return
+    _apply_log_level(container, key, value)
 
     await state.clear()
     await message.answer(
@@ -240,7 +262,8 @@ async def reset_setting(
         return
 
     key = (callback.data or "").split(":", 2)[-1]
-    await container.settings.reset(key, updated_by=callback.from_user.id)
+    default = await container.settings.reset(key, updated_by=callback.from_user.id)
+    _apply_log_level(container, key, default)
     await callback.answer(t("settings.saved"))
     if isinstance(callback.message, Message):
         await callback.message.edit_text(
@@ -271,6 +294,8 @@ async def show_stats(
         f"Hafta: <b>{overview.downloads_week}</b> · "
         f"Jami: <b>{overview.downloads_total}</b>",
         f"Kuniga o'rtacha: <b>{overview.downloads_per_day:.1f}</b>",
+        f"Muvaffaqiyat: <b>{overview.success_rate:.0%}</b> · "
+        f"xato: <b>{overview.downloads_failed}</b>{_top_errors(overview.top_errors)}",
         "",
         "💰 <b>Daromad</b>",
         f"Stars balansi: <b>{await _star_balance(callback)}</b>",
@@ -315,6 +340,37 @@ def _share(counts: dict[str, int]) -> str:
 def _hours(counts: dict[int, int]) -> str:
     """Eng faol soatlarni `14:00 · 20:00` ko'rinishida beradi."""
     return " · ".join(f"{hour:02d}:00" for hour in counts)
+
+
+def _apply_log_level(container: Container, key: str, value: object) -> None:
+    """Log darajasi o'zgarsa loglashni qayta sozlaydi.
+
+    Bu ataylab `SettingsService` da EMAS, shu yerda: xizmat global jarayon
+    holatiga qo'l uzatmasligi kerak. 2026-09-09 da u yerda turganida
+    `reset_all()` ni chaqirgan test loglashni ishlab chiqarish fayliga
+    yo'naltirib yuborardi va `logger.remove()` tufayli undan keyingi
+    testlarning ham sozlamasi almashardi.
+
+    `container.bootstrap` — to'g'ri manba: u shu jarayonga tegishli va
+    testda ham o'z tmp yo'liga ishora qiladi.
+    """
+    if key != "service.log_level":
+        return
+    bootstrap = container.bootstrap
+    setup_logging(str(value), bootstrap.LOG_FILE_PATH, diagnose=bootstrap.LOG_DIAGNOSE)
+    logger.info("Log darajasi o'zgartirildi: {}", value)
+
+
+def _top_errors(errors: dict[str, int]) -> str:
+    """Eng ko'p uchragan xatolarni bitta qatorga yig'adi.
+
+    Kalit prefiksi olib tashlanadi (`error.extract_failed` -> `extract_failed`):
+    panelda o'qiladigan qism shu, prefiks har qatorda takrorlanardi.
+    """
+    if not errors:
+        return ""
+    parts = ", ".join(f"{key.removeprefix('error.')} {count}" for key, count in errors.items())
+    return f" ({parts})"
 
 
 def _conversion_line(shown: int, passed: int) -> str:

@@ -8,26 +8,38 @@ tushunarli bo'ladi.
 from __future__ import annotations
 
 import inspect
+import json
+import logging
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from aiogram import Bot, Dispatcher
+from aiogram.filters import Command
+from aiogram.types import Message
+from loguru import logger
+from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.dialects import mysql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.schema import CreateTable
 
 from app.config.registry import get_spec
-from app.config.settings import BASE_DIR, BootstrapSettings
+from app.config.settings import BASE_DIR, BootstrapSettings, setup_logging
 from app.core.container import Container
-from app.core.errors import UnsupportedUrlError
+from app.core.errors import BotBusyError, ConcurrencyLimitError, UnsupportedUrlError
 from app.models import Base
 from app.models.user import User
+from app.services.limit_service import _CONCURRENT_KEY as USER_CONCURRENT_KEY
+from app.services.limit_service import _GLOBAL_CONCURRENT_KEY as GLOBAL_CONCURRENT_KEY
+from app.services.limit_service import LimitService
 from app.services.settings_service import SettingsService
 from app.services.url_parser import parse
 from app.services.user_service import UserService
-from tests.conftest import subprocess_env
+from tests.conftest import BOOTSTRAP_ADMIN_ID, subprocess_env
+from tests.support.telegram_server import TelegramState
+from tests.support.updates import make_callback, make_message
 
 pytestmark = pytest.mark.regression
 
@@ -399,3 +411,210 @@ class TestBootstrapAdminIdsFromEnvironment:
         for raw in promised:
             settings = self._settings(monkeypatch, raw)
             assert settings.BOOTSTRAP_ADMIN_IDS, f"format ishlamadi: {raw}"
+
+
+@pytest.mark.requires_redis
+class TestConcurrencyCounterExpiry:
+    """Rad etilgan so'rov hisoblagich muddatini uzaytirmasligi kerak.
+
+    2026-09-09: `acquire_job` muddatni `nx` siz qo'yardi, ya'ni RAD ETILGAN
+    so'rov ham uni yana bir soatga surardi. Jarayon ish ustida o'lsa
+    hisoblagich osilib qolardi va soatiga bittagina so'rov kelsa ham hech
+    qachon tarqamasdi — bot hamma uchun abadiy "band" bo'lib qolardi.
+    """
+
+    async def test_rejected_request_does_not_extend_the_global_key(
+        self, limit_service: LimitService, settings_service: SettingsService, redis_client: Redis
+    ) -> None:
+        await settings_service.set("limits.global_concurrent_jobs", 1)
+        await limit_service.acquire_job(5_001, is_pro=False)
+
+        # Jarayon o'lgan holatni taqlid qilamiz: muddat qisqartiriladi.
+        await redis_client.expire(GLOBAL_CONCURRENT_KEY, 30)
+        before = await redis_client.ttl(GLOBAL_CONCURRENT_KEY)
+
+        with pytest.raises(BotBusyError):
+            await limit_service.acquire_job(5_002, is_pro=False)
+
+        assert await redis_client.ttl(GLOBAL_CONCURRENT_KEY) <= before
+
+    async def test_rejected_request_does_not_extend_the_user_key(
+        self, limit_service: LimitService, settings_service: SettingsService, redis_client: Redis
+    ) -> None:
+        await settings_service.set("limits.free_concurrent_jobs", 1)
+        await limit_service.acquire_job(5_003, is_pro=False)
+
+        key = USER_CONCURRENT_KEY.format(user_id=5_003)
+        await redis_client.expire(key, 30)
+        before = await redis_client.ttl(key)
+
+        with pytest.raises(ConcurrencyLimitError):
+            await limit_service.acquire_job(5_003, is_pro=False)
+
+        assert await redis_client.ttl(key) <= before
+
+
+class TestLibraryLogsReachTheFile:
+    """Kutubxona xatolari log fayliga tushishi kerak.
+
+    2026-09-09: loguru standart `logging` ni ushlamasdi. `logs/bot.log` da
+    bitta ERROR ko'rinardi, o'sha davr uchun `journalctl` da esa 57 ta xato
+    satri bor edi — ya'ni fayl sog'lom ko'rsatardi. Handler ichidagi
+    kutilmagan xatoni aiogram aynan shu yo'l bilan yozadi.
+    """
+
+    def test_stdlib_logger_output_is_written(self, tmp_path: Path) -> None:
+        log_file = tmp_path / "intercept.log"
+        setup_logging("INFO", log_file)
+        try:
+            try:
+                raise ValueError("kutilmagan")
+            except ValueError:
+                logging.getLogger("aiogram.event").exception("Cause exception while process update")
+        finally:
+            logger.remove()
+
+        text = log_file.read_text(encoding="utf-8")
+        assert "Cause exception while process update" in text
+        assert "ValueError: kutilmagan" in text
+
+
+@pytest.mark.e2e
+@pytest.mark.requires_redis
+class TestUnexpectedErrorReachesTheUser:
+    """Kutilmagan xatoda foydalanuvchi javobsiz qolmasligi kerak.
+
+    2026-09-09: `dispatcher.errors` handleri yo'q edi. Handler ichidagi
+    kutilmagan xatoni aiogram ushlab, standart `logging` ga yozib,
+    yangilanishni tashlab yuborardi — odam esa hech qanday javob olmay
+    kutib qolardi.
+    """
+
+    @staticmethod
+    def _explode(dispatcher: Dispatcher) -> None:
+        """Dispatcher'ning o'z kuzatuvchisiga yiqiladigan handler qo'yadi.
+
+        Aynan o'z kuzatuvchisiga: u sub-routerlardan oldin tekshiriladi,
+        ya'ni `/portlash` yuklash handleriga tushib ketmaydi.
+        """
+
+        async def boom(message: Message) -> None:
+            raise RuntimeError("ataylab yiqilish")
+
+        dispatcher.message.register(boom, Command("portlash"))
+
+    async def test_user_gets_an_error_message(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        self._explode(dispatcher)
+        tg_id = 5_101
+
+        await dispatcher.feed_update(bot, make_message("/portlash", tg_id=tg_id))
+
+        texts = [str(m.payload.get("text") or "") for m in telegram_state.messages_to(tg_id)]
+        assert texts, "foydalanuvchi hech qanday javob olmadi"
+        assert "Kutilmagan xatolik" in texts[-1]
+
+    async def test_message_uses_the_saved_language(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        """Botda tanlangan til ustun, telefon tili emas.
+
+        2026-09-10 jonli sinovda: botda o'zbekcha tanlagan odam INGLIZCHA
+        xato oldi, chunki handler faqat `language_code` ga qarardi.
+        """
+        self._explode(dispatcher)
+        tg_id = 5_103
+        await container.users.get_or_create(tg_id, client_language="en")
+        await container.users.set_language(tg_id, "uz")
+
+        await dispatcher.feed_update(
+            bot, make_message("/portlash", tg_id=tg_id, language_code="en")
+        )
+
+        texts = [str(m.payload.get("text") or "") for m in telegram_state.messages_to(tg_id)]
+        assert texts
+        assert "Kutilmagan xatolik" in texts[-1], f"o'zbekcha emas: {texts[-1]}"
+
+    async def test_polling_is_not_interrupted(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        """Xato handleri `True` qaytaradi — aiogram uni qayta ko'tarmaydi."""
+        self._explode(dispatcher)
+        assert await dispatcher.feed_update(bot, make_message("/portlash", tg_id=5_102)) is True
+
+
+@pytest.mark.requires_redis
+class TestSettingsServiceTouchesNoGlobalState:
+    """Sozlama xizmati jarayonning global holatiga tegmasligi kerak.
+
+    2026-09-09: log darajasini qo'llash `SettingsService` ichida edi. U
+    `get_settings()` orqali HAQIQIY `.env` ni o'qir va `setup_logging()` ni
+    ishlab chiqarish log fayliga yo'naltirardi. `reset_all()` uni shartsiz
+    chaqirgani uchun oddiy test ham jonli faylga yozib qo'yardi — va
+    `setup_logging` `logger.remove()` qilgani sababli undan keyingi barcha
+    testlarning loglash sozlamasi almashardi.
+    """
+
+    async def test_reset_all_does_not_reconfigure_logging(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        marker = tmp_path / "sink.log"
+        sink = logger.add(marker, level="INFO")
+        try:
+            await settings_service.reset_all()
+            assert marker.exists(), "sink olib tashlangan — loglash qayta sozlangan"
+            await settings_service.set("service.log_level", "DEBUG")
+            logger.info("sink hali tirikmi")
+        finally:
+            logger.remove(sink)
+
+        assert "sink hali tirikmi" in marker.read_text(encoding="utf-8")
+
+
+@pytest.mark.e2e
+@pytest.mark.requires_redis
+class TestSettingEditHasAnExit:
+    """Qiymat kiritish ekranidan chiqish yo'li bo'lishi kerak.
+
+    2026-09-10, jonli sinovda topildi: `adm:edit:` bosilgach xabar
+    TUGMASIZ qolardi va FSM holati Redis'da saqlanardi. Admin qiymat
+    kiritmasa, keyingi har qanday xabari — oddiy yuklash havolasi ham —
+    sozlama qiymati deb qabul qilinardi. Holat botni qayta ishga
+    tushirgandan keyin ham yo'qolmasdi.
+    """
+
+    KEY = "limits.free_daily_downloads"
+
+    async def test_prompt_offers_a_cancel_button(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(bot, make_message("/admin", tg_id=BOOTSTRAP_ADMIN_ID))
+        await dispatcher.feed_update(
+            bot, make_callback(f"adm:edit:{self.KEY}", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+
+        last = telegram_state.messages_to(BOOTSTRAP_ADMIN_ID)[-1]
+        markup = last.payload.get("reply_markup")
+        assert markup, "qiymat so'ralgan ekranda umuman tugma yo'q"
+        data = json.loads(markup) if isinstance(markup, str) else markup
+        targets = [b.get("callback_data") for row in data["inline_keyboard"] for b in row]
+        assert f"adm:key:{self.KEY}" in targets, f"bekor qilish tugmasi yo'q: {targets}"
+
+    async def test_a_command_leaves_the_state(
+        self, dispatcher: Dispatcher, bot: Bot, container: Container, telegram_state: TelegramState
+    ) -> None:
+        """`/start` sozlama qiymatiga aylanmasligi kerak."""
+        before = await container.settings.get_int(self.KEY)
+
+        await dispatcher.feed_update(bot, make_message("/admin", tg_id=BOOTSTRAP_ADMIN_ID))
+        await dispatcher.feed_update(
+            bot, make_callback(f"adm:edit:{self.KEY}", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        await dispatcher.feed_update(bot, make_message("/start", tg_id=BOOTSTRAP_ADMIN_ID))
+
+        assert await container.settings.get_int(self.KEY) == before
+        # Holat tozalangani: keyingi oddiy matn yana qiymat sifatida
+        # qabul qilinmasligi kerak.
+        await dispatcher.feed_update(bot, make_message("777", tg_id=BOOTSTRAP_ADMIN_ID))
+        assert await container.settings.get_int(self.KEY) == before

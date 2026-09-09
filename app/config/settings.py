@@ -14,7 +14,9 @@ chaqirilganda o'qiladi.
 
 from __future__ import annotations
 
+import inspect
 import json
+import logging
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -221,6 +223,32 @@ class BootstrapSettings(BaseSettings):
         return self._unsafe_flags_disabled
 
 
+class _InterceptHandler(logging.Handler):
+    """Standart `logging` yozuvlarini loguru'ga uzatadi.
+
+    Bularsiz aiogram va yt-dlp xatolari log fayliga umuman tushmaydi: ular
+    standart `logging` orqali yozadi, loguru esa uni ko'rmaydi. 2026-09-09
+    da o'lchangani — faylda 1 ta ERROR, o'sha davr uchun `journalctl` da 57
+    ta xato satri. Ya'ni fayl sog'lom ko'rinar, aslida esa unday emas edi.
+
+    Ayniqsa muhimi: handler ichidagi kutilmagan xatoni aiogram aynan shu
+    yo'l bilan yozadi.
+    """
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            level: str | int = logger.level(record.levelname).name
+        except ValueError:
+            level = record.levelno
+        # Ramka chuqurligini topamiz — aks holda har bir satr manbasi
+        # `logging/__init__.py` bo'lib ko'rinadi.
+        frame, depth = inspect.currentframe(), 0
+        while frame and (depth == 0 or frame.f_code.co_filename == logging.__file__):
+            frame = frame.f_back
+            depth += 1
+        logger.opt(depth=depth, exception=record.exc_info).log(level, record.getMessage())
+
+
 def setup_logging(log_level: str, log_file: Path, *, diagnose: bool = False) -> None:
     """Loguru yordamida konsol va fayl loglarini sozlaydi.
 
@@ -258,6 +286,13 @@ def setup_logging(log_level: str, log_file: Path, *, diagnose: bool = False) -> 
         encoding="utf-8",
         backtrace=True,
         diagnose=diagnose,
+    )
+    # Kutubxonalar standart `logging` ishlatadi — ularni ham shu oqimga olamiz.
+    # Daraja o'sha yerda ham qo'yiladi: aks holda aiohttp va SQLAlchemy'ning
+    # DEBUG yozuvlari har biri uchun `LogRecord` yaratilib, matni tuzilib,
+    # keyin loguru tomonidan tashlab yuborilardi — bekorga sarflangan ish.
+    logging.basicConfig(
+        handlers=[_InterceptHandler()], level=logger.level(log_level).no, force=True
     )
 
 

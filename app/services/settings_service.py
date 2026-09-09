@@ -133,8 +133,9 @@ class SettingsService:
         async with session_scope(self._session_factory) as session:
             await session.execute(delete(Setting).where(Setting.key == key))
         await self._invalidate()
+        default = spec.copy_default()
         logger.info("Sozlama tiklandi: {} -> standart (admin={})", key, updated_by)
-        return spec.copy_default()
+        return default
 
     async def reset_all(self, *, updated_by: int | None = None) -> None:
         """Barcha o'zgartirishlarni bekor qiladi."""

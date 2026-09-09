@@ -314,3 +314,37 @@ class TestTitledCaption:
         assert len(caption) <= 1024
         assert caption.endswith(self.BRAND)
         assert "…" in caption
+
+
+class TestSponsorLineInCaption:
+    """`ads.attach_to_media` yoqilganda caption'ga homiy qatori qo'shiladi."""
+
+    BRAND = "📥 @TezSaver_Bot orqali yuklandi"
+    SPONSOR = '🤝 Homiy: <a href="https://t.me/+abc">Kanal</a>'
+
+    def _caption(self, translator: Translator, title: str, *, sponsor: str = "") -> str:
+        bound = BoundTranslator(translator, "uz")
+        return _titled_caption(bound, title, "TezSaver_Bot", self.BRAND, sponsor=sponsor)
+
+    def test_sponsor_goes_after_the_brand_line(self, settings_service: SettingsService) -> None:
+        caption = self._caption(Translator(settings_service), "Kino", sponsor=self.SPONSOR)
+        assert caption.endswith(self.SPONSOR)
+        assert self.BRAND in caption
+        assert "<b>Kino</b>" in caption
+
+    def test_sponsor_survives_when_there_is_no_title(
+        self, settings_service: SettingsService
+    ) -> None:
+        caption = self._caption(Translator(settings_service), "", sponsor=self.SPONSOR)
+        assert caption == f"{self.BRAND}\n\n{self.SPONSOR}"
+
+    def test_title_is_cut_not_the_sponsor(self, settings_service: SettingsService) -> None:
+        """Homiy to'lagan, sarlavha esa bepul — chegaraga sarlavha bo'sh keladi."""
+        caption = self._caption(Translator(settings_service), "A" * 4000, sponsor=self.SPONSOR)
+        assert len(caption) <= 1024
+        assert caption.endswith(self.SPONSOR), "homiy qatori kesilib qolgan"
+        assert "…" in caption
+
+    def test_absent_sponsor_changes_nothing(self, settings_service: SettingsService) -> None:
+        translator = Translator(settings_service)
+        assert self._caption(translator, "Kino") == self._caption(translator, "Kino", sponsor="")

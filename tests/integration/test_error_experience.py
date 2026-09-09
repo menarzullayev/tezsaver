@@ -20,6 +20,7 @@ from app.core.errors import (
     GeoBlockedError,
     MediaNotFoundError,
     MediaTooLargeError,
+    NetworkUnreachableError,
     NoDiskSpaceError,
     PlatformRateLimitError,
     TezSaverError,
@@ -68,9 +69,19 @@ class TestClassifyingYtDlpFailures:
         assert type(_classify(message, "https://x")) is expected
 
     def test_unknown_cause_stays_generic_and_retriable(self) -> None:
-        """Tarmoq uzilishi ham shu yerga tushadi — qayta urinish mantiqiy."""
-        error = _classify("Connection reset by peer", "https://x")
+        """Tanilmagan sabab umumiy qoladi, lekin qayta urinish taklif qilinadi."""
+        error = _classify("Cannot parse data", "https://x")
         assert type(error) is ExtractorError
+        assert error.retriable is True
+
+    def test_network_failure_gets_its_own_message(self) -> None:
+        """Tarmoq uzilishida "havolani tekshiring" deyish noto'g'ri.
+
+        2026-09-09 gacha bu ham umumiy `ExtractorError` edi va odam
+        havolasini tekshirishga yuborilardi — havola esa joyida edi.
+        """
+        error = _classify("Connection reset by peer", "https://x")
+        assert type(error) is NetworkUnreachableError
         assert error.retriable is True
 
 
@@ -79,7 +90,7 @@ class TestWhichErrorsOfferRetry:
 
     @pytest.mark.parametrize(
         "error",
-        [ExtractorError, PlatformRateLimitError, NoDiskSpaceError],
+        [ExtractorError, PlatformRateLimitError, NoDiskSpaceError, NetworkUnreachableError],
     )
     def test_transient_failures_are_retriable(self, error: type[TezSaverError]) -> None:
         assert error.retriable is True

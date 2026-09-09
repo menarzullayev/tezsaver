@@ -160,7 +160,11 @@ class LimitService:
         key = _CONCURRENT_KEY.format(user_id=user_id)
         pipe = self._redis.pipeline()
         pipe.incr(key)
-        pipe.expire(key, _CONCURRENCY_TTL_SECONDS)
+        # `nx=True` kunlik hisoblagichdagi bilan bir xil sababdan: muddat faqat
+        # kalit birinchi yaratilganda qo'yiladi. Aks holda RAD ETILGAN so'rov
+        # ham muddatni uzaytirar edi — jarayon ish ustida o'lib hisoblagich
+        # osilib qolsa, u hech qachon tarqamas va odam abadiy bloklanardi.
+        pipe.expire(key, _CONCURRENCY_TTL_SECONDS, nx=True)
         running, _ = await pipe.execute()
         if int(running) > limit:
             await self._redis.decr(key)
@@ -177,7 +181,7 @@ class LimitService:
         global_limit = await self._settings.get_int("limits.global_concurrent_jobs")
         pipe = self._redis.pipeline()
         pipe.incr(_GLOBAL_CONCURRENT_KEY)
-        pipe.expire(_GLOBAL_CONCURRENT_KEY, _CONCURRENCY_TTL_SECONDS)
+        pipe.expire(_GLOBAL_CONCURRENT_KEY, _CONCURRENCY_TTL_SECONDS, nx=True)
         total, _ = await pipe.execute()
         if int(total) > global_limit:
             await self._redis.decr(_GLOBAL_CONCURRENT_KEY)

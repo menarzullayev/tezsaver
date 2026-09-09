@@ -165,7 +165,10 @@ class TestInstagram:
     async def test_real_download(
         self, extractor: Extractor, settings_service: SettingsService
     ) -> None:
-        url = "https://www.instagram.com/reel/C0000000000/"
+        # Haqiqiy, ochiq reel. Ilgari bu yerda `C0000000000` — nollar bilan
+        # to'ldirilgan SOXTA ID turardi, ya'ni test hech qachon o'tmagan,
+        # doim `skip` bo'lgan va qamrovga o'xshab ko'ringan.
+        url = "https://www.instagram.com/reel/DKYJ5zRCXBg/"
         await settings_service.set("limits.max_file_size_mb", 100)
         try:
             files = await extractor.download_all(url, platform="instagram", quality="720p")

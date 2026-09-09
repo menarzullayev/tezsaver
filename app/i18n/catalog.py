@@ -198,7 +198,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Video va musiqa yuklovchi. Suv belgisiz, 2 GB gacha, sifat tanlash bilan. YouTube, Instagram va boshqalar."
         ),
         "help.text": (
-            "<b>Havolani yuboring — tamom.</b>\nSifatni tanlaysiz, men yuklab beraman.\n\n<b>Bilish foydali</b>\n• 2 GB gacha fayl yuboriladi\n• Sifat: 360p dan 1080p gacha yoki faqat audio\n• Instagram karuseli to'liq keladi — barcha rasm va videolar\n• Bir marta yuklangan fayl keyingi safar darhol keladi\n• Havola gap ichida bo'lsa ham, forward qilingan postda ham ishlaydi\n\n<blockquote expandable><b>Ishlamayaptimi?</b>\n• Yopiq akkaunt yoki o'chirilgan post — yuklab bo'lmaydi\n• TikTok O'zbekistonda ishlamasligi mumkin\n• Juda katta fayl bo'lsa pastroq sifatni tanlang</blockquote>\n\n<b>Guruhda:</b> <code>/dl https://…</code>\n\nQo'llab-quvvatlanadi: {platforms}"
+            "<b>Havolani yuboring — tamom.</b>\nSifatni tanlaysiz, men yuklab beraman.\n\n<b>Bilish foydali</b>\n• 2 GB gacha fayl yuboriladi\n• Sifat: 360p dan 1080p gacha yoki faqat audio\n• Instagram karuseli to'liq keladi — barcha rasm va videolar\n• Bir marta yuklangan fayl keyingi safar darhol keladi\n• Havola gap ichida bo'lsa ham, forward qilingan postda ham ishlaydi\n• Bo'lak kerakmi? Havola yoniga vaqtni yozing: <code>1:30-2:00</code>\n\n<blockquote expandable><b>Ishlamayaptimi?</b>\n• Yopiq akkaunt yoki o'chirilgan post — yuklab bo'lmaydi\n• TikTok O'zbekistonda ishlamasligi mumkin\n• Juda katta fayl bo'lsa pastroq sifatni tanlang</blockquote>\n\n<b>Guruhda:</b> <code>/dl https://…</code>\n\nQo'llab-quvvatlanadi: {platforms}"
         ),
         "help.privacy": '🔒 <a href="{url}">Maxfiylik siyosati</a>',
         "help.terms": '📄 <a href="{url}">Foydalanish shartlari</a>',
@@ -214,6 +214,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "download.from_cache": "⚡️ Keshdan",
         "download.caption": "📥 @{bot_username} orqali yuklandi",
         "download.caption_titled": "<b>{title}</b>{meta}\n\n📥 @{bot_username} orqali yuklandi",
+        "download.caption_sponsor": '🤝 Homiy: <a href="{link}">{title}</a>',
         "download.choose_quality": "<b>{title}</b>\n\nSifatni tanlang:",
         "download.choose_quality_desc": "<b>{title}</b>\n\n<blockquote>{description}</blockquote>\n\nSifatni tanlang:",
         "download.quality_button": "{quality} · {size}",
@@ -251,6 +252,8 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.concurrency_limit": "⏳ Oldingi yuklash tugashini kuting.",
         "error.bot_busy": "⏳ Bot hozir band. Bir-ikki daqiqadan so'ng qayta urinib ko'ring.",
         "error.no_disk_space": "⏳ Serverda vaqtincha joy yetishmayapti. Biroz o'tib urinib ko'ring.",
+        "error.network": "📶 Manba serveriga ulanib bo'lmadi. Bir-ikki daqiqadan so'ng urinib ko'ring.",
+        "error.job_timeout": "⏰ Yuklash juda uzoq davom etdi va to'xtatildi. Qayta urinib ko'ring yoki pastroq sifat tanlang.",
         "error.subscription_required": "⚠️ Avval homiy kanallarga obuna bo'ling.",
         "error.payment_failed": "❌ To'lov amalga oshmadi.",
         "error.maintenance": "🛠 Texnik ishlar olib borilmoqda. Birozdan so'ng qayting.",
@@ -302,6 +305,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.payments": "💳 To'lovlar",
         "admin.setting_prompt": "<b>{key}</b>\n{description}\n\nHozirgi: <code>{value}</code>",
         "admin.setting_updated": "✅ <b>{key}</b> = <code>{value}</code>",
+        "admin.setting_edit": "✏️ Qiymatni o'zgartirish",
+        "admin.setting_edit_cancelled": "↩️ Qiymat kiritish bekor qilindi.",
+        "admin.setting_reset_button": "↩️ Standartga qaytarish",
         "admin.setting_reset": "↩️ <b>{key}</b> standart holatga qaytarildi.",
         "admin.secret_masked": "••••••",
         "common.back": "⬅️ Orqaga",
@@ -480,7 +486,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Загрузчик видео и музыки. Без водяных знаков, до 2 ГБ, с выбором качества. YouTube, Instagram и другие."
         ),
         "help.text": (
-            "<b>Пришлите ссылку — и всё.</b>\nВыберите качество, я загружу.\n\n<b>Полезно знать</b>\n• Файлы до 2 ГБ\n• Качество: от 360p до 1080p или только звук\n• Карусель Instagram приходит целиком — все фото и видео\n• Уже загруженный файл в следующий раз приходит мгновенно\n• Ссылка работает и внутри текста, и в пересланном посте\n\n<blockquote expandable><b>Не работает?</b>\n• Закрытый аккаунт или удалённый пост — скачать нельзя\n• TikTok в Узбекистане может не работать\n• Если файл слишком большой — выберите качество ниже</blockquote>\n\n<b>В группе:</b> <code>/dl https://…</code>\n\nПоддерживаются: {platforms}"
+            "<b>Пришлите ссылку — и всё.</b>\nВыберите качество, я загружу.\n\n<b>Полезно знать</b>\n• Файлы до 2 ГБ\n• Качество: от 360p до 1080p или только звук\n• Карусель Instagram приходит целиком — все фото и видео\n• Уже загруженный файл в следующий раз приходит мгновенно\n• Ссылка работает и внутри текста, и в пересланном посте\n• Нужен фрагмент? Укажите время рядом со ссылкой: <code>1:30-2:00</code>\n\n<blockquote expandable><b>Не работает?</b>\n• Закрытый аккаунт или удалённый пост — скачать нельзя\n• TikTok в Узбекистане может не работать\n• Если файл слишком большой — выберите качество ниже</blockquote>\n\n<b>В группе:</b> <code>/dl https://…</code>\n\nПоддерживаются: {platforms}"
         ),
         "help.privacy": '🔒 <a href="{url}">Политика конфиденциальности</a>',
         "help.terms": '📄 <a href="{url}">Условия использования</a>',
@@ -493,6 +499,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "download.from_cache": "⚡️ Из кэша",
         "download.caption": "📥 Скачано через @{bot_username}",
         "download.caption_titled": "<b>{title}</b>{meta}\n\n📥 Скачано через @{bot_username}",
+        "download.caption_sponsor": '🤝 Спонсор: <a href="{link}">{title}</a>',
         "download.choose_quality": "<b>{title}</b>\n\nВыберите качество:",
         "download.choose_quality_desc": "<b>{title}</b>\n\n<blockquote>{description}</blockquote>\n\nВыберите качество:",
         "download.quality_button": "{quality} · {size}",
@@ -528,6 +535,8 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.concurrency_limit": "⏳ Дождитесь окончания текущей загрузки.",
         "error.bot_busy": "⏳ Бот сейчас загружен. Попробуйте через пару минут.",
         "error.no_disk_space": "⏳ На сервере временно не хватает места. Попробуйте чуть позже.",
+        "error.network": "📶 Не удалось связаться с сервером источника. Попробуйте через пару минут.",
+        "error.job_timeout": "⏰ Загрузка длилась слишком долго и была остановлена. Попробуйте снова или выберите качество ниже.",
         "error.subscription_required": "⚠️ Сначала подпишитесь на каналы спонсоров.",
         "error.payment_failed": "❌ Платёж не прошёл.",
         "error.maintenance": "🛠 Ведутся технические работы. Зайдите позже.",
@@ -575,6 +584,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.payments": "💳 Платежи",
         "admin.setting_prompt": "<b>{key}</b>\n{description}\n\nСейчас: <code>{value}</code>",
         "admin.setting_updated": "✅ <b>{key}</b> = <code>{value}</code>",
+        "admin.setting_edit": "✏️ Изменить значение",
+        "admin.setting_edit_cancelled": "↩️ Ввод значения отменён.",
+        "admin.setting_reset_button": "↩️ Вернуть по умолчанию",
         "admin.setting_reset": "↩️ <b>{key}</b> сброшена к значению по умолчанию.",
         "admin.secret_masked": "••••••",
         "common.back": "⬅️ Назад",
@@ -753,7 +765,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Video and music downloader. No watermarks, up to 2 GB, with quality choice. YouTube, Instagram and more."
         ),
         "help.text": (
-            "<b>Send a link — that's it.</b>\nYou pick the quality, I do the rest.\n\n<b>Worth knowing</b>\n• Files up to 2 GB\n• Quality: 360p to 1080p, or audio only\n• Instagram carousels arrive whole — every photo and video\n• Anything downloaded once comes back instantly next time\n• Links work inside a sentence and in forwarded posts\n\n<blockquote expandable><b>Not working?</b>\n• Private accounts and deleted posts cannot be fetched\n• TikTok may not work in Uzbekistan\n• If a file is too large, pick a lower quality</blockquote>\n\n<b>In groups:</b> <code>/dl https://…</code>\n\nSupported: {platforms}"
+            "<b>Send a link — that's it.</b>\nYou pick the quality, I do the rest.\n\n<b>Worth knowing</b>\n• Files up to 2 GB\n• Quality: 360p to 1080p, or audio only\n• Instagram carousels arrive whole — every photo and video\n• Anything downloaded once comes back instantly next time\n• Links work inside a sentence and in forwarded posts\n• Need a clip? Put the time next to the link: <code>1:30-2:00</code>\n\n<blockquote expandable><b>Not working?</b>\n• Private accounts and deleted posts cannot be fetched\n• TikTok may not work in Uzbekistan\n• If a file is too large, pick a lower quality</blockquote>\n\n<b>In groups:</b> <code>/dl https://…</code>\n\nSupported: {platforms}"
         ),
         "help.privacy": '🔒 <a href="{url}">Privacy policy</a>',
         "help.terms": '📄 <a href="{url}">Terms of service</a>',
@@ -766,6 +778,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "download.from_cache": "⚡️ From cache",
         "download.caption": "📥 Downloaded via @{bot_username}",
         "download.caption_titled": "<b>{title}</b>{meta}\n\n📥 Downloaded via @{bot_username}",
+        "download.caption_sponsor": '🤝 Sponsored by <a href="{link}">{title}</a>',
         "download.choose_quality": "<b>{title}</b>\n\nChoose a quality:",
         "download.choose_quality_desc": "<b>{title}</b>\n\n<blockquote>{description}</blockquote>\n\nChoose a quality:",
         "download.quality_button": "{quality} · {size}",
@@ -801,6 +814,8 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.concurrency_limit": "⏳ Wait for your current download to finish.",
         "error.bot_busy": "⏳ The bot is busy right now. Try again in a minute or two.",
         "error.no_disk_space": "⏳ The server is temporarily out of space. Please try again shortly.",
+        "error.network": "📶 Could not reach the source server. Try again in a minute or two.",
+        "error.job_timeout": "⏰ The download took too long and was stopped. Try again or pick a lower quality.",
         "error.subscription_required": "⚠️ Please subscribe to the sponsor channels first.",
         "error.payment_failed": "❌ Payment failed.",
         "error.maintenance": "🛠 Maintenance in progress. Please come back later.",
@@ -848,6 +863,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.payments": "💳 Payments",
         "admin.setting_prompt": "<b>{key}</b>\n{description}\n\nCurrent: <code>{value}</code>",
         "admin.setting_updated": "✅ <b>{key}</b> = <code>{value}</code>",
+        "admin.setting_edit": "✏️ Change value",
+        "admin.setting_edit_cancelled": "↩️ Value entry cancelled.",
+        "admin.setting_reset_button": "↩️ Reset to default",
         "admin.setting_reset": "↩️ <b>{key}</b> reset to its default.",
         "admin.secret_masked": "••••••",
         "common.back": "⬅️ Back",
@@ -1003,7 +1021,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "cmd.pro": "PRO — бе каналҳо ва бе реклама",
         "profile.description": "Аз шабакаҳои иҷтимоӣ видео ва мусиқиро боргирӣ мекунад.\n\n✓ Бе аломати об, дар сифати аслӣ\n✓ Файл то 2 ГБ\n✓ Сифатро худатон интихоб мекунед — аз 360p то 1080p ё танҳо аудио\n✓ Карусели Instagram пурра: ҳамаи сурат ва видеоҳо\n✓ Боргирикардаҳо дар таърих мемонанд, боргирии дубора ройгон\n\nYouTube · Instagram · Facebook · X · VK · Pinterest\n\nПайвандро партоед — тамом.",
         "profile.short_description": "Боргири видео ва мусиқӣ. Бе аломати об, то 2 ГБ, бо интихоби сифат. YouTube, Instagram ва дигарҳо.",
-        "help.text": "<b>Пайвандро фиристед — тамом.</b>\nСифатро интихоб мекунед, ман боргирӣ мекунам.\n\n<b>Донистанаш фоидаовар</b>\n• Файл то 2 ГБ фиристода мешавад\n• Сифат: аз 360p то 1080p ё танҳо аудио\n• Карусели Instagram пурра меояд — ҳамаи сурат ва видеоҳо\n• Файли як бор боргиришуда дафъаи дигар фавран меояд\n• Пайванд дар дохили ҷумла бошад ҳам, дар пости форвардшуда бошад ҳам кор мекунад\n\n<blockquote expandable><b>Кор намекунад?</b>\n• Ҳисоби пӯшида ё пости несткардашуда — боргирӣ кардан мумкин нест\n• TikTok дар Ӯзбекистон метавонад кор накунад\n• Агар файл хеле калон бошад, сифати пасттарро интихоб кунед</blockquote>\n\n<b>Дар гурӯҳ:</b> <code>/dl https://…</code>\n\nДастгирӣ мешавад: {platforms}",
+        "help.text": "<b>Пайвандро фиристед — тамом.</b>\nСифатро интихоб мекунед, ман боргирӣ мекунам.\n\n<b>Донистанаш фоидаовар</b>\n• Файл то 2 ГБ фиристода мешавад\n• Сифат: аз 360p то 1080p ё танҳо аудио\n• Карусели Instagram пурра меояд — ҳамаи сурат ва видеоҳо\n• Файли як бор боргиришуда дафъаи дигар фавран меояд\n• Пайванд дар дохили ҷумла бошад ҳам, дар пости форвардшуда бошад ҳам кор мекунад\n• Порча лозим аст? Вақтро дар паҳлӯи пайванд нависед: <code>1:30-2:00</code>\n\n<blockquote expandable><b>Кор намекунад?</b>\n• Ҳисоби пӯшида ё пости несткардашуда — боргирӣ кардан мумкин нест\n• TikTok дар Ӯзбекистон метавонад кор накунад\n• Агар файл хеле калон бошад, сифати пасттарро интихоб кунед</blockquote>\n\n<b>Дар гурӯҳ:</b> <code>/dl https://…</code>\n\nДастгирӣ мешавад: {platforms}",
         "help.privacy": '🔒 <a href="{url}">Сиёсати махфият</a>',
         "help.terms": '📄 <a href="{url}">Шартҳои истифода</a>',
         "group.dl_usage": "Дар гурӯҳ пайвандро чунин фиристед:\n\n<code>/dl https://youtu.be/…</code>",
@@ -1015,6 +1033,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "download.from_cache": "⚡️ Аз кэш",
         "download.caption": "📥 Тавассути @{bot_username} боргирӣ шуд",
         "download.caption_titled": "<b>{title}</b>{meta}\n\n📥 Тавассути @{bot_username} боргирӣ шуд",
+        "download.caption_sponsor": '🤝 Сарпараст: <a href="{link}">{title}</a>',
         "download.choose_quality": "<b>{title}</b>\n\nСифатро интихоб кунед:",
         "download.choose_quality_desc": "<b>{title}</b>\n\n<blockquote>{description}</blockquote>\n\nСифатро интихоб кунед:",
         "download.quality_button": "{quality} · {size}",
@@ -1047,6 +1066,8 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.concurrency_limit": "⏳ Интизори анҷоми боргирии қаблӣ бошед.",
         "error.bot_busy": "⏳ Бот ҳоло банд аст. Пас аз як-ду дақиқа дубора кӯшиш кунед.",
         "error.no_disk_space": "⏳ Дар сервер муваққатан ҷой намерасад. Каме баъдтар кӯшиш кунед.",
+        "error.network": "📶 Ба сервери манбаъ пайваст шуда нашуд. Пас аз як-ду дақиқа кӯшиш кунед.",
+        "error.job_timeout": "⏰ Боргирӣ хеле дароз кашид ва қатъ карда шуд. Бори дигар кӯшиш кунед ё сифати пасттарро интихоб кунед.",
         "error.subscription_required": "⚠️ Аввал ба каналҳои сарпараст обуна шавед.",
         "error.payment_failed": "❌ Пардохт анҷом наёфт.",
         "error.maintenance": "🛠 Корҳои техникӣ идома доранд. Пас аз чанде баргардед.",
@@ -1090,6 +1111,9 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "admin.payments": "💳 Пардохтҳо",
         "admin.setting_prompt": "<b>{key}</b>\n{description}\n\nҲозира: <code>{value}</code>",
         "admin.setting_updated": "✅ <b>{key}</b> = <code>{value}</code>",
+        "admin.setting_edit": "✏️ Тағйири қиммат",
+        "admin.setting_edit_cancelled": "↩️ Ворид кардани қиммат бекор карда шуд.",
+        "admin.setting_reset_button": "↩️ Бозгашт ба стандарт",
         "admin.setting_reset": "↩️ <b>{key}</b> ба ҳолати пешфарз баргардонида шуд.",
         "admin.secret_masked": "••••••",
         "common.back": "⬅️ Бозгашт",

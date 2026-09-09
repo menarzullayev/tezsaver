@@ -15,8 +15,9 @@ ish vaqtida o'zgartira oladi.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -26,7 +27,7 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import session_scope
-from app.core.errors import UnsupportedUrlError
+from app.core.errors import JobTimeoutError, UnsupportedUrlError
 from app.models.media import Download, DownloadStatus, MediaCache
 from app.models.user import User
 from app.services import url_parser
@@ -34,7 +35,10 @@ from app.services.cache_service import CacheService
 from app.services.extractor import DownloadedFile, Extractor
 from app.services.gate_service import GateChannel, GateService
 from app.services.limit_service import LimitService
+from app.services.media_tools import MediaToolError, TrimRequest
+from app.services.media_tools import trim as trim_media
 from app.services.settings_service import SettingsService
+from app.services.time_range import TimeRange
 from app.services.url_parser import ParsedUrl
 
 
@@ -214,6 +218,7 @@ class DownloadService:
         quality: str,
         is_pro: bool,
         paid: bool = False,
+        trim: TimeRange | None = None,
         on_progress: Callable[[float], None] | None = None,
     ) -> DownloadBatch:
         """Yuklashni bajaradi: avval keshdan, topilmasa yt-dlp orqali.
@@ -284,12 +289,34 @@ class DownloadService:
                 # mavjud bo'lmagan manzilga aylanadi (`vt.tiktok.com/ABC` →
                 # `tiktok.com/video/ABC`). yt-dlp barcha haqiqiy shakllarni
                 # o'zi taniydi va yo'naltirishlarni kuzatadi.
-                downloaded = await self._extractor.download_all(
-                    parsed.original_url,
-                    platform=parsed.platform,
-                    quality=quality,
-                    on_progress=on_progress,
+                # Vaqt chegarasi shu yerda: yt-dlp'ning `socket_timeout` i
+                # HAR BIR SOKET uchun, umumiy ish uchun emas. Sekundiga bir
+                # necha kilobayt oqib turgan manba unga hech qachon urilmaydi
+                # va o'rinni cheksiz ushlab turadi — sakkiztasi shunday bo'lsa
+                # butun bot "band" bo'lib qoladi.
+                timeout = await self._settings.get_int("limits.job_timeout_seconds")
+                downloaded = await asyncio.wait_for(
+                    self._extractor.download_all(
+                        parsed.original_url,
+                        platform=parsed.platform,
+                        quality=quality,
+                        on_progress=on_progress,
+                    ),
+                    timeout=timeout or None,
                 )
+            except TimeoutError as exc:
+                await self._record_finish(
+                    download_id=download,
+                    status=DownloadStatus.FAILED,
+                    error_key="error.job_timeout",
+                    started=started,
+                )
+                logger.warning(
+                    "Yuklash vaqt chegarasidan oshdi ({} s): {}", timeout, parsed.original_url
+                )
+                raise JobTimeoutError(
+                    "yuklash vaqt chegarasidan oshdi", url=parsed.original_url
+                ) from exc
             except Exception as exc:
                 await self._record_finish(
                     download_id=download,
@@ -298,6 +325,9 @@ class DownloadService:
                     started=started,
                 )
                 raise
+
+        if trim is not None:
+            downloaded = await self._trim_all(downloaded, trim, download_id=download)
 
         await self._limits.consume_daily(
             tg_id, is_pro=is_pro, bonus=await self._referral_bonus(tg_id, is_pro=is_pro)
@@ -336,6 +366,50 @@ class DownloadService:
                 for index, item in enumerate(downloaded)
             ],
         )
+
+    async def _trim_all(
+        self, files: list[DownloadedFile], span: TimeRange, *, download_id: int
+    ) -> list[DownloadedFile]:
+        """Yuklangan fayllarni berilgan oraliqda kesadi.
+
+        Rasm kesilmaydi va karuselda faqat video elementlari kesiladi:
+        bitta oraliqni butun karuselga qo'llash mantiqiy emas, lekin
+        aralash postda videoni kesib, rasmni butun qoldirish kutilgan
+        natija beradi.
+
+        Kesish yiqilsa yuklash BUZILMAYDI — asl fayl yuboriladi. Kesish
+        qo'shimcha imkoniyat, uning ustida butun natijani yo'qotish
+        nomutanosib bo'lardi.
+        """
+        accurate = await self._settings.get_bool("downloader.trim_accurate")
+        preset = await self._settings.get_str("downloader.trim_preset")
+
+        result: list[DownloadedFile] = []
+        for item in files:
+            if item.is_photo:
+                result.append(item)
+                continue
+            destination = item.path.with_name(f"{item.path.stem}-kesilgan{item.path.suffix}")
+            try:
+                path = await trim_media(
+                    TrimRequest(
+                        source=item.path,
+                        destination=destination,
+                        start_s=span.start_s,
+                        end_s=span.end_s,
+                    ),
+                    accurate=accurate,
+                    preset=preset,
+                )
+            except MediaToolError as exc:
+                logger.warning(
+                    "Kesish bajarilmadi (yuklash #{}), asl fayl yuboriladi: {}", download_id, exc
+                )
+                result.append(item)
+                continue
+            item.path.unlink(missing_ok=True)
+            result.append(replace(item, path=path, size=path.stat().st_size))
+        return result
 
     async def remember_file_id(
         self,

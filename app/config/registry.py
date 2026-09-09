@@ -445,13 +445,6 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         minimum=1,
         maximum=10,
     ),
-    _spec(
-        key="gate.recheck_every_download",
-        type=SettingType.BOOL,
-        default=True,
-        category="gate",
-        description="Har yuklashda obunani qayta tekshirish (kesh bilan yumshatiladi).",
-    ),
     # --- PRO va to'lov (ADR-013) ---
     _spec(
         key="pro.price_stars",
