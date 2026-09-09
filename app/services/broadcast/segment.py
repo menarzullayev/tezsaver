@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncIterator
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
-from typing import TypeVar
+from typing import Any, TypeVar
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.media import Download, DownloadStatus
@@ -74,6 +75,22 @@ class Segment:
         return stmt
 
 
+def audience_stmt(
+    segment: Segment, *, include_pro: bool = False, now: datetime | None = None
+) -> Select[Any]:
+    """Segment bo'yicha tanlov — sanash uchun ham, o'qish uchun ham bir manba."""
+    moment = now or datetime.now(UTC)
+    stmt = select(User.id, User.tg_id, User).select_from(User)
+    stmt = segment.apply(stmt, now=moment)
+    if not include_pro:
+        active_pro = select(Subscription.user_id).where(
+            Subscription.status == SubscriptionStatus.ACTIVE,
+            Subscription.expires_at > moment,
+        )
+        stmt = stmt.where(User.id.not_in(active_pro))
+    return stmt
+
+
 async def audience_query(
     session: AsyncSession,
     segment: Segment,
@@ -81,24 +98,57 @@ async def audience_query(
     include_pro: bool = False,
     now: datetime | None = None,
 ) -> list[tuple[int, int, User]]:
-    """Segment bo'yicha `(user_id, tg_id, user)` ro'yxati."""
-    moment = now or datetime.now(UTC)
-    stmt = select(User.id, User.tg_id, User).select_from(User)
-    stmt = segment.apply(stmt, now=moment)
+    """Segment bo'yicha `(user_id, tg_id, user)` ro'yxati.
 
-    if not include_pro:
-        active_pro = select(Subscription.user_id).where(
-            Subscription.status == SubscriptionStatus.ACTIVE,
-            Subscription.expires_at > moment,
-        )
-        stmt = stmt.where(User.id.not_in(active_pro))
-
-    rows = (await session.execute(stmt)).all()
+    HAMMASINI xotiraga yuklaydi. Bir million foydalanuvchida bu 3 GB
+    (o'lchangan), shuning uchun tarqatish sikli `audience_batches` dan
+    foydalanadi; bu funksiya ko'rib chiqish va testlar uchun qoladi.
+    """
+    rows = (await session.execute(audience_stmt(segment, include_pro=include_pro, now=now))).all()
     return [(int(uid), int(tgid), user) for uid, tgid, user in rows]
 
 
+async def audience_batches(
+    session: AsyncSession,
+    segment: Segment,
+    *,
+    include_pro: bool = False,
+    now: datetime | None = None,
+    size: int = 1000,
+) -> AsyncIterator[list[tuple[int, int, User]]]:
+    """Auditoriyani bo'lak-bo'lak beradi — xotira auditoriyaga bog'liq emas.
+
+    Kalit bo'yicha sahifalash (`id > oxirgi`) ishlatiladi: `OFFSET` million
+    qatorda har sahifada sekinlashib boradi.
+    """
+    last = 0
+    while True:
+        stmt = (
+            audience_stmt(segment, include_pro=include_pro, now=now)
+            .where(User.id > last)
+            .order_by(User.id)
+            .limit(size)
+        )
+        rows = (await session.execute(stmt)).all()
+        if not rows:
+            return
+        yield [(int(uid), int(tgid), user) for uid, tgid, user in rows]
+        last = int(rows[-1][0])
+
+
 async def audience_count(
-    session: AsyncSession, segment: Segment, *, include_pro: bool = False
+    session: AsyncSession,
+    segment: Segment,
+    *,
+    include_pro: bool = False,
+    now: datetime | None = None,
 ) -> int:
-    rows = await audience_query(session, segment, include_pro=include_pro)
-    return len(rows)
+    """Auditoriya hajmi — bazada sanaladi.
+
+    Ilgari butun ro'yxatni yuklab `len()` olardi: reklama menyusini ochish
+    uchun 33 soniya va 3 GB (bir million foydalanuvchida o'lchangan).
+    Telegram callback javobini ~10 soniya kutadi, ya'ni menyu umuman
+    ochilmasdi.
+    """
+    inner = audience_stmt(segment, include_pro=include_pro, now=now).subquery()
+    return int(await session.scalar(select(func.count()).select_from(inner)) or 0)

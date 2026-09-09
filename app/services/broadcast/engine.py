@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import random
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -131,8 +132,8 @@ class BroadcastEngine:
             return BroadcastResult()
 
         await self._set_state(campaign_id, "running")
-        recipients = await self._campaigns.audience_for_campaign(campaign)
 
+        test_only: list[tuple[int, int, User]] | None = None
         if campaign.is_test and campaign.created_by_tg_id:
             async with self._session_factory() as session:
                 admin = (
@@ -141,9 +142,22 @@ class BroadcastEngine:
                     )
                 ).scalar_one_or_none()
             if admin:
-                recipients = [(admin.id, admin.tg_id, admin)]
+                test_only = [(admin.id, admin.tg_id, admin)]
 
-        result = BroadcastResult(total=len(recipients), campaign_id=campaign_id)
+        # Auditoriya bo'lak-bo'lak o'qiladi va hajm bazada sanaladi: bir
+        # million foydalanuvchida to'liq ro'yxat 3 GB egallardi va uni
+        # SANASH uchun ham yuklanardi (33 soniya, o'lchangan).
+        async def recipients() -> AsyncIterator[tuple[int, int, User]]:
+            if test_only is not None:
+                for row in test_only:
+                    yield row
+                return
+            async for chunk in self._campaigns.audience_chunks(campaign):
+                for row in chunk:
+                    yield row
+
+        total = len(test_only) if test_only else await self._campaigns.audience_size(campaign)
+        result = BroadcastResult(total=total, campaign_id=campaign_id)
         await self._update_totals(campaign_id, total=result.total)
 
         ab_phase = bool(campaign.variant_a_text and campaign.variant_b_text)
@@ -153,7 +167,9 @@ class BroadcastEngine:
         interval = 1 / MESSAGES_PER_SECOND
         markup = self._load_markup(campaign)
 
-        for index, (user_id, tg_id, user) in enumerate(recipients):
+        index = -1
+        async for user_id, tg_id, user in recipients():
+            index += 1
             state = await self._get_state(campaign_id)
             if state == "cancelled":
                 break

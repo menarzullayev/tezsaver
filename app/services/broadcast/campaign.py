@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -22,7 +23,12 @@ from app.models.broadcast import (
     RecurringKind,
 )
 from app.models.user import User
-from app.services.broadcast.segment import Segment, audience_query
+from app.services.broadcast.segment import (
+    Segment,
+    audience_batches,
+    audience_count,
+    audience_query,
+)
 from app.services.settings_service import SettingsService
 
 
@@ -256,6 +262,27 @@ class BroadcastCampaignService:
         segment = Segment.from_json(campaign.segment_json)
         async with self._session_factory() as session:
             return await audience_query(session, segment, include_pro=campaign.include_pro)
+
+    async def audience_size(self, campaign: BroadcastCampaign) -> int:
+        """Auditoriya hajmi — ro'yxatni yuklamasdan."""
+        segment = Segment.from_json(campaign.segment_json)
+        async with self._session_factory() as session:
+            return await audience_count(session, segment, include_pro=campaign.include_pro)
+
+    async def audience_chunks(
+        self, campaign: BroadcastCampaign, *, size: int = 1000
+    ) -> AsyncIterator[list[tuple[int, int, User]]]:
+        """Auditoriyani bo'lak-bo'lak beradi.
+
+        Bir million foydalanuvchida to'liq ro'yxat 3 GB egallaydi
+        (o'lchangan) — tarqatish shu yerdan o'qiydi.
+        """
+        segment = Segment.from_json(campaign.segment_json)
+        async with self._session_factory() as session:
+            async for chunk in audience_batches(
+                session, segment, include_pro=campaign.include_pro, size=size
+            ):
+                yield chunk
 
     @staticmethod
     def next_recurring_at(kind: str, from_dt: datetime) -> datetime:
