@@ -1150,6 +1150,19 @@ async def _send_single(
                 effect_id=effect_id,
                 attempts=attempts,
             )
+        elif item.media_type == "photo":
+            await _send_with_effect(
+                lambda effect: bot.send_photo(
+                    chat_id=chat_id,
+                    photo=file_id,
+                    caption=caption,
+                    parse_mode="HTML",
+                    show_caption_above_media=True,
+                    message_effect_id=effect,
+                ),
+                effect_id=effect_id,
+                attempts=attempts,
+            )
         else:
             await _send_with_effect(
                 lambda effect: bot.send_video(
@@ -1174,6 +1187,23 @@ async def _send_single(
     upload = FSInputFile(path, filename=path.name)
 
     media: Audio | Video | None
+    if item.media_type == "photo":
+        # Rasm `video` sifatida ketsa Telegram uni 0 soniyalik klip qilib
+        # ko'rsatadi — Pinterest pinida aynan shunday bo'lgan.
+        await _send_with_effect(
+            lambda effect: bot.send_photo(
+                chat_id=chat_id,
+                photo=upload,
+                caption=caption,
+                parse_mode="HTML",
+                show_caption_above_media=True,
+                message_effect_id=effect,
+            ),
+            effect_id=effect_id,
+            attempts=attempts,
+        )
+        return False
+
     if item.media_type == "audio":
         sent = await _send_with_effect(
             lambda effect: bot.send_audio(
