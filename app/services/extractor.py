@@ -339,10 +339,20 @@ class Extractor:
             # Audio rejim faqat shu yerda yoqiladi. Uni standart
             # postprocessor sifatida qoldirish har bir video yuklashda
             # ovozni ajratib, videoni yo'q qilardi.
-            options["postprocessors"] = [
+            audio_steps: list[dict[str, Any]] = [
                 {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"},
                 {"key": "FFmpegMetadata"},
             ]
+            # Muqova audioda ham kerak: Telegram pleerida va telefon musiqa
+            # ro'yxatida ko'rinadi. Ilgari thumbnail faqat video shoxida
+            # yuklanardi, ya'ni MP3 har doim muqovasiz ketardi.
+            if await self._settings.get_bool("downloader.video_cover"):
+                options["writethumbnail"] = True
+                audio_steps.insert(
+                    0,
+                    {"key": "FFmpegThumbnailsConvertor", "format": "jpg", "when": "before_dl"},
+                )
+            options["postprocessors"] = audio_steps
         else:
             options["merge_output_format"] = "mp4"
             postprocessors: list[dict[str, Any]] = [{"key": "FFmpegMetadata"}]

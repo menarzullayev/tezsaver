@@ -341,8 +341,8 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         default=True,
         category="downloader",
         description=(
-            "Video muqovasi manba thumbnail'idan olinsin. "
-            "O'chirilsa Telegram tasodifiy kadr tanlaydi."
+            "Muqova manba thumbnail'idan olinsin — video uchun ham, MP3 uchun ham. "
+            "O'chirilsa Telegram videoga tasodifiy kadr tanlaydi, audio muqovasiz qoladi."
         ),
     ),
     _spec(

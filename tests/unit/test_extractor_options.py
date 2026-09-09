@@ -650,11 +650,21 @@ class TestVideoCover:
         assert keys == ["FFmpegMetadata"]
 
     async def test_audio_keeps_its_own_postprocessor(self, extractor: Extractor) -> None:
-        """Audio rejimda muqova ma'nosiz va ovoz ajratuvchi buzilmasligi kerak."""
+        """Ovoz ajratuvchi buzilmasligi kerak, muqova esa audioda ham bo'ladi.
+
+        Ilgari bu yerda "audio rejimda muqova ma'nosiz" deb yozilgan edi va
+        `writethumbnail` audio uchun o'chirilgan edi. 2026-09-09 da qaror
+        qaytarildi: MP3 muqovasi Telegram pleerida va telefonning musiqa
+        ro'yxatida ko'rinadi, ya'ni ma'nosiz emas — jonli sinovda audio
+        muqovasiz kelgani sezildi.
+        """
         options = await extractor.build_options(platform="youtube", quality="audio")
-        assert "writethumbnail" not in options
-        assert options["postprocessors"][0]["key"] == "FFmpegExtractAudio"
-        assert options["postprocessors"][1]["key"] == "FFmpegMetadata"
+        assert options["writethumbnail"] is True
+
+        keys = [step["key"] for step in options["postprocessors"]]
+        assert "FFmpegExtractAudio" in keys
+        assert keys.index("FFmpegThumbnailsConvertor") < keys.index("FFmpegExtractAudio")
+        assert keys.index("FFmpegExtractAudio") < keys.index("FFmpegMetadata")
 
     async def test_attaches_thumbnail_lying_next_to_the_video(
         self, extractor: Extractor, sample_video: Path
