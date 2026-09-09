@@ -15,6 +15,7 @@ from aiogram.enums import ChatAction, ChatType
 from aiogram.exceptions import (
     TelegramAPIError,
     TelegramBadRequest,
+    TelegramNetworkError,
     TelegramRetryAfter,
 )
 from aiogram.filters import Command, CommandObject
@@ -959,6 +960,13 @@ async def _send_with_retry(call: Callable[[], Awaitable[_T]], *, attempts: int) 
     aytadi. Ilgari bu faqat reklama tarqatishda ishlov ko'rardi — video
     yuborish yo'lida esa yuklash tugagandan keyin, ya'ni eng qimmat nuqtada
     yiqilardi va foydalanuvchi hech narsa olmasdi.
+
+    `TelegramNetworkError` ham shu yerda: 2026-09-09 da lokal Bot API
+    serveri yuklash o'rtasida qulagan (SIGABRT) va ulanish uzilgan. Fayl
+    yuklab bo'lingan, bazada `done` yozilgan, foydalanuvchida esa
+    "Yuborilmoqda…" abadiy qotib qolgan. Uzilish qisqa muddatli bo'lgani
+    uchun qayta urinish arziydi; barcha urinish tugasa xato yuqoriga
+    chiqadi va chaqiruvchi foydalanuvchiga tushunarli xabar ko'rsatadi.
     """
     for attempt in range(1, attempts + 1):
         try:
@@ -973,6 +981,11 @@ async def _send_with_retry(call: Callable[[], Awaitable[_T]], *, attempts: int) 
                 exc.retry_after,
             )
             await asyncio.sleep(exc.retry_after)
+        except TelegramNetworkError as exc:
+            if attempt >= attempts:
+                raise
+            logger.warning("Tarmoq uzildi ({}/{}): {}", attempt, attempts, exc)
+            await asyncio.sleep(attempt)
     raise AssertionError("yetib bo'lmaydigan tarmoq")  # pragma: no cover
 
 

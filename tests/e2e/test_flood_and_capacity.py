@@ -194,3 +194,49 @@ class TestSendEffect:
 
         assert [m for m in telegram_state.sent if m.method == "sendVideo"]
         assert not [m for m in telegram_state.sent if m.method == "editMessageMedia"]
+
+
+class TestNetworkFailureOnSend:
+    """Ulanish uzilsa yuborish qayta urinishi kerak.
+
+    2026-09-09 da lokal Bot API serveri yuklash o'rtasida qulagan. Fayl
+    yuklab bo'lingan va bazada `done` deb yozilgan, foydalanuvchida esa
+    "Yuborilmoqda…" abadiy qotib qolgan: `_send_with_retry` faqat tezlik
+    chegarasini tutardi.
+    """
+
+    async def test_a_dropped_connection_is_retried(self) -> None:
+        from aiogram.exceptions import TelegramNetworkError
+        from aiogram.methods import SendVideo
+
+        from app.handlers.download import _send_with_retry
+
+        dropped = TelegramNetworkError(
+            method=SendVideo(chat_id=1, video="x"), message="Server disconnected"
+        )
+        calls = 0
+
+        async def flaky() -> str:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise dropped
+            return "yuborildi"
+
+        assert await _send_with_retry(flaky, attempts=3) == "yuborildi"
+        assert calls == 2
+
+    async def test_it_gives_up_and_lets_the_caller_explain(self) -> None:
+        """Urinishlar tugasa xato yuqoriga chiqadi — jimgina yutilmaydi."""
+        from aiogram.exceptions import TelegramNetworkError
+        from aiogram.methods import SendVideo
+
+        from app.handlers.download import _send_with_retry
+
+        async def always_down() -> str:
+            raise TelegramNetworkError(
+                method=SendVideo(chat_id=1, video="x"), message="Server disconnected"
+            )
+
+        with pytest.raises(TelegramNetworkError):
+            await _send_with_retry(always_down, attempts=2)
