@@ -341,6 +341,7 @@ class DownloadService:
         duration_s: int | None,
         item_index: int = 0,
         uploader: str | None = None,
+        uploader_id: str | None = None,
         thumbnail_url: str | None = None,
         view_count: int | None = None,
     ) -> None:
@@ -362,6 +363,7 @@ class DownloadService:
             title=title,
             duration_s=duration_s,
             uploader=uploader,
+            uploader_id=uploader_id,
             thumbnail_url=thumbnail_url,
             view_count=view_count,
         )

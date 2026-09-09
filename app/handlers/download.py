@@ -927,6 +927,7 @@ class _CacheMeta(TypedDict):
     """
 
     uploader: str | None
+    uploader_id: str | None
     thumbnail_url: str | None
     view_count: int | None
 
@@ -935,6 +936,7 @@ def _cache_meta(item: DownloadResult) -> _CacheMeta:
     """Keshga yozish uchun metadata maydonlari."""
     return {
         "uploader": item.uploader,
+        "uploader_id": item.uploader_id,
         "thumbnail_url": item.thumbnail_url,
         "view_count": item.view_count,
     }

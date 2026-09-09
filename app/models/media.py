@@ -105,6 +105,11 @@ class MediaCache(Base, TimestampMixin):
     title: Mapped[str | None] = mapped_column(Text, nullable=True)
     duration_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
     uploader: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    #: `@kanal` ko'rinishidagi handle. `uploader` dan alohida saqlanadi:
+    #: caption avval shuni ko'rsatadi, topilmasa ko'rinadigan nomga tushadi.
+    #: Ilgari kesh faqat nomni saqlardi va bir xil video birinchi
+    #: yuklashda `@jawed`, keshdan esa `jawed` bo'lib chiqardi.
+    uploader_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     thumbnail_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     view_count: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 

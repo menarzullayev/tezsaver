@@ -40,6 +40,7 @@ class CachedMedia:
     hits: int
     item_index: int = 0
     uploader: str | None = None
+    uploader_id: str | None = None
     thumbnail_url: str | None = None
     view_count: int | None = None
 
@@ -119,6 +120,7 @@ class CacheService:
             title=row.title,
             duration_s=row.duration_s,
             uploader=row.uploader,
+            uploader_id=row.uploader_id,
             thumbnail_url=row.thumbnail_url,
             view_count=row.view_count,
             hits=row.hits + 1,
@@ -161,6 +163,7 @@ class CacheService:
             title=row.title,
             duration_s=row.duration_s,
             uploader=row.uploader,
+            uploader_id=row.uploader_id,
             thumbnail_url=row.thumbnail_url,
             view_count=row.view_count,
             hits=row.hits,
@@ -214,6 +217,7 @@ class CacheService:
                 title=row.title,
                 duration_s=row.duration_s,
                 uploader=row.uploader,
+                uploader_id=row.uploader_id,
                 thumbnail_url=row.thumbnail_url,
                 view_count=row.view_count,
                 hits=row.hits,
@@ -237,6 +241,7 @@ class CacheService:
         title: str | None = None,
         duration_s: int | None = None,
         uploader: str | None = None,
+        uploader_id: str | None = None,
         thumbnail_url: str | None = None,
         view_count: int | None = None,
     ) -> None:
@@ -261,6 +266,7 @@ class CacheService:
                         title=title,
                         duration_s=duration_s,
                         uploader=uploader,
+                        uploader_id=uploader_id,
                         thumbnail_url=thumbnail_url,
                         view_count=view_count,
                         last_used_at=datetime.now(UTC),
@@ -274,6 +280,7 @@ class CacheService:
                 existing.title = title
                 existing.duration_s = duration_s
                 existing.uploader = uploader
+                existing.uploader_id = uploader_id
                 existing.thumbnail_url = thumbnail_url
                 existing.view_count = view_count
                 existing.last_used_at = datetime.now(UTC)
