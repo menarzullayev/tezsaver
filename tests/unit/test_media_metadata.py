@@ -34,6 +34,24 @@ def test_format_caption_meta() -> None:
     assert text == "👁 1.8B · @RickAstleyYT"
 
 
+def test_a_link_in_the_description_is_not_clickable() -> None:
+    """Tavsif — begona odam yozgan matn.
+
+    HTML ekranlash in'yeksiyani to'sadi, lekin ochiq URL'ni Telegram o'zi
+    havolaga aylantiradi va begona manzil bot nomidan chiqqan xabarda
+    bosiladigan bo'lib qoladi. `<code>` uni matnga aylantiradi.
+    """
+    out = truncate_description("Chegirma https://evil.example/pay bugun")
+
+    assert out is not None
+    assert "<code>https://evil.example/pay</code>" in out
+    assert "<a " not in out
+
+
+def test_a_description_without_links_is_untouched() -> None:
+    assert truncate_description("Oddiy tavsif") == "Oddiy tavsif"
+
+
 def test_truncate_description() -> None:
     assert truncate_description(None) is None
     assert truncate_description("   ") is None

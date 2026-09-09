@@ -53,8 +53,22 @@ def format_caption_meta(
     return " · ".join(parts)
 
 
+#: Tavsif ichidagi ochiq havola.
+_URL_IN_TEXT = re.compile(r"https?://\S+")
+
+
 def truncate_description(text: str | None, *, max_len: int = 250) -> str | None:
-    """Tavsifni picker/caption uchun qisqartiradi va HTML-ekranlaydi."""
+    """Tavsifni picker uchun qisqartiradi, ekranlaydi va havolalarni so'ndiradi.
+
+    Tavsif — manba platformadagi begona odam yozgan matn. HTML ekranlash
+    in'yeksiyani to'sadi, lekin ochiq URL'ni Telegram HTML rejimida O'ZI
+    bosiladigan havolaga aylantiradi: natijada begona (ehtimol firibgar)
+    manzil bizning botimiz nomidan chiqqan xabarda turadi.
+
+    `<code>` ichida manzil ko'rinadi va nusxalanadi, lekin bosilmaydi.
+
+    Chaqiruvchi matnni `parse_mode="HTML"` bilan yuborishi SHART.
+    """
     if not text:
         return None
     clean = re.sub(r"\s+", " ", text.strip())
@@ -62,4 +76,5 @@ def truncate_description(text: str | None, *, max_len: int = 250) -> str | None:
         return None
     if len(clean) > max_len:
         clean = clean[: max_len - 1].rstrip() + "…"
-    return html.escape(clean, quote=False)
+    escaped = html.escape(clean, quote=False)
+    return _URL_IN_TEXT.sub(lambda m: f"<code>{m.group(0)}</code>", escaped)
