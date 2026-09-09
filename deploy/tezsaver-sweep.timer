@@ -1,0 +1,11 @@
+[Unit]
+Description=TezSaver kampaniya tekshiruvini har 5 daqiqada ishga tushiradi
+
+[Timer]
+# `worker.py` dagi cron bilan bir xil oraliq — u yerda ham har 5 daqiqa.
+OnBootSec=3min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

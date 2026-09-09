@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandObject, StateFilter
@@ -786,6 +787,23 @@ async def broadcast_stat(
     )
 
 
+async def _admin_timezone(container: Container) -> ZoneInfo:
+    """Admin kiritgan vaqt qaysi mintaqada o'qilishi kerak.
+
+    Sokin soatlar allaqachon `ads.default_timezone` ni hisobga oladi
+    (`campaign.py`), rejalashtirish esa 2026-09-10 gacha kiritilgan
+    vaqtni UTC deb muhrlardi. Toshkentda bu har bir kampaniyani **besh
+    soat kech** yuborardi va admin buni faqat kampaniya ketmaganida
+    bilardi — jonli sinovda aynan shunday bo'ldi.
+    """
+    name = (await container.settings.get_str("ads.default_timezone")).strip()
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        logger.warning("Noma'lum vaqt mintaqasi: {} — UTC ishlatiladi", name)
+        return ZoneInfo("UTC")
+
+
 async def broadcast_schedule(
     message: Message, container: Container, is_admin: bool, t: BoundTranslator
 ) -> None:
@@ -796,14 +814,18 @@ async def broadcast_schedule(
     if len(parts) < 4:
         await message.answer(t("admin.broadcast_schedule_usage"))
         return
-    when = datetime.strptime(f"{parts[1]} {parts[2]}", "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
+    tz = await _admin_timezone(container)
+    local = datetime.strptime(f"{parts[1]} {parts[2]}", "%Y-%m-%d %H:%M").replace(tzinfo=tz)
+    when = local.astimezone(UTC)
     text = parts[3]
     campaign = await container.broadcast.create_scheduled(
         admin_tg_id=message.from_user.id if message.from_user else 0,
         text=text,
         scheduled_at=when,
     )
-    await message.answer(t("admin.broadcast_scheduled", id=campaign.id, when=when.isoformat()))
+    # Tasdiqda MAHALLIY vaqt ko'rsatiladi — admin nima yozgan bo'lsa,
+    # o'shani qaytib ko'rishi kerak.
+    await message.answer(t("admin.broadcast_scheduled", id=campaign.id, when=local.isoformat()))
 
 
 async def broadcast_draft_save(

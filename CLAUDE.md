@@ -92,6 +92,7 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 | Maxfiylik siyosati va foydalanish shartlari — `/help` da | |
 | Kunlik baza zaxirasi (butunlik tekshiruvi bilan) | |
 | Kunlik tozalash: chek suratlari va eskirgan kesh | |
+| Kampaniya sweep taymeri (rejalashtirilgan, takroriy, API, trigger) | |
 | Sog'liq taymeri: Telegram/MySQL/Redis/disk, har 10 daqiqa | |
 | 16 toifadagi 1366 test (qamrov 85%) | |
 

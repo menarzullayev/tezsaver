@@ -24,7 +24,7 @@ kabi professional platformalar darajasiga ko'tarish uchun feature ro'yxati.
 | BC-8  | Yetkazish jurnali + CSV        | ✅ Done | agent    | `test_draft_save_and_csv`    |
 | BC-9  | Analytics dashboard            | ✅ Done | agent    | `/reklama_stat` + wizard     |
 | BC-10 | A/B test                       | ✅ Done | agent    | `--ab_a` / `--ab_b`          |
-| BC-11 | Trigger / drip                 | ✅ Done | agent    | `broadcast_triggers` + cron  |
+| BC-11 | Trigger / drip                 | 🔄 Qisman | agent  | baholovchi bor, admin ekrani yo'q |
 | BC-12 | Opt-out (`/stop_ads`)          | ✅ Done | agent    | `test_stop_ads`              |
 | BC-13 | Frequency cap kun/hafta        | ✅ Done | agent    | `test_weekly_cap_skips`      |
 | BC-14 | Sokin soatlar + timezone       | ✅ Done | agent    | `ads.quiet_hours_*`          |

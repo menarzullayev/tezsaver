@@ -390,3 +390,49 @@ class TestWizardNavigation:
         await dispatcher.feed_update(bot, make_callback("bc:yoq_bunday", tg_id=BOOTSTRAP_ADMIN_ID))
 
         assert [m for m in telegram_state.sent if m.method == "answerCallbackQuery"]
+
+
+@pytest.mark.e2e
+@pytest.mark.requires_redis
+class TestScheduleUsesTheAdminTimezone:
+    """Admin kiritgan vaqt uning mintaqasida o'qilishi kerak.
+
+    2026-09-10 jonli sinovda topildi: `/reklama_schedule` kiritilgan
+    vaqtni UTC deb muhrlardi, admin esa Toshkent vaqtini yozadi.
+    Natijada kampaniya besh soat kech ketardi — va admin buni faqat
+    belgilangan vaqtda hech narsa ketmaganida bilardi.
+
+    Sokin soatlar `ads.default_timezone` ni allaqachon hisobga oladi,
+    ya'ni bitta tizimda ikki xil qoida bor edi.
+    """
+
+    async def test_local_time_is_converted_to_utc(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+    ) -> None:
+        from sqlalchemy import select
+
+        from app.models.broadcast import BroadcastCampaign
+
+        await container.settings.set("ads.default_timezone", "Asia/Tashkent")
+        await dispatcher.feed_update(
+            bot,
+            make_message(
+                "/reklama_schedule 2031-05-04 12:00 Kelajakdagi xabar",
+                tg_id=BOOTSTRAP_ADMIN_ID,
+            ),
+        )
+
+        async with container.session_factory() as session:
+            campaign = (
+                (await session.execute(select(BroadcastCampaign).order_by(BroadcastCampaign.id)))
+                .scalars()
+                .all()[-1]
+            )
+
+        stored = campaign.scheduled_at
+        assert stored is not None
+        # Toshkent UTC+5: mahalliy 12:00 → 07:00 UTC.
+        assert (stored.hour, stored.minute) == (7, 0), f"mahalliy vaqt UTC ga o'girilmadi: {stored}"
