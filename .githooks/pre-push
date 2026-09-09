@@ -55,6 +55,17 @@ echo "pre-push: darvozalar ishlamoqda…"
 "$PY/mypy" >/dev/null 2>&1 || { "$PY/mypy"; fail "mypy"; }
 
 # Sekin va tarmoqli testlar bu yerda ishlamaydi — ular haftalik CI'da.
-"$PY/pytest" -q -n 4 || fail "pytest"
+#
+# `< /dev/null`: git hook'ga ref'larni stdin orqali beradi. Darvoza
+# interaktiv emas, ya'ni undan o'qishga urinish faqat qotib qolishga olib
+# keladi. Gigiyena, aniq muammoning yechimi emas.
+#
+# 2026-09-09 da kuzatilgani: agar OLDINGI pytest jarayoni osilib qolgan
+# bo'lsa, keyingi ishga tushish umuman chiqish bermay qotadi. `kill -9`
+# bilan tozalangach hook birinchi urinishda o'tdi. Birinchisi nega
+# qotgani ANIQLANMADI — testlar haqiqiy Redis'ni (db 15) baham ko'radi,
+# lekin bu faraz tekshirilmagan. Push tushunarsiz yiqilsa, avval
+# `pgrep -af pytest` ga qarang.
+"$PY/pytest" -q -n 4 < /dev/null || fail "pytest"
 
 echo "pre-push: ✔ hammasi o'tdi."
