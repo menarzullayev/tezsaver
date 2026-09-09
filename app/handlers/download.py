@@ -844,8 +844,17 @@ async def _run_download(
         logger.warning(
             "Tezlik chegarasi yengib bo'lmadi ({}s): {}", exc.retry_after, parsed.media_id
         )
+        await container.limits.refund_daily(user.tg_id)
         await _set_notice(notice, t("error.bot_busy"))
         return False
+    except Exception:
+        # Yetkazish yiqilganda ham limit qaytariladi: `execute()` uni
+        # allaqachon sarflagan, lekin odam hech narsa olmadi. 2026-09-10 da
+        # aniqlandi — `refund_daily()` yozilgan edi, ammo uni hech kim
+        # chaqirmasdi, ya'ni olinmagan fayl uchun kunlik hisobdan bittasi
+        # yo'qolardi.
+        await container.limits.refund_daily(user.tg_id)
+        raise
     return True
 
 

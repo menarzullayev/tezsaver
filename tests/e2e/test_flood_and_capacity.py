@@ -81,6 +81,32 @@ class TestFloodWaitOnSend:
         )
         assert "band" in texts, f"foydalanuvchiga xabar berilmadi: {texts[:120]}"
 
+    async def test_daily_quota_is_refunded_when_delivery_fails(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Olinmagan fayl uchun kunlik limit yechilmasligi kerak.
+
+        2026-09-10 da aniqlandi: `refund_daily()` yozilgan edi, lekin uni
+        HECH KIM chaqirmasdi. `execute()` limitni yuborishdan oldin
+        sarflaydi, ya'ni yetkazish yiqilganda odam hech narsa olmay turib
+        kun hisobidan bittasini yo'qotardi.
+        """
+        tg_id = USER + 7
+        await _cached(container, tg_id)
+        await container.settings.set("service.send_attempts", 2)
+        telegram_state.flood("sendVideo", retry_after=1, times=5)
+
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=tg_id))
+
+        status = await container.limits.status(tg_id, is_pro=False)
+        assert status.daily_used == 0, (
+            f"yetkazilmagan fayl uchun limit yechildi: {status.daily_used}"
+        )
+
     async def test_attempt_count_comes_from_settings(self, container: Container) -> None:
         """Kodda qattiq yozilgan son bo'lmasin."""
         await container.settings.set("service.send_attempts", 7)

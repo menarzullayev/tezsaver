@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -25,8 +25,8 @@ from app.models.broadcast import (
 from app.models.user import User
 from app.services.broadcast.segment import (
     Segment,
-    audience_batches,
     audience_count,
+    audience_page,
     audience_query,
 )
 from app.services.settings_service import SettingsService
@@ -271,18 +271,40 @@ class BroadcastCampaignService:
 
     async def audience_chunks(
         self, campaign: BroadcastCampaign, *, size: int = 1000
-    ) -> AsyncIterator[list[tuple[int, int, User]]]:
+    ) -> AsyncGenerator[list[tuple[int, int, User]], None]:
         """Auditoriyani bo'lak-bo'lak beradi.
 
         Bir million foydalanuvchida to'liq ro'yxat 3 GB egallaydi
         (o'lchangan) — tarqatish shu yerdan o'qiydi.
         """
         segment = Segment.from_json(campaign.segment_json)
-        async with self._session_factory() as session:
-            async for chunk in audience_batches(
-                session, segment, include_pro=campaign.include_pro, size=size
-            ):
-                yield chunk
+        last = 0
+        while True:
+            # Sessiya HAR SAHIFA uchun ochiladi va darhol yopiladi.
+            #
+            # Ilgari u butun generator davomida ochiq turardi. Tarqatish
+            # sikli esa bekor qilish va pauzada `break` qiladi — o'shanda
+            # generator osilib qolar va `async with` tozalashi faqat GC
+            # kelganda ishlardi. Ikki oqibati bor edi: havzadan ulanish
+            # yo'qolardi (`DB_POOL_SIZE` = 10) va GC noto'g'ri kontekstda
+            # `greenlet_spawn` chaqirib, jarayonning async mashinasini
+            # buzardi. 2026-09-10 da o'lchandi — bitta pytest ishchisidagi
+            # 508 ta test shu sababdan setup'da yiqildi.
+            #
+            # Keyset paginatsiya buni bepul beradi: har sahifa `id > last`
+            # bilan mustaqil so'rov, doimiy sessiya kerak emas.
+            async with self._session_factory() as session:
+                page = await audience_page(
+                    session,
+                    segment,
+                    include_pro=campaign.include_pro,
+                    after=last,
+                    size=size,
+                )
+            if not page:
+                return
+            yield page
+            last = page[-1][0]
 
     @staticmethod
     def next_recurring_at(kind: str, from_dt: datetime) -> datetime:

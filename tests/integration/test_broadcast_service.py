@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import time
+from contextlib import aclosing
 
 import pytest
 from aiogram import Bot
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.pool import QueuePool
 
 from app.core.container import Container
 from app.models.user import User
@@ -276,6 +278,41 @@ class TestAudienceIsStreamed:
 
         assert len(seen) == total, (len(seen), total)
         assert len(set(seen)) == len(seen), "takrorlangan qabul qiluvchi"
+
+    async def test_a_suspended_chunk_generator_holds_no_connection(
+        self, container: Container, db_engine: AsyncEngine
+    ) -> None:
+        """Yarim yo'lda to'xtatilgan generator ulanishni ushlab qolmasin.
+
+        Tarqatish sikli bekor qilish va pauzada `break` qiladi. Ilgari
+        `audience_chunks` butun generator davomida ochiq sessiyani ushlab
+        turardi, ya'ni `break` dan keyin u GC kelgunicha osilib qolardi.
+        Ikki oqibati bor edi:
+
+        * havzadan ulanish yo'qolardi (`DB_POOL_SIZE` = 10);
+        * GC noto'g'ri kontekstda `greenlet_spawn` chaqirib, jarayonning
+          async mashinasini buzardi — 2026-09-10 da bitta pytest
+          ishchisidagi 508 ta test shu sababdan setup'da yiqildi.
+        """
+        from app.services.broadcast.campaign import BroadcastCampaignService
+
+        for i in range(5):
+            await container.users.get_or_create(5_700_000 + i)
+        campaigns = BroadcastCampaignService(container.session_factory, container.settings)
+        campaign = await campaigns.create(created_by_tg_id=5_700_000, content_text="salom")
+
+        # Fayl bazasida havza `AsyncAdaptedQueuePool` — band ulanishlarni
+        # sanay oladi. `:memory:` dagi `StaticPool` unday emas, shuning
+        # uchun tekshiruv aniq turga bog'lanadi.
+        pool = db_engine.pool
+        assert isinstance(pool, QueuePool), f"kutilmagan havza turi: {type(pool).__name__}"
+
+        async with aclosing(campaigns.audience_chunks(campaign, size=1)) as stream:
+            assert await anext(stream), "birinchi bo'lak bo'sh"
+            # Generator SHU YERDA to'xtab turibdi — `break` dan keyingi holat.
+            assert pool.checkedout() == 0, (
+                f"osilgan generator {pool.checkedout()} ta ulanishni ushlab turibdi"
+            )
 
     async def test_the_count_matches_the_list(self, container: Container) -> None:
         """Sanash va o'qish bir xil segmentni ko'rishi kerak."""

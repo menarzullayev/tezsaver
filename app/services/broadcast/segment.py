@@ -123,17 +123,39 @@ async def audience_batches(
     """
     last = 0
     while True:
-        stmt = (
-            audience_stmt(segment, include_pro=include_pro, now=now)
-            .where(User.id > last)
-            .order_by(User.id)
-            .limit(size)
+        page = await audience_page(
+            session, segment, include_pro=include_pro, now=now, after=last, size=size
         )
-        rows = (await session.execute(stmt)).all()
-        if not rows:
+        if not page:
             return
-        yield [(int(uid), int(tgid), user) for uid, tgid, user in rows]
-        last = int(rows[-1][0])
+        yield page
+        last = page[-1][0]
+
+
+async def audience_page(
+    session: AsyncSession,
+    segment: Segment,
+    *,
+    include_pro: bool = False,
+    now: datetime | None = None,
+    after: int = 0,
+    size: int = 1000,
+) -> list[tuple[int, int, User]]:
+    """Bitta sahifani qaytaradi (`id > after`).
+
+    Generator emas, oddiy korutina — chaqiruvchi sessiyani sahifalar
+    ORASIDA ushlab turmasligi uchun. `audience_chunks` aynan shundan
+    foydalanadi: tarqatish soatlab davom etishi mumkin va butun shu vaqt
+    davomida havzadan bitta ulanishni band qilib turish ortiqcha.
+    """
+    stmt = (
+        audience_stmt(segment, include_pro=include_pro, now=now)
+        .where(User.id > after)
+        .order_by(User.id)
+        .limit(size)
+    )
+    rows = (await session.execute(stmt)).all()
+    return [(int(uid), int(tgid), user) for uid, tgid, user in rows]
 
 
 async def audience_count(
