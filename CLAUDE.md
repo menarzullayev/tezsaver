@@ -183,6 +183,27 @@ komponent bilan sinalgani uchun topilgan.
 
 Test toifalari `pyproject.toml` da e'lon qilingan (`--strict-markers`).
 
+## Async generator + sessiya = tuzoq
+
+Sessiyani `yield` lar ORASIDA ushlab turadigan async generator yozmang:
+
+```python
+# ❌ Chaqiruvchi `break` qilsa, sessiya GC kelgunicha ochiq qoladi
+async with self._session_factory() as session:
+    async for chunk in pages(session):
+        yield chunk
+```
+
+Tashlab ketilgan generatorning `finally` bloki faqat axlat yig'uvchi uni
+yakunlaganda ishlaydi. SQLAlchemy'da bu noto'g'ri kontekstda
+`greenlet_spawn` chaqirilishiga olib keladi va **butun jarayonning** async
+mashinasi buziladi: 2026-09-10 da bitta `pytest` ishchisidagi 508 ta test
+setup'da `TypeError: object NoneType can't be used in 'await' expression`
+bilan yiqildi. Ishlab chiqarishda esa havzadan ulanish yo'qoladi.
+
+To'g'ri yo'l — har sahifa uchun alohida sessiya (`audience_chunks` shunday
+qilingan). Iloji bo'lmasa, chaqiruvchi tomonda `contextlib.aclosing`.
+
 ## Kod konvensiyalari
 
 * **Izohlar va docstring'lar — o'zbek tilida.**
