@@ -11,6 +11,7 @@ fayl identifikatorlari. Test shu holatni to'g'ridan-to'g'ri o'qiy oladi.
 from __future__ import annotations
 
 import json
+import re
 import secrets
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -189,6 +190,18 @@ async def _handle(request: web.Request) -> web.Response:
             {"ok": False, "error_code": code, "description": description}, status=code
         )
 
+    if (tag := _bad_html(payload)) is not None:
+        return web.json_response(
+            {
+                "ok": False,
+                "error_code": 400,
+                "description": (
+                    f'Bad Request: can\'t parse entities: Unsupported start tag "{tag}"'
+                ),
+            },
+            status=400,
+        )
+
     if _empty_button(payload):
         return web.json_response(
             {
@@ -206,6 +219,35 @@ async def _handle(request: web.Request) -> web.Response:
             status=404,
         )
     return web.json_response({"ok": True, "result": result})
+
+
+#: Telegram HTML rejimida qabul qiladigan teglar.
+_SUPPORTED_TAGS = frozenset(
+    "b strong i em u ins s strike del span a code pre blockquote tg-spoiler tg-emoji".split()
+)
+
+_TAG = re.compile(r"</?([a-zA-Z][\w-]*)")
+
+
+def _bad_html(payload: dict[str, Any]) -> str | None:
+    """Telegram tanimaydigan teg bormi?
+
+    Haqiqiy API `parse_mode=HTML` da noma'lum tegni ko'rsa butun xabarni
+    rad etadi ("Unsupported start tag"). Bu server matnni umuman
+    tekshirmasdi va shu sababli to'rtta admin buyrug'i jonli muhitda
+    JIMGINA javobsiz qolardi: foydalanish matnidagi `<homiy_id>` kabi
+    o'rin egallovchilar ekranlanmagan edi, testlar esa o'tardi.
+    """
+    if payload.get("parse_mode") != "HTML":
+        return None
+    for name in ("text", "caption"):
+        value = payload.get(name)
+        if not isinstance(value, str):
+            continue
+        for tag in _TAG.findall(value):
+            if tag.lower() not in _SUPPORTED_TAGS:
+                return tag
+    return None
 
 
 def _empty_button(payload: dict[str, Any]) -> bool:

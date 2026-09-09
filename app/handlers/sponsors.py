@@ -7,6 +7,8 @@ faqat mijoz kabineti UI si qo'shiladi.
 
 from __future__ import annotations
 
+import html
+
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandObject
@@ -17,7 +19,20 @@ from app.core.container import Container
 from app.core.errors import TezSaverError
 from app.i18n.translator import BoundTranslator
 
+
 #: Buyruqlar uchun foydalanish namunalari.
+def _usage(t: BoundTranslator, key: str) -> str:
+    """Foydalanish matni — burchakli qavslar ekranlangan holda.
+
+    `admin.usage` matnni `<code>` ichiga oladi va HTML rejimida yuboriladi,
+    `USAGE` qiymatlarida esa `<homiy_id>` kabi o'rin egallovchilar bor.
+    Ekranlanmasa Telegram butun xabarni rad etadi ("Unsupported start tag")
+    va buyruq JIMGINA javobsiz qoladi: to'rtta admin buyrug'i argumentsiz
+    chaqirilganda aynan shunday bo'lgan.
+    """
+    return t("admin.usage", usage=html.escape(USAGE[key], quote=False))
+
+
 USAGE = {
     "homiy_qoshish": "/homiy_qoshish Nomi | @kontakt",
     "kanal_qoshish": "/kanal_qoshish <homiy_id> | <chat_id> | Nomi | havola",
@@ -39,12 +54,12 @@ async def channel_mode(
         return
     parts = [p.strip() for p in (command.args or "").split("|")]
     if len(parts) != 2 or not parts[0].isdigit():
-        await message.answer(t("admin.usage", usage=USAGE["kanal_rejimi"]), parse_mode="HTML")
+        await message.answer(_usage(t, "kanal_rejimi"), parse_mode="HTML")
         return
 
     mode = parts[1].lower()
     if mode not in ("avto", "qo'lda", "qolda"):
-        await message.answer(t("admin.usage", usage=USAGE["kanal_rejimi"]), parse_mode="HTML")
+        await message.answer(_usage(t, "kanal_rejimi"), parse_mode="HTML")
         return
 
     try:
@@ -229,7 +244,7 @@ async def add_sponsor(
 
     parts = _split(command.args, expected=1)
     if parts is None:
-        await message.answer(t("admin.usage", usage=USAGE["homiy_qoshish"]), parse_mode="HTML")
+        await message.answer(_usage(t, "homiy_qoshish"), parse_mode="HTML")
         return
 
     name = parts[0]
@@ -254,13 +269,13 @@ async def add_channel(
 
     parts = _split(command.args, expected=4)
     if parts is None:
-        await message.answer(t("admin.usage", usage=USAGE["kanal_qoshish"]), parse_mode="HTML")
+        await message.answer(_usage(t, "kanal_qoshish"), parse_mode="HTML")
         return
 
     try:
         sponsor_id, chat_id = int(parts[0]), int(parts[1])
     except ValueError:
-        await message.answer(t("admin.usage", usage=USAGE["kanal_qoshish"]), parse_mode="HTML")
+        await message.answer(_usage(t, "kanal_qoshish"), parse_mode="HTML")
         return
 
     problem = await _channel_problem(message, chat_id)
@@ -293,13 +308,13 @@ async def rent_slot(
 
     parts = _split(command.args, expected=4)
     if parts is None:
-        await message.answer(t("admin.usage", usage=USAGE["slot_ijara"]), parse_mode="HTML")
+        await message.answer(_usage(t, "slot_ijara"), parse_mode="HTML")
         return
 
     try:
         channel_id, slot_no, days, fee = (int(part) for part in parts[:4])
     except ValueError:
-        await message.answer(t("admin.usage", usage=USAGE["slot_ijara"]), parse_mode="HTML")
+        await message.answer(_usage(t, "slot_ijara"), parse_mode="HTML")
         return
 
     try:
@@ -381,13 +396,13 @@ async def slot_report(
 
     parts = _split(command.args, expected=1)
     if parts is None:
-        await message.answer(t("admin.usage", usage=USAGE["slot_hisobot"]), parse_mode="HTML")
+        await message.answer(_usage(t, "slot_hisobot"), parse_mode="HTML")
         return
 
     try:
         placement_id = int(parts[0])
     except ValueError:
-        await message.answer(t("admin.usage", usage=USAGE["slot_hisobot"]), parse_mode="HTML")
+        await message.answer(_usage(t, "slot_hisobot"), parse_mode="HTML")
         return
 
     report = await container.sponsors.report(placement_id)

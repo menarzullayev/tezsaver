@@ -143,3 +143,30 @@ class TestAddSponsorValidation:
         await dispatcher.feed_update(bot, make_message("/homiy_qoshish X", tg_id=USER))
         assert any("Ruxsat yo'q" in t for t in _texts(telegram_state, USER))
         assert await container.sponsors.list_sponsors() == []
+
+
+class TestUsageIsAlwaysAnswered:
+    """Argumentsiz chaqirilgan buyruq javobsiz qolmasligi kerak.
+
+    To'rttasi jonli muhitda JIMGINA javobsiz qolardi: foydalanish matnida
+    `<homiy_id>` kabi o'rin egallovchilar bor va ular `<code>` ichida HTML
+    bo'lib ketardi — Telegram butun xabarni rad etardi. Testlar o'tardi,
+    chunki soxta server matnni tekshirmasdi.
+    """
+
+    @pytest.mark.parametrize(
+        "command",
+        ["/homiy_qoshish", "/kanal_qoshish", "/slot_ijara", "/slot_hisobot", "/kanal_rejimi"],
+    )
+    async def test_bare_command_explains_itself(
+        self,
+        command: str,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        telegram_state: TelegramState,
+    ) -> None:
+        await dispatcher.feed_update(bot, make_message(command, tg_id=BOOTSTRAP_ADMIN_ID))
+
+        answers = _texts(telegram_state, BOOTSTRAP_ADMIN_ID)
+        assert answers, f"{command}: javob yo'q"
+        assert command in answers[-1], f"{command}: foydalanish matni emas — {answers[-1]!r}"
