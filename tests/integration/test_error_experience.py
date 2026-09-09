@@ -55,6 +55,13 @@ class TestClassifyingYtDlpFailures:
             ("ERROR: [youtube] BaW_jenozKc: This video is unavailable", MediaNotFoundError),
             ("This post is private", MediaNotFoundError),
             ("HTTP Error 404: Not Found", MediaNotFoundError),
+            # yt-dlp chegaradan katta faylni shunday rad etadi. Naqsh
+            # bo'lmaganda xabar "havolani tekshiring" bo'lardi va yonida
+            # hech qachon ishlamaydigan "qayta urinish" tugmasi chiqardi.
+            (
+                "File is larger than max-filesize (51234567 bytes > 5242880 bytes)",
+                MediaTooLargeError,
+            ),
         ],
     )
     def test_recognises_the_cause(self, message: str, expected: type) -> None:

@@ -41,6 +41,7 @@ from redis.exceptions import RedisError
 from app.config.registry import PLATFORM_LABELS
 from app.core.container import Container
 from app.core.errors import DailyLimitReachedError, TezSaverError
+from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
 from app.i18n.translator import BoundTranslator
 from app.keyboards.common import gate_keyboard, quality_keyboard
 from app.models.user import User
@@ -624,9 +625,12 @@ def _with_platform_note(text: str, url: str, t: BoundTranslator) -> str:
         platform = url_parser.parse(url).platform
     except TezSaverError:
         return text
+    # Katalogdan to'g'ridan-to'g'ri: `t()` topilmagan kalit uchun ogohlantirish
+    # yozadi va izohi yo'q platformalarda log bekorga to'lardi.
     key = f"platform_note.{platform}"
-    note = t(key)
-    return f"{text}\n\n{note}" if note != key else text
+    if key not in CATALOG[FALLBACK_LANGUAGE]:
+        return text
+    return f"{text}\n\n{t(key)}"
 
 
 async def _fail(

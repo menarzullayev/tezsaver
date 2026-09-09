@@ -141,6 +141,14 @@ _ERROR_SIGNS: tuple[tuple[tuple[str, ...], type[ExtractorError]], ...] = (
     ),
     (("too many requests", "rate limit", "http error 429"), PlatformRateLimitError),
     (
+        # yt-dlp `max_filesize` dan oshgan faylni shunday rad etadi. Bu
+        # naqsh bo'lmaganda xabar umumiy "havolani tekshiring" bo'lardi va
+        # yonida hech qachon ishlamaydigan "qayta urinish" tugmasi chiqardi
+        # — havola joyida edi, fayl shunchaki chegaradan katta.
+        ("larger than max-filesize", "max-filesize"),
+        MediaTooLargeError,
+    ),
+    (
         # "unavailable" alohida: YouTube "This video is unavailable" deydi va
         # "not available" bunga MOS KELMAYDI. Shu bir so'z farqi tufayli eng
         # ko'p uchraydigan xato umumiy `ExtractorError` ga tushardi: xabar
