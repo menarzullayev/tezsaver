@@ -9,6 +9,7 @@ from aiogram import Bot
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.container import Container
 from app.models.user import User
 from app.services.broadcast_service import MESSAGES_PER_SECOND, BroadcastService
 from app.services.settings_service import SettingsService
@@ -250,3 +251,38 @@ class TestRichEmoji:
         sent = telegram_state.messages_to(tg_ids[0])[-1]
         assert sent.payload.get("parse_mode") == "HTML"
         assert "<tg-emoji" in str(sent.payload["text"])
+
+
+class TestAudienceIsStreamed:
+    """Auditoriya bo'lak-bo'lak o'qilishi kerak.
+
+    Bir million foydalanuvchida to'liq ro'yxat 3 GB egallardi va uni
+    SANASH uchun ham yuklanardi: reklama menyusi 33 soniya ochilardi,
+    ya'ni umuman ochilmasdi (o'lchandi, `docs/10-operations/miqyos.md`).
+    """
+
+    async def test_every_recipient_appears_exactly_once(self, container: Container) -> None:
+        from app.services.broadcast.segment import Segment, audience_batches, audience_count
+
+        for i in range(7):
+            await container.users.get_or_create(5_500_000 + i)
+
+        async with container.session_factory() as session:
+            total = await audience_count(session, Segment())
+            seen: list[int] = []
+            async for chunk in audience_batches(session, Segment(), size=2):
+                assert len(chunk) <= 2, "bo'lak hajmi buzildi"
+                seen.extend(uid for uid, _, _ in chunk)
+
+        assert len(seen) == total, (len(seen), total)
+        assert len(set(seen)) == len(seen), "takrorlangan qabul qiluvchi"
+
+    async def test_the_count_matches_the_list(self, container: Container) -> None:
+        """Sanash va o'qish bir xil segmentni ko'rishi kerak."""
+        from app.services.broadcast.segment import Segment, audience_count, audience_query
+
+        await container.users.get_or_create(5_600_001)
+        async with container.session_factory() as session:
+            assert await audience_count(session, Segment()) == len(
+                await audience_query(session, Segment())
+            )

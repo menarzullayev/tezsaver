@@ -102,6 +102,8 @@ pytest -q --collect-only | tail -1                                           # t
 * [`docs/`](docs/) — 11 bosqichli hujjatlar (`01-vision` … `11-launch`)
 * [`docs/07-adr/`](docs/07-adr/) — **21 ta qaror**, ularning beshtasida qayd
   etilgan risk bor. Yangi qatlam yozishdan oldin o'qing.
+* [`docs/10-operations/miqyos.md`](docs/10-operations/miqyos.md) — 1M
+  foydalanuvchida o'lchangan raqamlar va topilgan cheklovlar.
 * [`docs/research/`](docs/research/) — 17 ta raqobatchi botning o'lchangan
   tahlili. Dizayn qarorlarining ko'pi shundan kelib chiqqan.
 
