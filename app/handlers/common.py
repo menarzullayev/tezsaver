@@ -12,7 +12,12 @@ from loguru import logger
 from app.core.container import Container
 from app.i18n.catalog import CATALOG
 from app.i18n.translator import BoundTranslator
-from app.keyboards.common import invite_keyboard, language_keyboard, start_keyboard
+from app.keyboards.common import (
+    help_keyboard,
+    invite_keyboard,
+    language_keyboard,
+    start_keyboard,
+)
 from app.models.user import User
 from app.services.start_screen import platform_labels, start_greeting_kwargs
 
@@ -164,21 +169,17 @@ async def handle_invite_button(
     await callback.answer()
 
 
-async def handle_start_help(
-    callback: CallbackQuery, container: Container, t: BoundTranslator
-) -> None:
-    """`/start` dagi «Qanday ishlatish» tugmasi."""
-    platforms = await platform_labels(container)
-    text = t("help.text", platforms=platforms)
-    if isinstance(callback.message, Message):
-        await callback.message.answer(text, parse_mode="HTML")
-    await callback.answer()
+async def _help_text(container: Container, t: BoundTranslator) -> str:
+    """Yordam matni — buyruq va tugma uchun bitta manba.
 
+    Ilgari ikki nusxa edi va huquqiy havolalar faqat buyruq yo'liga
+    qo'shilardi: tugma orqali kelgan odam maxfiylik siyosatini umuman
+    ko'rmasdi.
 
-async def handle_help(message: Message, container: Container, t: BoundTranslator) -> None:
-    """Yordam matni."""
-    platforms = await platform_labels(container)
-    text = t("help.text", platforms=platforms)
+    Ikonkali ro'yxat so'raladi, ya'ni xabar `parse_mode="HTML"` bilan
+    yuborilishi shart.
+    """
+    text = t("help.text", platforms=await platform_labels(container, icons=True))
 
     # Sozlanmagan havola qator sifatida ham qo'shilmaydi — ishlamaydigan
     # havolani ko'rsatgandan ko'ra ko'rsatmagan yaxshi. Ikkalasi bir blokda,
@@ -189,10 +190,25 @@ async def handle_help(message: Message, container: Container, t: BoundTranslator
         if url:
             legal.append(t(phrase, url=url))
 
-    if legal:
-        text = f"{text}\n\n" + "\n".join(legal)
+    return f"{text}\n\n" + "\n".join(legal) if legal else text
 
-    await message.answer(text, parse_mode="HTML")
+
+async def handle_start_help(
+    callback: CallbackQuery, container: Container, t: BoundTranslator
+) -> None:
+    """`/start` dagi «Qanday ishlatish» tugmasi."""
+    if isinstance(callback.message, Message):
+        await callback.message.answer(
+            await _help_text(container, t), parse_mode="HTML", reply_markup=help_keyboard(t)
+        )
+    await callback.answer()
+
+
+async def handle_help(message: Message, container: Container, t: BoundTranslator) -> None:
+    """Yordam matni."""
+    await message.answer(
+        await _help_text(container, t), parse_mode="HTML", reply_markup=help_keyboard(t)
+    )
 
 
 async def handle_language_page(
@@ -252,6 +268,34 @@ async def handle_language_choice(
     await callback.answer(t("settings.saved"))
 
 
+async def handle_start_back(
+    callback: CallbackQuery,
+    container: Container,
+    user: User,
+    t: BoundTranslator,
+    is_pro: bool,
+    is_admin: bool,
+) -> None:
+    """Yordam ekranidan boshiga qaytish.
+
+    Yangi xabar yuborilmaydi — yordam xabarining o'zi salomlashuvga
+    aylanadi, ya'ni chatda iz qolmaydi.
+    """
+    demo = bool((await container.settings.get_str("ui.demo_url")).strip())
+    if isinstance(callback.message, Message):
+        await callback.message.edit_text(
+            t(
+                "start.greeting",
+                **await start_greeting_kwargs(container, user, t, is_pro=is_pro, is_admin=is_admin),
+            ),
+            parse_mode="HTML",
+            reply_markup=start_keyboard(
+                t, demo=demo, bot_username=container.bootstrap.BOT_USERNAME
+            ),
+        )
+    await callback.answer()
+
+
 async def track_block(update: ChatMemberUpdated, container: Container) -> None:
     """Foydalanuvchi botni bloklaganini yoki qayta ochganini yozadi.
 
@@ -281,6 +325,7 @@ def build_router() -> Router:
     router.callback_query.register(handle_invite_button, F.data == "invite:open")
     router.message.register(handle_help, Command("help"))
     router.callback_query.register(handle_start_help, F.data == "start:help")
+    router.callback_query.register(handle_start_back, F.data == "start:back")
     router.callback_query.register(handle_language_page, F.data.startswith("lang_page:"))
     router.callback_query.register(handle_language_choice, F.data.startswith("lang:"))
     return router

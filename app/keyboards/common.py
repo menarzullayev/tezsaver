@@ -107,6 +107,18 @@ def language_keyboard(
     return builder.as_markup()
 
 
+def help_keyboard(t: BoundTranslator) -> InlineKeyboardMarkup:
+    """`/help` ostidagi yagona tugma — boshiga qaytish.
+
+    Ilgari bu ekrandan chiqish uchun `/start` ni QO'LDA yozish kerak edi.
+    Tugma yordam xabarini salomlashuvga aylantiradi, ya'ni chatda ortiqcha
+    xabar qolmaydi.
+    """
+    builder = InlineKeyboardBuilder()
+    builder.button(text=t("common.back"), callback_data="start:back")
+    return builder.as_markup()
+
+
 def gate_keyboard(
     channels: tuple[GateChannel, ...],
     t: BoundTranslator,

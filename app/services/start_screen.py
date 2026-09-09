@@ -114,16 +114,25 @@ async def _platform_icons(container: Container) -> dict[str, str]:
     return icons
 
 
-async def platform_labels(container: Container, t: BoundTranslator | None = None) -> str:
-    """Yoqilgan platformalar ro'yxati."""
+async def platform_labels(
+    container: Container, t: BoundTranslator | None = None, *, icons: bool = False
+) -> str:
+    """Yoqilgan platformalar ro'yxati.
+
+    `icons` ATAYLAB ixtiyoriy va standart o'chiq: ikonka `<tg-emoji>` tegi
+    bo'lib matnga tushadi, ya'ni xabar `parse_mode="HTML"` bilan
+    yuborilishi SHART. Xato xabarlari (`_set_notice`) parse_mode'siz
+    ketadi — u yerda teg qo'yilsa foydalanuvchi tegning o'zini o'qirdi.
+    """
     enabled = [str(code) for code in await container.settings.get_list("platforms.enabled")]
     if t is None:
-        return ", ".join(PLATFORM_LABELS.get(code, code) for code in enabled)
+        marks = await _platform_icons(container) if icons else {}
+        return ", ".join(marks.get(code, "") + PLATFORM_LABELS.get(code, code) for code in enabled)
 
-    icons = await _platform_icons(container)
+    icon_map = await _platform_icons(container)
     lines = []
     for code in enabled:
-        icon = icons.get(code, "")
+        icon = icon_map.get(code, "")
         name = PLATFORM_LABELS.get(code, code)
         detail = t(f"platform.{code}")
         head = f"• {icon}<b>{name}</b>"

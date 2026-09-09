@@ -11,6 +11,7 @@ import pytest
 from aiogram import Bot, Dispatcher
 
 from app.core.container import Container
+from app.i18n.catalog import CATALOG
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message
 
@@ -121,7 +122,7 @@ class TestBlockedPlatformExplainsItself:
             str(m.payload.get("text") or "") for m in telegram_state.messages_to(7_700_001)
         )
         assert "TikTok" in page
-        assert "tarmoq darajasida" in page, f"sabab aytilmadi: {page[:200]}"
+        assert CATALOG["uz"]["platform_note.tiktok"] in page, f"sabab aytilmadi: {page[:200]}"
 
     async def test_a_platform_without_a_note_stays_plain(
         self,

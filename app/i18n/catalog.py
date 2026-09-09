@@ -198,7 +198,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Video va musiqa yuklovchi. Suv belgisiz, 2 GB gacha, sifat tanlash bilan. YouTube, Instagram va boshqalar."
         ),
         "help.text": (
-            "<b>Havolani yuboring — tamom.</b>\nSifatni tanlaysiz, men yuklab beraman.\n\n<b>Bilish foydali</b>\n• 2 GB gacha fayl yuboriladi\n• Sifat: 360p dan 1080p gacha yoki faqat audio\n• Instagram karuseli to'liq keladi — barcha rasm va videolar\n• Bir marta yuklangan fayl keyingi safar darhol keladi\n• Havola gap ichida bo'lsa ham, forward qilingan postda ham ishlaydi\n\n<blockquote expandable><b>Ishlamayaptimi?</b>\n• Yopiq akkaunt yoki o'chirilgan post — yuklab bo'lmaydi\n• TikTok O'zbekistonda tarmoq darajasida bloklangan\n• Juda katta fayl bo'lsa pastroq sifatni tanlang</blockquote>\n\n<b>Guruhda:</b> <code>/dl https://…</code>\n\nQo'llab-quvvatlanadi: {platforms}"
+            "<b>Havolani yuboring — tamom.</b>\nSifatni tanlaysiz, men yuklab beraman.\n\n<b>Bilish foydali</b>\n• 2 GB gacha fayl yuboriladi\n• Sifat: 360p dan 1080p gacha yoki faqat audio\n• Instagram karuseli to'liq keladi — barcha rasm va videolar\n• Bir marta yuklangan fayl keyingi safar darhol keladi\n• Havola gap ichida bo'lsa ham, forward qilingan postda ham ishlaydi\n\n<blockquote expandable><b>Ishlamayaptimi?</b>\n• Yopiq akkaunt yoki o'chirilgan post — yuklab bo'lmaydi\n• TikTok O'zbekistonda ishlamasligi mumkin\n• Juda katta fayl bo'lsa pastroq sifatni tanlang</blockquote>\n\n<b>Guruhda:</b> <code>/dl https://…</code>\n\nQo'llab-quvvatlanadi: {platforms}"
         ),
         "help.privacy": '🔒 <a href="{url}">Maxfiylik siyosati</a>',
         "help.terms": '📄 <a href="{url}">Foydalanish shartlari</a>',
@@ -254,7 +254,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.subscription_required": "⚠️ Avval homiy kanallarga obuna bo'ling.",
         "error.payment_failed": "❌ To'lov amalga oshmadi.",
         "error.maintenance": "🛠 Texnik ishlar olib borilmoqda. Birozdan so'ng qayting.",
-        "platform_note.tiktok": "⚠️ TikTok O'zbekistonda tarmoq darajasida bloklangan — bu bizning kamchiligimiz emas. Blok ochilishi bilan qaytaramiz.",
+        "platform_note.tiktok": "⚠️ TikTok O'zbekistondagi tarmoq cheklovi tufayli ishlamasligi mumkin — bu bizning kamchiligimiz emas. Ochilishi bilan qaytaramiz.",
         "error.platform_disabled": (
             "⏸ {platform} hozircha o'chirib qo'yilgan.\n\nHozir ishlaydi: {platforms}"
         ),
@@ -480,7 +480,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Загрузчик видео и музыки. Без водяных знаков, до 2 ГБ, с выбором качества. YouTube, Instagram и другие."
         ),
         "help.text": (
-            "<b>Пришлите ссылку — и всё.</b>\nВыберете качество, я загружу.\n\n<b>Полезно знать</b>\n• Файлы до 2 ГБ\n• Качество: от 360p до 1080p или только звук\n• Карусель Instagram приходит целиком — все фото и видео\n• Уже загруженный файл в следующий раз приходит мгновенно\n• Ссылка работает и внутри текста, и в пересланном посте\n\n<blockquote expandable><b>Не работает?</b>\n• Закрытый аккаунт или удалённый пост — скачать нельзя\n• TikTok заблокирован на сетевом уровне в Узбекистане\n• Если файл слишком большой — выберите качество ниже</blockquote>\n\n<b>В группе:</b> <code>/dl https://…</code>\n\nПоддерживаются: {platforms}"
+            "<b>Пришлите ссылку — и всё.</b>\nВыберите качество, я загружу.\n\n<b>Полезно знать</b>\n• Файлы до 2 ГБ\n• Качество: от 360p до 1080p или только звук\n• Карусель Instagram приходит целиком — все фото и видео\n• Уже загруженный файл в следующий раз приходит мгновенно\n• Ссылка работает и внутри текста, и в пересланном посте\n\n<blockquote expandable><b>Не работает?</b>\n• Закрытый аккаунт или удалённый пост — скачать нельзя\n• TikTok в Узбекистане может не работать\n• Если файл слишком большой — выберите качество ниже</blockquote>\n\n<b>В группе:</b> <code>/dl https://…</code>\n\nПоддерживаются: {platforms}"
         ),
         "help.privacy": '🔒 <a href="{url}">Политика конфиденциальности</a>',
         "help.terms": '📄 <a href="{url}">Условия использования</a>',
@@ -531,7 +531,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.subscription_required": "⚠️ Сначала подпишитесь на каналы спонсоров.",
         "error.payment_failed": "❌ Платёж не прошёл.",
         "error.maintenance": "🛠 Ведутся технические работы. Зайдите позже.",
-        "platform_note.tiktok": "⚠️ TikTok заблокирован на сетевом уровне в Узбекистане — это не ограничение бота. Вернём, как только блокировку снимут.",
+        "platform_note.tiktok": "⚠️ TikTok может не работать из-за сетевых ограничений в Узбекистане — это не ограничение бота. Вернём, как только снимут.",
         "error.platform_disabled": (
             "⏸ {platform} временно отключён.\n\nСейчас доступны: {platforms}"
         ),
@@ -753,7 +753,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Video and music downloader. No watermarks, up to 2 GB, with quality choice. YouTube, Instagram and more."
         ),
         "help.text": (
-            "<b>Send a link — that's it.</b>\nYou pick the quality, I do the rest.\n\n<b>Worth knowing</b>\n• Files up to 2 GB\n• Quality: 360p to 1080p, or audio only\n• Instagram carousels arrive whole — every photo and video\n• Anything downloaded once comes back instantly next time\n• Links work inside a sentence and in forwarded posts\n\n<blockquote expandable><b>Not working?</b>\n• Private accounts and deleted posts cannot be fetched\n• TikTok is blocked at the network level in Uzbekistan\n• If a file is too large, pick a lower quality</blockquote>\n\n<b>In groups:</b> <code>/dl https://…</code>\n\nSupported: {platforms}"
+            "<b>Send a link — that's it.</b>\nYou pick the quality, I do the rest.\n\n<b>Worth knowing</b>\n• Files up to 2 GB\n• Quality: 360p to 1080p, or audio only\n• Instagram carousels arrive whole — every photo and video\n• Anything downloaded once comes back instantly next time\n• Links work inside a sentence and in forwarded posts\n\n<blockquote expandable><b>Not working?</b>\n• Private accounts and deleted posts cannot be fetched\n• TikTok may not work in Uzbekistan\n• If a file is too large, pick a lower quality</blockquote>\n\n<b>In groups:</b> <code>/dl https://…</code>\n\nSupported: {platforms}"
         ),
         "help.privacy": '🔒 <a href="{url}">Privacy policy</a>',
         "help.terms": '📄 <a href="{url}">Terms of service</a>',
@@ -804,7 +804,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.subscription_required": "⚠️ Please subscribe to the sponsor channels first.",
         "error.payment_failed": "❌ Payment failed.",
         "error.maintenance": "🛠 Maintenance in progress. Please come back later.",
-        "platform_note.tiktok": "⚠️ TikTok is blocked at the network level in Uzbekistan — not a limitation of this bot. It returns as soon as the block lifts.",
+        "platform_note.tiktok": "⚠️ TikTok may not work because of network restrictions in Uzbekistan — not a limitation of this bot. It returns as soon as they lift.",
         "error.platform_disabled": (
             "⏸ {platform} is currently disabled.\n\nAvailable now: {platforms}"
         ),
@@ -1003,7 +1003,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "cmd.pro": "PRO — бе каналҳо ва бе реклама",
         "profile.description": "Аз шабакаҳои иҷтимоӣ видео ва мусиқиро боргирӣ мекунад.\n\n✓ Бе аломати об, дар сифати аслӣ\n✓ Файл то 2 ГБ\n✓ Сифатро худатон интихоб мекунед — аз 360p то 1080p ё танҳо аудио\n✓ Карусели Instagram пурра: ҳамаи сурат ва видеоҳо\n✓ Боргирикардаҳо дар таърих мемонанд, боргирии дубора ройгон\n\nYouTube · Instagram · Facebook · X · VK · Pinterest\n\nПайвандро партоед — тамом.",
         "profile.short_description": "Боргири видео ва мусиқӣ. Бе аломати об, то 2 ГБ, бо интихоби сифат. YouTube, Instagram ва дигарҳо.",
-        "help.text": "<b>Пайвандро фиристед — тамом.</b>\nСифатро интихоб мекунед, ман боргирӣ мекунам.\n\n<b>Донистанаш фоидаовар</b>\n• Файл то 2 ГБ фиристода мешавад\n• Сифат: аз 360p то 1080p ё танҳо аудио\n• Карусели Instagram пурра меояд — ҳамаи сурат ва видеоҳо\n• Файли як бор боргиришуда дафъаи дигар фавран меояд\n• Пайванд дар дохили ҷумла бошад ҳам, дар пости форвардшуда бошад ҳам кор мекунад\n\n<blockquote expandable><b>Кор намекунад?</b>\n• Ҳисоби пӯшида ё пости несткардашуда — боргирӣ кардан мумкин нест\n• TikTok дар Ӯзбекистон дар сатҳи шабака баста шудааст\n• Агар файл хеле калон бошад, сифати пасттарро интихоб кунед</blockquote>\n\n<b>Дар гурӯҳ:</b> <code>/dl https://…</code>\n\nДастгирӣ мешавад: {platforms}",
+        "help.text": "<b>Пайвандро фиристед — тамом.</b>\nСифатро интихоб мекунед, ман боргирӣ мекунам.\n\n<b>Донистанаш фоидаовар</b>\n• Файл то 2 ГБ фиристода мешавад\n• Сифат: аз 360p то 1080p ё танҳо аудио\n• Карусели Instagram пурра меояд — ҳамаи сурат ва видеоҳо\n• Файли як бор боргиришуда дафъаи дигар фавран меояд\n• Пайванд дар дохили ҷумла бошад ҳам, дар пости форвардшуда бошад ҳам кор мекунад\n\n<blockquote expandable><b>Кор намекунад?</b>\n• Ҳисоби пӯшида ё пости несткардашуда — боргирӣ кардан мумкин нест\n• TikTok дар Ӯзбекистон метавонад кор накунад\n• Агар файл хеле калон бошад, сифати пасттарро интихоб кунед</blockquote>\n\n<b>Дар гурӯҳ:</b> <code>/dl https://…</code>\n\nДастгирӣ мешавад: {platforms}",
         "help.privacy": '🔒 <a href="{url}">Сиёсати махфият</a>',
         "help.terms": '📄 <a href="{url}">Шартҳои истифода</a>',
         "group.dl_usage": "Дар гурӯҳ пайвандро чунин фиристед:\n\n<code>/dl https://youtu.be/…</code>",
@@ -1050,7 +1050,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "error.subscription_required": "⚠️ Аввал ба каналҳои сарпараст обуна шавед.",
         "error.payment_failed": "❌ Пардохт анҷом наёфт.",
         "error.maintenance": "🛠 Корҳои техникӣ идома доранд. Пас аз чанде баргардед.",
-        "platform_note.tiktok": "⚠️ TikTok дар Ӯзбекистон дар сатҳи шабака баста шудааст — ин камбудии мо нест. Ҳамин ки баста кушода шавад, бармегардонем.",
+        "platform_note.tiktok": "⚠️ TikTok аз сабаби маҳдудиятҳои шабака дар Ӯзбекистон метавонад кор накунад — ин камбудии мо нест. Ҳамин ки бардоранд, бармегардонем.",
         "error.platform_disabled": "⏸ {platform} ҳоло хомӯш карда шудааст.\n\nҲоло кор мекунад: {platforms}",
         "error.media_tool_failed": "❌ Видеоро коркард кардан нашуд.",
         "error.ffmpeg_missing": "❌ Сервер танзим нашудааст (ffmpeg нест).",
