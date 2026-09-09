@@ -141,3 +141,32 @@ class TestBlockedPlatformExplainsItself:
         )
         assert "⏸" in page
         assert "platform_note" not in page, "kalit matn bo'lib chiqib ketdi"
+
+
+class TestNoteReachesAFailedDownload:
+    """Izoh faqat platforma O'CHIRILGANDA emas, YIQILGANDA ham kerak.
+
+    `platform_note.tiktok` to'rt tilda yozilgan, lekin kodda bitta joyda
+    ishlatilardi: admin platformani o'chirib qo'yganda. TikTok yoqilgan va
+    tarmoq tufayli yiqilgan holatda (O'zbekistonda odatiy holat)
+    foydalanuvchi sababni bilmay "havolani tekshiring" degan javob olardi.
+    """
+
+    def test_the_note_is_appended_to_an_error(self) -> None:
+        from app.handlers.download import _with_platform_note
+
+        def t(key: str, **kw: object) -> str:
+            return CATALOG["uz"].get(key, key)
+
+        out = _with_platform_note("xato", "https://www.tiktok.com/@u/video/1", t)  # type: ignore[arg-type]
+
+        assert out.startswith("xato")
+        assert CATALOG["uz"]["platform_note.tiktok"] in out
+
+    def test_a_platform_without_a_note_is_untouched(self) -> None:
+        from app.handlers.download import _with_platform_note
+
+        def t(key: str, **kw: object) -> str:
+            return CATALOG["uz"].get(key, key)
+
+        assert _with_platform_note("xato", "https://youtu.be/abc", t) == "xato"  # type: ignore[arg-type]

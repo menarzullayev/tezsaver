@@ -612,6 +612,17 @@ async def _set_notice(
         logger.debug("Kutish xabari o'zgarmadi: {}", text)
 
 
+def _with_platform_note(text: str, url: str, t: BoundTranslator) -> str:
+    """Platformaga oid izohni xato matniga qo'shadi (bo'lsa)."""
+    try:
+        platform = url_parser.parse(url).platform
+    except TezSaverError:
+        return text
+    key = f"platform_note.{platform}"
+    note = t(key)
+    return f"{text}\n\n{note}" if note != key else text
+
+
 async def _fail(
     notice: Message,
     container: Container,
@@ -627,8 +638,15 @@ async def _fail(
     Tugma faqat `retriable` xatolarda chiqadi. Yopiq post yoki o'chirilgan
     media qayta urinishda ham o'zgarmaydi — ishlamaydigan tugma yo'q
     tugmadan yomonroq va botni ahmoq ko'rsatadi.
+
+    Platformada ma'lum bir cheklov bo'lsa (`platform_note.*`) u xato ostiga
+    qo'shiladi. Ilgari bu matn FAQAT platforma admin tomonidan o'chirilgan
+    holatda ko'rinardi: TikTok yoqilgan, lekin tarmoq tufayli yiqilgan
+    holatda foydalanuvchi sababni bilmay "havolani tekshiring" degan
+    javob olardi.
     """
     text = _error_text(exc, t, platforms=await platform_labels(container))
+    text = _with_platform_note(text, url, t)
     if not exc.retriable:
         await _set_notice(notice, text)
         return
