@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from app.config.registry import PLATFORM_LABELS
+from app.config.registry import PLATFORM_ICON_FALLBACK, PLATFORM_LABELS
 from app.core.container import Container
 from app.i18n.translator import BoundTranslator
 from app.models.user import User
@@ -96,17 +96,38 @@ async def status_line(container: Container, user: User, t: BoundTranslator) -> s
     return line
 
 
+async def _platform_icons(container: Container) -> dict[str, str]:
+    """`platforma -> <tg-emoji>` bo'lagi.
+
+    ID matnga to'g'ridan-to'g'ri yoziladi, `custom_emoji` seed'i orqali emas:
+    seed `alt -> ID` bo'yicha kalitlanadi, logolar esa alt'ni baham ko'radi
+    (to'rtta logo bir xil 🪪). Teglangan bo'lakni `decorate()` tegmay
+    o'tkazadi.
+    """
+    icons: dict[str, str] = {}
+    for entry in await container.settings.get_list("ui.platform_icons"):
+        code, _, emoji_id = str(entry).partition(":")
+        code, emoji_id = code.strip(), emoji_id.strip()
+        fallback = PLATFORM_ICON_FALLBACK.get(code)
+        if code and emoji_id and fallback:
+            icons[code] = f'<tg-emoji emoji-id="{emoji_id}">{fallback}</tg-emoji> '
+    return icons
+
+
 async def platform_labels(container: Container, t: BoundTranslator | None = None) -> str:
     """Yoqilgan platformalar ro'yxati."""
     enabled = [str(code) for code in await container.settings.get_list("platforms.enabled")]
     if t is None:
         return ", ".join(PLATFORM_LABELS.get(code, code) for code in enabled)
 
+    icons = await _platform_icons(container)
     lines = []
     for code in enabled:
+        icon = icons.get(code, "")
         name = PLATFORM_LABELS.get(code, code)
         detail = t(f"platform.{code}")
-        lines.append(f"• <b>{name}</b> — {detail}" if detail != f"platform.{code}" else f"• {name}")
+        head = f"• {icon}<b>{name}</b>"
+        lines.append(f"{head} — {detail}" if detail != f"platform.{code}" else head)
     return "\n".join(lines)
 
 

@@ -211,6 +211,28 @@ PLATFORM_LABELS: dict[str, str] = {
     "pinterest": "Pinterest",
 }
 
+#: Maxsus emoji chiqmaganda o'rnida ko'rinadigan oddiy emoji.
+#:
+#: `<tg-emoji>` ichidagi matn — Telegram ikonkani ko'rsata olmasa aynan shu
+#: chiqadi (pack o'chirilgan, eski klient, va h.k.). Shuning uchun bu yerda
+#: pack mualliflarining alt'i emas (`socality` da ikkalasi ham 🌐,
+#: `SocialmediaEmojiFTS` da to'rttasi ham 🪪) — ma'no jihatidan mos keladigani
+#: tanlangan. Aks holda ishlamay qolgan holatda "Facebook" yonida 🪪 turardi.
+PLATFORM_ICON_FALLBACK: dict[str, str] = {
+    "youtube": "▶️",
+    "instagram": "📷",
+    "tiktok": "🎵",
+    # VK uchun ko'k doira, Facebook uchun ko'k kitob tabiiyroq edi, lekin
+    # ikkalasi ham `custom_emoji` seed'ida yo'q va qamrov testi ularni
+    # to'sadi. Zaxira emoji deyarli hech qachon ko'rinmaydi, shuning uchun
+    # seed'da bori olindi: Facebook so'zma-so'z "yuzlar kitobi", globus esa
+    # umumiy tarmoq ma'nosini beradi.
+    "vk": "🌐",
+    "twitter": "✖️",
+    "facebook": "📖",
+    "pinterest": "📌",
+}
+
 #: Qo'llab-quvvatlanadigan tillar — katalogda nima bo'lsa, o'sha.
 #:
 #: Ilgari bu ro'yxat qo'lda yozilardi va katalog bilan sinxron turishi
@@ -830,6 +852,25 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         ),
         minimum=0,
         maximum=50,
+    ),
+    _spec(
+        key="ui.platform_icons",
+        type=SettingType.LIST_STR,
+        default=[
+            "youtube:5449624207912615911",
+            "instagram:5449815866533231462",
+            "tiktok:5431397474809959197",
+            "vk:5431800437231607612",
+            "twitter:5431841213651115412",
+            "facebook:5431760038769219549",
+            "pinterest:5449836486671217783",
+        ],
+        category="ui",
+        description=(
+            "Platforma logolari: `kod:custom_emoji_id`. Bo'sh qoldirilsa "
+            "ikonkasiz ro'yxat chiqadi. ID begona pack'dan olingani uchun "
+            "u yerdan o'chirilishi mumkin — shunda zaxira emoji ko'rinadi."
+        ),
     ),
     _spec(
         key="ui.follow_client_language",

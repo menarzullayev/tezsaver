@@ -87,6 +87,23 @@ _PATTERN = re.compile(
 )
 
 
+#: Allaqachon `<tg-emoji>` ichida turgan bo'lak.
+#:
+#: Matnga tayyor teg qo'yiladigan joy bor — platforma logolari
+#: (`start_screen.platform_labels`). U yerda ID matnning o'zida keladi,
+#: chunki seed `alt -> ID` bo'yicha kalitlanadi va bitta alt'ga bitta ID
+#: to'g'ri keladi: to'rtta har xil logo bir xil 🪪 alt'iga ega bo'lsa,
+#: seed ularni ajrata olmaydi.
+#:
+#: Bu bo'laklar bezatilmaydi. Aks holda ichidagi emoji ikkinchi marta
+#: o'raladi va Telegram ichma-ich teglarni qabul qilmaydi.
+_TAGGED = r"<tg-emoji\b[^>]*>.*?</tg-emoji>"
+
+
+#: Bezash uchun: avval teglangan bo'lak, keyin yakka emoji.
+_DECORATE = re.compile(f"{_TAGGED}|{_PATTERN.pattern}", re.DOTALL)
+
+
 @lru_cache(maxsize=1)
 def load_seed() -> dict[str, str]:
     """`alt → custom_emoji_id`, normallashtirilgan kalitlar bilan."""
@@ -126,14 +143,18 @@ def decorate(text: str) -> str:
 
     Faqat HTML `parse_mode` bilan yuborilayotgan matn uchun. Topilmagan
     emoji o'z holicha qoladi — ya'ni eng yomon holat hozirgi ko'rinish.
+
+    Matnda allaqachon teglangan bo'lak bo'lsa, u tegilmay o'tkaziladi.
     """
 
     def _wrap(match: re.Match[str]) -> str:
         raw = match.group(0)
+        if raw.startswith("<"):
+            return raw
         cid, shown = _resolve(raw)
         return f'<tg-emoji emoji-id="{cid}">{shown}</tg-emoji>' if cid else raw
 
-    return _PATTERN.sub(_wrap, text)
+    return _DECORATE.sub(_wrap, text)
 
 
 def split_icon(label: str) -> tuple[str, str | None]:

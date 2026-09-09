@@ -50,6 +50,28 @@ class TestLookup:
         """Eng yomon holat — hozirgi ko'rinish, buzilgan matn emas."""
         assert decorate("🫠 salom") == "🫠 salom"
 
+    def test_an_existing_tag_is_left_alone(self) -> None:
+        """Tayyor teg ikkinchi marta o'ralmasligi kerak.
+
+        Platforma logolari matnga to'g'ridan-to'g'ri teg bo'lib qo'yiladi:
+        seed `alt -> ID` bo'yicha kalitlanadi va to'rtta har xil logo bir
+        xil alt'ga ega bo'lsa, u ularni ajrata olmaydi. Ilgari `decorate`
+        bunday bo'lakni yana o'rardi va ichma-ich teg chiqardi — Telegram
+        buni qabul qilmaydi, ya'ni butun xabar ketmasdi.
+        """
+        tagged = '<tg-emoji emoji-id="12345">▶️</tg-emoji>'
+        out = decorate(f"{tagged} <b>YouTube</b>")
+
+        assert out.startswith(tagged), out
+        assert out.count("<tg-emoji") == 1, out
+
+    def test_a_loose_emoji_beside_a_tag_is_still_decorated(self) -> None:
+        """Teg bo'lgani boshqa emojilarni bezashni to'xtatmasligi kerak."""
+        out = decorate('<tg-emoji emoji-id="1">▶️</tg-emoji> ⭐')
+
+        assert out.count("<tg-emoji") == 2, out
+        assert f'emoji-id="{icon_id("⭐")}"' in out, out
+
     def test_flags_survive_as_one_unit(self) -> None:
         """Bayroq ikki kod nuqtasi — bo'lib yuborilsa ikkita harf chiqardi."""
         out = decorate("🇺🇿")
