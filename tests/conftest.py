@@ -112,6 +112,8 @@ def make_settings(tmp_path: Path) -> SettingsFactory:
 
 import asyncio  # noqa: E402
 import contextlib  # noqa: E402
+import fcntl  # noqa: E402
+import tempfile  # noqa: E402
 from collections.abc import AsyncIterator, Awaitable, Callable  # noqa: E402
 
 from redis.asyncio import Redis  # noqa: E402
@@ -160,6 +162,40 @@ def _worker_redis_url() -> str:
 
 
 TEST_REDIS_URL = _worker_redis_url()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _own_the_redis_database() -> Iterator[None]:
+    """Bitta Redis bazasiga bir vaqtda faqat bitta jarayon tegsin.
+
+    `_worker_redis_url` bitta sessiya ICHIDAGI ishchilarni ajratadi, lekin
+    sessiyalar orasida emas: ikkinchi sessiyaning `gw0..gw3` ishchilari
+    xuddi o'sha 15..12 bazalariga tushadi va bir-birining ma'lumotini
+    `flushdb` bilan o'chiradi.
+
+    2026-09-10 da o'lchandi: ikkita sessiya ataylab bir vaqtda ishga
+    tushirilganda Redis testlari yiqildi (`assert 9 == 5` — hisoblagich
+    ikkita sessiyadan oshgan). `pre-push` hook'i ham shu sababdan 445 ta
+    setup xatosi berib push'ni to'xtatgan edi: dasturchi pytest'ni
+    endigina tugatib, darhol push qilgan.
+
+    Qulf BAZA bo'yicha olinadi, sessiya bo'yicha emas. Sessiyani aniqlashga
+    urinish keraksiz murakkablik edi va teshik qoldirardi: bu yerda ishchi
+    o'z bazasini qulflaydi, xolos. Bitta sessiyaning ishchilari turli
+    bazalarda, ya'ni ular bir-birini kutmaydi; boshqa sessiyaning o'sha
+    bazani so'ragan ishchisi esa kutadi.
+
+    Kutish — soxta yiqilishdan yaxshi: soxta yiqilish tuzatilishi kerak
+    bo'lgan narsaga o'xshab ko'rinadi va vaqtni yeydi.
+    """
+    database = TEST_REDIS_URL.rpartition("/")[2]
+    lock_path = Path(tempfile.gettempdir()) / f"tezsaver-pytest-redis-{database}.lock"
+    with lock_path.open("w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 @pytest.fixture
