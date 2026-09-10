@@ -325,8 +325,31 @@ O'lchov paytida bir chalg'ituvchi raqam chiqdi: birinchi chaqiruv 13.4 ms
 ko'rsatdi. Sabab `history()` emas, `SettingsService` ning birinchi
 yuklanishi edi — sozlama keshi isigach 0.61 ms.
 
-`history_count()` hali ham `GROUP BY` qiladi (306 ms og'ir
-foydalanuvchida) — ochiq band.
+**`history_count()` butunlay olib tashlandi.** U ham `GROUP BY` qilardi
+(302 ms) va har sahifada `history()` bilan birga chaqirilardi. Uning
+o'rniga `history()` sahifadan bitta ortiq qator o'qiydi va `has_more`
+bayrog'ini qaytaradi — qo'shimcha so'rov ham, qo'shimcha narx ham yo'q.
+
+Uch muqobil o'lchandi va hech biri yetarli bo'lmadi:
+
+| variant | vaqt | reja |
+| --- | --- | --- |
+| `GROUP BY` + `COUNT` (hozirgi) | 302 ms | `type=ALL` |
+| `COUNT(DISTINCT …)` | 211 ms | `type=ref` |
+| `LIMIT 1001` bilan chegaralash | 248 ms | `type=ALL` |
+
+`LIMIT` yordam bermaydi: `GROUP BY` guruhlarni topish uchun baribir
+hamma qatorni o'qiydi. Muammo so'rovda emas, savolning o'zida — "jami
+nechta?" tabiatan butun to'plamni ko'rishni talab qiladi.
+
+UI shunga moslandi: oxirgi sahifada son aniq (`7 / 7`), undan oldin
+noma'lum (`3 / …`). Sahifa ochilishining to'liq narxi:
+
+| | Oldin | Keyin |
+| --- | --- | --- |
+| oddiy foydalanuvchi | ~2 ms | **0.61 ms** |
+| og'ir — 1-sahifa | ~911 ms | **1.00 ms** |
+| og'ir — 5-sahifa | — | 2.97 ms |
 
 **Topilgan nuqson — `purge_expired` mezoni.** U `created_at` bo'yicha
 o'chirardi, indeks esa `last_used_at` da. `EXPLAIN` `type=ALL` berardi
@@ -385,8 +408,6 @@ alohida o'lchandi, tarmoq qismi esa taqlid qilindi.
 - `MESSAGES_PER_SECOND` sozlamaga chiqarilmagan va
   `ads.allow_paid_broadcast` ga bog'lanmagan: hozir uni yoqish pul
   sarflaydi, tezlik bermaydi.
-- `history_count()` og'ir foydalanuvchida 306 ms — u hali ham
-  `GROUP BY` qiladi. Har sahifada `history()` bilan birga chaqiriladi.
 - Kesh tozalash 100M yozuvda birinchi marta ~80 daqiqa oladi. Indeks
   qo'shildi, lekin u faqat 1.5 barobar berdi: qolgani `DELETE` ning
   fizik narxi.

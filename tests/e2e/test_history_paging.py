@@ -71,7 +71,7 @@ class TestPaging:
         callbacks = _callbacks(telegram_state, USER)
         assert "hist:1" in callbacks, f"keyingi sahifa tugmasi yo'q: {callbacks}"
         assert "hist:0" not in callbacks, "birinchi sahifada orqaga tugmasi bo'lmasligi kerak"
-        assert "3 / 7" in " ".join(_texts(telegram_state, USER))
+        assert "3 / …" in " ".join(_texts(telegram_state, USER))
 
     async def test_second_page_reaches_older_items(
         self,
@@ -87,7 +87,7 @@ class TestPaging:
         await dispatcher.feed_update(bot, make_callback("hist:1", tg_id=USER + 1))
 
         page = " ".join(_texts(telegram_state, USER + 1))
-        assert "6 / 7" in page, f"ikkinchi sahifa ko'rsatilmadi: {page[-200:]}"
+        assert "6 / …" in page, f"ikkinchi sahifa ko'rsatilmadi: {page[-200:]}"
         assert "hist:0" in _callbacks(telegram_state, USER + 1), "orqaga tugmasi yo'q"
 
     async def test_last_page_has_no_next(
@@ -147,10 +147,10 @@ class TestRepeatsCollapse:
                 )
             await session.commit()
 
-        rows = await container.downloads.history(user.id)
+        rows = (await container.downloads.history(user.id)).rows
 
         assert len(rows) == 1, [r.id for r in rows]
-        assert await container.downloads.history_count(user.id) == 1
+        assert (await container.downloads.history(user.id)).has_more is False
 
     async def test_a_different_quality_is_its_own_entry(self, container: Container) -> None:
         user = await container.users.get_or_create(9_900_778)
@@ -168,4 +168,4 @@ class TestRepeatsCollapse:
                 )
             await session.commit()
 
-        assert len(await container.downloads.history(user.id)) == 2
+        assert len((await container.downloads.history(user.id)).rows) == 2

@@ -221,7 +221,7 @@ class TestHistory:
                 is_pro=True,
             )
 
-        history = await download_service.history(user.id)
+        history = (await download_service.history(user.id)).rows
         assert [row.media_id for row in history] == ["ccc", "bbb", "aaa"]
 
     async def test_page_size_comes_from_settings(
@@ -244,7 +244,7 @@ class TestHistory:
                 quality="720p",
                 is_pro=True,
             )
-        assert len(await download_service.history(user.id)) == 2
+        assert len((await download_service.history(user.id)).rows) == 2
 
     async def test_empty_for_new_user(
         self,
@@ -252,7 +252,7 @@ class TestHistory:
         session_factory: async_sessionmaker[AsyncSession],
     ) -> None:
         user = await create_user(session_factory, tg_id=TG_ID)
-        assert await download_service.history(user.id) == []
+        assert (await download_service.history(user.id)).rows == []
 
 
 class TestFileIdMemory:

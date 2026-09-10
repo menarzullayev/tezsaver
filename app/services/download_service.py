@@ -41,6 +41,24 @@ from app.services.settings_service import SettingsService
 from app.services.time_range import TimeRange
 from app.services.url_parser import ParsedUrl
 
+
+@dataclass(frozen=True, slots=True)
+class HistoryPage:
+    """Tarixning bitta sahifasi va keyingisi bor-yo'qligi.
+
+    `has_more` alohida so'rovsiz keladi: `history()` sahifadan bitta
+    ortiq qator o'qiydi. Ilgari buning uchun `history_count()` chaqirilar
+    va u `GROUP BY` bilan butun tarixni sanardi — 100 000 yuklashli
+    foydalanuvchida 302 ms (2026-09-10, miqyos.md). O'lchandi:
+    `COUNT(DISTINCT)` 211 ms, `LIMIT` bilan chegaralash esa umuman
+    yordam bermaydi (248 ms, `type=ALL`) — `GROUP BY` guruhlarni topish
+    uchun baribir hamma qatorni o'qishi kerak.
+    """
+
+    rows: list[Download]
+    has_more: bool
+
+
 #: `history()` takrorlarni Python'da yig'adi, shuning uchun bazadan
 #: kerakligidan shuncha barobar ko'p qator so'raladi. Yetmasa oyna
 #: ikkilantiriladi — ya'ni bu qiymat faqat odatdagi holatni tezlashtiradi.
@@ -528,27 +546,9 @@ class DownloadService:
             )
         return {media_id: title for media_id, title in found if title}
 
-    async def history_count(self, user_db_id: int) -> int:
-        """Sahifalash uchun son — `history()` bilan bir xil hisoblanadi.
-
-        U takrorlarni yig'adi, shuning uchun bu ham yig'ishi shart: aks
-        holda oxirgi sahifa bo'sh chiqardi.
-        """
-        distinct = (
-            select(Download.platform, Download.media_id, Download.quality)
-            .where(
-                Download.user_id == user_db_id,
-                Download.status == DownloadStatus.DONE,
-            )
-            .group_by(Download.platform, Download.media_id, Download.quality)
-            .subquery()
-        )
-        async with self._session_factory() as session:
-            return int(await session.scalar(select(func.count()).select_from(distinct)) or 0)
-
     async def history(
         self, user_db_id: int, *, limit: int | None = None, offset: int = 0
-    ) -> list[Download]:
+    ) -> HistoryPage:
         """Foydalanuvchining muvaffaqiyatli yuklashlari (eng yangisi birinchi).
 
         Bir xil media va sifat bir marta ko'rinadi. Kesh urilishi ham yangi
@@ -568,7 +568,8 @@ class DownloadService:
         so'raladi; yetmasa oyna ikkilantiriladi.
         """
         page_size = limit or await self._settings.get_int("ui.history_page_size")
-        need = max(0, offset) + page_size
+        # Bitta ortiq: shu qator bo'lsa — keyingi sahifa bor.
+        need = max(0, offset) + page_size + 1
         fetch = need * _HISTORY_OVERFETCH
         seen: set[tuple[str, str, str]] = set()
         picked: list[Download] = []
@@ -604,7 +605,8 @@ class DownloadService:
                 if len(picked) >= need or len(rows) < fetch:
                     break
                 fetch *= 2
-        return picked[max(0, offset) :]
+        window = picked[max(0, offset) :]
+        return HistoryPage(rows=window[:page_size], has_more=len(window) > page_size)
 
     async def download_by_id(self, download_id: int, *, user_db_id: int) -> Download | None:
         """Yozuvni identifikator bo'yicha qaytaradi, faqat egasiga.

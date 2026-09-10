@@ -101,14 +101,14 @@ async def show_history(
 ) -> None:
     """Yuklashlar tarixi — raqobatchilarning hech birida yo'q."""
     page_size = await container.settings.get_int("ui.history_page_size")
-    rows = await container.downloads.history(user.id, offset=page * page_size)
+    result = await container.downloads.history(user.id, offset=page * page_size)
+    rows = result.rows
     if not rows:
         await message.answer(t("history.empty"))
         return
 
     # Sarlavhalar keshda saqlanadi; kesh tozalangan bo'lsa `media_id` qoladi.
     titles = await container.downloads.history_titles(rows)
-    total = await container.downloads.history_count(user.id)
 
     lines = [t("history.title"), ""]
     entries: list[tuple[int, str]] = []
@@ -126,13 +126,18 @@ async def show_history(
         entries.append((int(row.id), title))
 
     shown = page * page_size + len(rows)
-    if total > page_size:
+    # Jami son sanalmaydi. Ilgari `history_count()` uni `GROUP BY` bilan
+    # hisoblardi — 100 000 yuklashli foydalanuvchida 302 ms, va u har
+    # sahifada chaqirilardi. Endi `has_more` bitta ortiq qatordan bilinadi:
+    # oxirgi sahifada `shown` aynan jami, undan oldin esa noma'lum.
+    if result.has_more or page:
+        total = "…" if result.has_more else str(shown)
         lines += ["", t("history.page", shown=shown, total=total)]
 
     await message.answer(
         "\n".join(lines),
         parse_mode="HTML",
-        reply_markup=history_keyboard(entries, t, page=page, has_next=shown < total),
+        reply_markup=history_keyboard(entries, t, page=page, has_next=result.has_more),
     )
 
 
