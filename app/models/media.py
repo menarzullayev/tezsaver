@@ -63,6 +63,12 @@ class Download(Base, TimestampMixin):
 
     status: Mapped[str] = mapped_column(String(16), default=DownloadStatus.PENDING, nullable=False)
     error_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    #: Xom xato matni — nosozlikni QIDIRISH uchun. `error_key` faqat
+    #: foydalanuvchiga ko'rsatiladigan toifa: 2026-09-10 da 20 ta
+    #: nosozlikning 14 tasi `error.extract_failed` edi va nega ekanini
+    #: hech kim bila olmasdi. Qisqartiriladi va faqat xato SINFI bilan
+    #: birga saqlanadi — havola va token ichiga tushmasin.
+    error_detail: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     file_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     file_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

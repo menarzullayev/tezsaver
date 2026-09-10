@@ -10,7 +10,7 @@ yt-dlp[curl-cffi] + FFmpeg, pydantic-settings, loguru.
 ## Eng muhim tamoyil: sozlamalar kodda emas
 
 `.env` da **faqat** bazaga va Redis'ga yetib borish uchun kerak bo'lgan 17 ta
-qiymat bor. Qolgan **85 ta** tunable qiymat `app/config/registry.py` da
+qiymat bor. Qolgan **86 ta** tunable qiymat `app/config/registry.py` da
 e'lon qilinadi, `settings` jadvalida saqlanadi va admin panel orqali ish
 vaqtida o'zgartiriladi — botni qayta ishga tushirmasdan.
 
@@ -71,7 +71,7 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 
 | Tayyor                                                             | Hali yo'q                                     |
 | ------------------------------------------------------------------ | --------------------------------------------- |
-| Dinamik sozlamalar — 85 ta; panelda bir bosishli tumbler va stepper | Tashqi to'lov sahifasi (Click/Payme callback) |
+| Dinamik sozlamalar — 86 ta; panelda bir bosishli tumbler va stepper | Tashqi to'lov sahifasi (Click/Payme callback) |
 | 16 ta ORM jadvali + Alembic migratsiyalari                         | Mini App (v2 rejasida)                        |
 | `file_id` keshi, limitlar, homiy gate                              | Mijoz self-service kabineti (v2)              |
 | Havola tahlili (7 platforma), yt-dlp                               |                                               |
@@ -97,7 +97,7 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 | Panel raqamlari oldindan hisoblanadi (`stats_snapshot`)            |                                               |
 | Kampaniya sweep taymeri (rejalashtirilgan, takroriy, API, trigger) |                                               |
 | Sog'liq taymeri: Telegram/MySQL/Redis/disk, har 10 daqiqa          |                                               |
-| 16 toifadagi 1416 test (qamrov 85.1%)                                |                                               |
+| 16 toifadagi 1434 test (qamrov 85.1%)                                |                                               |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 

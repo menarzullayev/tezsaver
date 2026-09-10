@@ -988,6 +988,19 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=365,
     ),
     _spec(
+        key="ui.recent_failures",
+        type=SettingType.INT,
+        default=5,
+        category="ui",
+        description=(
+            "Admin panelida ko'rsatiladigan oxirgi nosozliklar soni. "
+            "Xom xato matni bilan birga chiqadi — yig'ma son qaysi "
+            "toifa ekanini aytadi, bu esa nega ekanini."
+        ),
+        minimum=0,
+        maximum=20,
+    ),
+    _spec(
         key="ui.stats_live_max_seconds",
         type=SettingType.FLOAT,
         default=3.0,

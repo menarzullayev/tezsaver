@@ -8,6 +8,7 @@ panelga tegish shart emas.
 
 from __future__ import annotations
 
+import html
 from datetime import UTC, datetime
 from typing import Any
 
@@ -455,6 +456,11 @@ async def show_stats(
         f"Faol soatlar (UTC): {_hours(overview.peak_hours) or '—'}",
         "",
         f"⚙️ Kesh: <b>{cache.entries}</b> yozuv · hit <b>{cache.hit_rate:.0%}</b>",
+        _failure_details(
+            await container.downloads.recent_failures(
+                limit=await container.settings.get_int("ui.recent_failures")
+            )
+        ),
         f"🕒 Raqamlar {_snapshot_age(computed_at)}",
     ]
     builder = InlineKeyboardBuilder()
@@ -533,6 +539,23 @@ def _top_errors(errors: dict[str, int]) -> str:
         return ""
     parts = ", ".join(f"{key.removeprefix('error.')} {count}" for key, count in errors.items())
     return f" ({parts})"
+
+
+def _failure_details(rows: list[tuple[str, str]]) -> str:
+    """Oxirgi nosozliklarning xom sababi.
+
+    Yig'ma son ("extract_failed 14") nima qilish kerakligini aytmaydi;
+    xom matn aytadi — masalan "Sign in to confirm" cookie kerakligini,
+    "HTTP Error 429" esa kutish kerakligini bildiradi.
+    """
+    if not rows:
+        return ""
+    lines = [
+        f"• <code>{html.escape(platform, quote=False)}</code> "
+        f"{html.escape(_clip(detail, 90), quote=False)}"
+        for platform, detail in rows
+    ]
+    return "\n🔎 <b>Oxirgi nosozliklar</b>\n" + "\n".join(lines)
 
 
 def _conversion_line(shown: int, passed: int) -> str:

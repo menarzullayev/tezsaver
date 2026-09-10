@@ -16,6 +16,7 @@ ish vaqtida o'zgartira oladi.
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -149,6 +150,33 @@ class DownloadBatch:
     def title(self) -> str:
         """Guruhning umumiy sarlavhasi (birinchi elementdan)."""
         return self.items[0].title if self.items else ""
+
+
+#: Xom xatoda uchrashi mumkin bo'lgan maxfiy qiymatlar. Xato matni
+#: yt-dlp'dan keladi va ichida to'liq URL, `Authorization` sarlavhasi yoki
+#: cookie bo'lishi mumkin — ular bazaga tushmasligi kerak.
+#: Kalit so'zdan KEYINGI hamma narsa o'chiriladi, faqat keyingi so'z emas:
+#: `\S+` bilan "Authorization: Bearer eyJ…" da faqat "Bearer" o'chib,
+#: token ochiq qolardi (test tutdi). Chegara — `,;)]` yoki 200 belgi.
+#: Ba'zan foydali matn ham o'chib ketadi; token sizib chiqqanidan yaxshi.
+_SECRET_IN_ERROR = re.compile(
+    r"(?i)\b(token|cookie|authorization|bearer|password|passwd|api[_-]?key|secret)\b"
+    r"[^,;)\]]{0,200}"
+)
+
+#: Bazadagi `error_detail` ustuni uzunligi.
+_ERROR_DETAIL_MAX = 500
+
+
+def _error_detail(exc: BaseException) -> str:
+    """Xatoni qidiruvga yaroqli, lekin xavfsiz qatorga aylantiradi.
+
+    Xato SINFI ham saqlanadi: `ExtractorError` ning matni platformadan
+    platformaga o'zgaradi, sinf esa barqaror va guruhlashga yaraydi.
+    """
+    text = f"{type(exc).__name__}: {exc}".replace("\n", " ").strip()
+    text = _SECRET_IN_ERROR.sub("[maxfiy]", text)
+    return text[:_ERROR_DETAIL_MAX]
 
 
 def _media_type(item: DownloadedFile) -> str:
@@ -365,6 +393,7 @@ class DownloadService:
                     download_id=download,
                     status=DownloadStatus.FAILED,
                     error_key=getattr(exc, "message_key", "error.unknown"),
+                    error_detail=_error_detail(exc),
                     started=started,
                 )
                 raise
@@ -667,6 +696,32 @@ class DownloadService:
                 row.status = DownloadStatus.UNDELIVERED
                 row.error_key = error_key
 
+    async def recent_failures(self, *, limit: int) -> list[tuple[str, str]]:
+        """Oxirgi nosozliklar: `(platforma, xom sabab)`.
+
+        Admin panelida `error_key` bo'yicha yig'ma son bor, lekin u faqat
+        toifani aytadi. Bu yerda XOM sabab qaytariladi — "extract_failed 14"
+        ni "yt-dlp nima degani" ga aylantiradigan yagona narsa.
+
+        `limit` da standart qiymat ATAYLAB yo'q: u `ui.recent_failures`
+        sozlamasidan keladi, koddan emas.
+
+        `ix_downloads_status_created` indeksi bo'yicha o'qiladi va
+        `limit` bilan chegaralanadi: jadval 30M qatorga yetganda ham
+        sahifa boshidan ortig'i o'qilmasin.
+        """
+        async with self._session_factory() as session:
+            rows = await session.execute(
+                select(Download.platform, Download.error_detail)
+                .where(
+                    Download.status == DownloadStatus.FAILED,
+                    Download.error_detail.is_not(None),
+                )
+                .order_by(Download.created_at.desc())
+                .limit(limit)
+            )
+            return [(platform, detail) for platform, detail in rows if detail]
+
     async def _record_finish(
         self,
         *,
@@ -677,6 +732,7 @@ class DownloadService:
         size: int | None = None,
         from_cache: bool = False,
         error_key: str | None = None,
+        error_detail: str | None = None,
     ) -> None:
         async with session_scope(self._session_factory) as session:
             row = await session.get(Download, download_id)
@@ -687,6 +743,7 @@ class DownloadService:
             row.file_size = size
             row.from_cache = from_cache
             row.error_key = error_key
+            row.error_detail = error_detail
             row.finished_at = datetime.now(UTC)
             row.duration_ms = int((datetime.now(UTC) - started).total_seconds() * 1000)
 

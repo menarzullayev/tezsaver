@@ -6,6 +6,7 @@ komponentlar bilan sinaladi.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -15,13 +16,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.config.registry import REGISTRY
 from app.core.errors import (
     DailyLimitReachedError,
+    ExtractorError,
     RateLimitedError,
     UnsupportedUrlError,
 )
 from app.handlers.download import MAX_MEDIA_GROUP
 from app.models.media import Download, DownloadStatus
 from app.services.cache_service import CacheService
-from app.services.download_service import DownloadService, Outcome
+from app.services.download_service import DownloadService, Outcome, _error_detail
 from app.services.extractor import Extractor
 from app.services.limit_service import LimitService
 from app.services.settings_service import SettingsService
@@ -353,3 +355,118 @@ class TestPlaylistCap:
         spec = REGISTRY["downloader.playlist_max_items"]
         assert spec.default == 10
         assert spec.maximum == MAX_MEDIA_GROUP
+
+
+class TestFailureDetail:
+    """Nosozlikning XOM sababi saqlanadi.
+
+    `error_key` faqat toifa: 2026-09-10 jonli bazada 20 ta nosozlikning
+    14 tasi `error.extract_failed` edi va nega ekanini hech kim bila
+    olmasdi. Endi yt-dlp aytgan gap ham yoziladi.
+    """
+
+    def test_the_exception_class_is_kept(self) -> None:
+        """Matn platformadan platformaga o'zgaradi, sinf esa barqaror."""
+        detail = _error_detail(ExtractorError("No video formats found", url="x"))
+        assert detail.startswith("ExtractorError:")
+        assert "No video formats found" in detail
+
+    def test_newlines_are_flattened(self) -> None:
+        """Ko'p qatorli xato panelda ekranni buzardi."""
+        assert "\n" not in _error_detail(ValueError("birinchi\nikkinchi"))
+
+    @pytest.mark.parametrize(
+        "raw",
+        [
+            "cookie=SESSION_abcdef123456",
+            "Authorization: Bearer eyJhbGciOi",
+            "api_key=sk-live-9f8e7d6c",
+            "password=juda-maxfiy",
+        ],
+    )
+    def test_secrets_never_reach_the_column(self, raw: str) -> None:
+        """Xato matni yt-dlp'dan keladi va ichida token bo'lishi mumkin."""
+        detail = _error_detail(ValueError(raw))
+        assert "[maxfiy]" in detail
+        for leaked in ("SESSION_abcdef123456", "eyJhbGciOi", "sk-live-9f8e7d6c", "juda-maxfiy"):
+            assert leaked not in detail
+
+    def test_the_value_fits_the_column(self) -> None:
+        """Ustun 500 belgi — undan uzuni yozuvni yiqitardi."""
+        assert len(_error_detail(ValueError("x" * 5_000))) <= 500
+
+    async def test_a_failed_download_stores_the_detail(
+        self, download_service: DownloadService, session_factory: async_sessionmaker
+    ) -> None:
+        """Yozuv oxirigacha boradi: xizmatdan bazagacha."""
+        async with session_factory() as session:
+            row = Download(
+                user_id=1,
+                platform="youtube",
+                media_id="ERRDETAIL",
+                source_url="https://youtu.be/ERRDETAIL",
+                quality="720p",
+                status=DownloadStatus.RUNNING,
+            )
+            session.add(row)
+            await session.commit()
+            download_id = row.id
+
+        await download_service._record_finish(
+            download_id=download_id,
+            status=DownloadStatus.FAILED,
+            error_key="error.extract_failed",
+            error_detail=_error_detail(ExtractorError("Sign in to confirm", url="x")),
+            started=datetime.now(UTC),
+        )
+
+        async with session_factory() as session:
+            stored = await session.get(Download, download_id)
+            assert stored is not None
+            assert stored.error_key == "error.extract_failed"
+            assert stored.error_detail is not None
+            assert "Sign in to confirm" in stored.error_detail
+
+    async def test_recent_failures_returns_the_newest_first(
+        self, download_service: DownloadService, session_factory: async_sessionmaker
+    ) -> None:
+        async with session_factory() as session:
+            for index, platform in enumerate(("youtube", "instagram")):
+                session.add(
+                    Download(
+                        user_id=1,
+                        platform=platform,
+                        media_id=f"F{index}",
+                        source_url=f"https://x/{index}",
+                        quality="720p",
+                        status=DownloadStatus.FAILED,
+                        error_key="error.extract_failed",
+                        error_detail=f"ExtractorError: {platform} yiqildi",
+                        created_at=datetime.now(UTC) + timedelta(seconds=index),
+                    )
+                )
+            await session.commit()
+
+        rows = await download_service.recent_failures(limit=5)
+
+        assert rows[0][0] == "instagram", rows
+        assert "yiqildi" in rows[0][1]
+
+    async def test_successful_downloads_are_not_listed(
+        self, download_service: DownloadService, session_factory: async_sessionmaker
+    ) -> None:
+        async with session_factory() as session:
+            session.add(
+                Download(
+                    user_id=1,
+                    platform="youtube",
+                    media_id="OK",
+                    source_url="https://x/ok",
+                    quality="720p",
+                    status=DownloadStatus.DONE,
+                    error_detail="bo'lmasligi kerak",
+                )
+            )
+            await session.commit()
+
+        assert await download_service.recent_failures(limit=5) == []
