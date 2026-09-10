@@ -26,6 +26,7 @@ Qarorlar 2026-09-04 dagi sessiyada qabul qilindi.
 | 020 | 7 platforma rasmiy va'da bilan | ✅ e'tiroz bildirildi, **bekor qilindi** |
 | 021 | "Fayl sifatida yuborish" v1 ga kirmaydi | ❌ **rad etildi** 2026-09-08 |
 | 022 | Guruhda avtomatik yuklash + guruh limiti | ✅ qabul qilindi 2026-09-10 |
+| 023 | TikTok o'chiq qoladi (geo-blok) | ✅ qabul qilindi 2026-09-10 |
 
 ---
 
@@ -352,3 +353,35 @@ emas), ya'ni u faqat handler filtri mos kelganda ishlaydi. Havolasiz
 guruh xabari hech qanday DB operatsiyasiga olib kelmaydi — u shunchaki
 tashlab yuboriladi. Privacy o'chiq bo'lgani esa avtomatik yuklash uchun
 **shart**: yoqilsa bot guruhdagi havolalarni umuman ko'rmaydi.
+
+---
+
+## ADR-023 — TikTok o'chiq qoladi
+
+**Kontekst.** `platforms.enabled` da TikTok yo'q, holbuki kod uni to'liq
+qo'llab-quvvatlaydi: `url_parser.py:52` beshta domenni taniydi va
+`QUALITY_FORMATS` unga ham tegishli. Sabab hech qayerda yozilmagan edi,
+ya'ni keyingi o'qiyotgan odam buni unutilgan sozlama deb o'ylashi mumkin.
+
+**O'lchov (2026-09-10, jonli baza).** TikTok'ga **4 urinish, 0
+muvaffaqiyat**: uchtasi `extract_failed`, bittasi `error.network`. Boshqa
+platformalarda muvaffaqiyat 64–73%.
+
+**Qaror.** TikTok `platforms.enabled` dan tashqarida qoladi. Sabab
+texnik emas — **TikTok O'zbekistonda bir necha yildan beri
+bloklangan**, ya'ni bot turgan tarmoqdan unga umuman chiqib bo'lmaydi.
+yt-dlp yangilash ham, cookie ham buni tuzatmaydi.
+
+**Qachon qaytariladi.** Loyiha egasining sharti: bot boshqa mamlakatdagi
+tarmoqdan ishlaydigan bo'lsa. U holda `platforms.enabled` ga `tiktok`
+qo'shiladi (admin panel orqali, kod o'zgarmaydi) va oldin
+`pytest -m network` bilan haqiqiy havola sinaladi.
+
+**Nima uchun kod olib tashlanmaydi.** Parser va sifat jadvali qolaveradi:
+ular boshqa platformalar bilan bir xil yo'ldan o'tadi, olib tashlash
+esa qaytarishni qimmat qilardi. `platforms.enabled` bitta sozlama —
+qaytarish bir bosish.
+
+**Foydalanuvchi nima ko'radi.** `help.text` da allaqachon yozilgan:
+"TikTok O'zbekistonda ishlamasligi mumkin". O'chirilgan platformaga
+havola yuborilsa bot buni aniq aytadi (`test_disabled_platform.py`).

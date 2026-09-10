@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import re
 
 from aiogram import F, Router
@@ -188,7 +189,12 @@ async def _help_text(container: Container, t: BoundTranslator) -> str:
     for key, phrase in (("legal.privacy_url", "help.privacy"), ("legal.terms_url", "help.terms")):
         url = (await container.settings.get_str(key)).strip()
         if url:
-            legal.append(t(phrase, url=url))
+            # Ekranlash SHART: qiymat admin panelidan keladi va to'g'ridan-
+            # to'g'ri `href="..."` atributiga tushadi. Ichida bitta qo'shtirnoq
+            # bo'lsa teg yorilib, Telegram BUTUN xabarni rad etadi — ya'ni
+            # `/help` hech kimga ko'rinmay qoladi. `download.py` dagi homiy
+            # havolasi allaqachon shunday himoyalangan.
+            legal.append(t(phrase, url=html.escape(url, quote=True)))
 
     return f"{text}\n\n" + "\n".join(legal) if legal else text
 

@@ -21,7 +21,15 @@ from app.core.errors import ExtractorError, MediaNotFoundError
 from app.services.extractor import Extractor
 from app.services.settings_service import SettingsService
 
-pytestmark = [pytest.mark.network, pytest.mark.slow, pytest.mark.requires_redis]
+# Haqiqiy yuklash 120 soniyalik umumiy chegaraga sig'maydi: sekin kanalda
+# bitta video bir necha daqiqa ketishi mumkin. Chegara olib tashlanmaydi,
+# kengaytiriladi — osilgan test baribir tugashi kerak.
+pytestmark = [
+    pytest.mark.network,
+    pytest.mark.slow,
+    pytest.mark.requires_redis,
+    pytest.mark.timeout(900),
+]
 
 # Barqaror, ochiq test media (uzoq yillardan beri mavjud).
 YOUTUBE = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"

@@ -220,6 +220,29 @@ class TestOnboarding:
         assert "Ishlamayaptimi" in page, "nosozlik bo'limi yo'q"
         assert "/tarix" not in page, "buyruqlar ro'yxati menyuni takrorlaydi"
 
+    async def test_a_hostile_legal_url_cannot_break_the_page(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """URL admin panelidan keladi va to'g'ridan-to'g'ri `href` ga tushadi.
+
+        Ichida qo'shtirnoq bo'lsa teg yorilib, Telegram BUTUN xabarni rad
+        etadi — `/help` hech kimga ko'rinmay qoladi. Sozlamada URL
+        tekshiruvi yo'q (`legal.privacy_url` — oddiy `str`), ya'ni himoya
+        faqat ekranlashda.
+        """
+        await container.settings.set("legal.privacy_url", 'https://x.uz/"><b>buzuq')
+
+        await dispatcher.feed_update(bot, make_message("/help", tg_id=USER))
+
+        page = " ".join(_texts(telegram_state, USER))
+        assert page, "javob umuman kelmadi"
+        assert "&quot;" in page, "qo'shtirnoq ekranlanmadi"
+        assert '"><b>' not in page, "teg yorilgan holda ketdi"
+
     async def test_help_shows_each_legal_link_only_when_it_has_an_address(
         self,
         dispatcher: Dispatcher,

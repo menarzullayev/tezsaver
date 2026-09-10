@@ -84,6 +84,17 @@ testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
 addopts = "-ra --strict-markers --strict-config -m 'not slow and not network'"
+# Osilgan test ABADIY osiladi va u bilan birga butun mashinani bloklaydi:
+# `conftest.py` Redis bazasi uchun mashina bo'ylab `flock` oladi, ya'ni
+# qulfni ushlab qotgan jarayon boshqa har qanday `pytest` ni — CI
+# runner'ining ishchisini ham — navbatga tizadi. 2026-09-10 da shu
+# sababdan 1.5 soat va bitta bloklangan CI ishi yo'qoldi.
+#
+# `thread` usuli ATAYLAB: `signal` faqat asosiy oqimda ishlaydi va
+# `pytest-xdist` ishchilarida umuman ta'sir qilmaydi — biz esa doim
+# `-n 4` bilan ishlatamiz.
+timeout = 120
+timeout_method = "thread"
 markers = [
     "unit: bitta funksiya yoki sinfning izolyatsiyalangan sinovi",
     "integration: bir nechta komponentning birgalikda ishlashi",
