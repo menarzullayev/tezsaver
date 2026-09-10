@@ -1041,9 +1041,19 @@ class TestGroupDownload:
             bot, make_group_message(f"/dl {REEL}", chat_id=GROUP, tg_id=tg_id)
         )
 
-        videos = [m for m in telegram_state.messages_to(GROUP) if m.method == "sendVideo"]
-        assert videos, "guruhda video yuborilmadi"
-        assert videos[-1].payload["video"] == "GRP-CACHED"
+        # Guruhda kutish xabari media bilan ALMASHTIRILADI (`editMessageMedia`),
+        # ya'ni ortiqcha xabar qolmaydi. Shaxsiy chatda esa `ui.send_effect_id`
+        # qo'yilgan bo'lsa alohida `sendVideo` ketadi — effekt tahrirda ishlamaydi.
+        media = [
+            m
+            for m in telegram_state.messages_to(GROUP)
+            if m.method in ("sendVideo", "editMessageMedia")
+        ]
+        assert media, "guruhda video yuborilmadi"
+        payload = media[-1].payload
+        spec = payload.get("media")
+        sent = json.loads(spec)["media"] if isinstance(spec, str) else payload.get("video")
+        assert sent == "GRP-CACHED"
 
 
 class TestStartGroupButton:

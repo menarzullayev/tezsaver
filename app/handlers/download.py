@@ -950,7 +950,7 @@ async def send_batch(
     bog'liq emas, shuning uchun worker jarayonidan ham chaqiriladi.
     """
     attempts = await container.settings.get_int("service.send_attempts")
-    effect_id = await container.settings.get_str("ui.send_effect_id")
+    effect_id = "" if chat_id < 0 else await container.settings.get_str("ui.send_effect_id")
     plain = t("download.caption", bot_username=container.bootstrap.BOT_USERNAME)
     # Karuselda sarlavha ma'nosiz: elementlar bitta postning bo'laklari va
     # `show_caption_above_media` media_group'da qo'llanmaydi.
@@ -1088,6 +1088,11 @@ async def _send_with_effect(
     o'tishi bilan o'zgarishi mumkin. Noto'g'ri ID `TelegramBadRequest` beradi
     — bu yuklashni yo'qotish uchun juda arzimas sabab, shuning uchun bir
     marta effektsiz qayta uriladi.
+
+    Qayta urinish QIMMAT: `FSInputFile` ikkinchi marta boshidan yuklanadi.
+    Shuning uchun chaqiruvchi bilib turib rad etiladigan holatni oldindan
+    kesib tashlashi kerak — `message_effect_id` Bot API'da "for private
+    chats only", ya'ni guruhda u har safar 400 beradi (`send_batch`).
     """
     if not effect_id:
         return await _send_with_retry(lambda: factory(None), attempts=attempts)

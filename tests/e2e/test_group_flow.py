@@ -115,3 +115,59 @@ class TestGroupLink:
 
         joined = " ".join(_texts(telegram_state, 9_100_004))
         assert "chegarasi tugadi" not in joined
+
+
+class TestMessageEffectIsPrivateOnly:
+    """Bot API: `message_effect_id` — "for private chats only".
+
+    Guruhda u har safar `Bad Request: can't use message effects in the
+    chat` beradi. Fallback bor edi, lekin u BUTUN faylni ikkinchi marta
+    yuklardi (`FSInputFile` qayta o'qiladi) — 2026-09-10 da jonli
+    jurnalda aynan shu ogohlantirish ko'rindi.
+    """
+
+    @staticmethod
+    async def _download(
+        dispatcher: Dispatcher, bot: Bot, container: Container, chat_id: int, tg_id: int
+    ) -> None:
+        await container.settings.set("ui.send_effect_id", "5104841245755180586")
+        await container.cache.store(
+            platform="youtube", media_id="dQw4w9WgXcQ", quality="720p", file_id="F"
+        )
+        await container.users.get_or_create(tg_id)
+        await container.users.set_quality(tg_id, "720p")
+        await dispatcher.feed_update(
+            bot,
+            make_message(
+                LINK,
+                tg_id=tg_id,
+                chat_id=chat_id,
+                chat_type="private" if chat_id > 0 else "supergroup",
+            ),
+        )
+
+    async def test_group_send_carries_no_effect(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await self._download(dispatcher, bot, container, GROUP, 9_100_010)
+
+        assert telegram_state.messages_to(GROUP), "guruhda javob berilmadi"
+        assert not any(m.payload.get("message_effect_id") for m in telegram_state.sent)
+
+    async def test_private_send_still_carries_the_effect(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Shaxsiy chatda effekt saqlanadi — bu sozlamaning butun ma'nosi."""
+        await self._download(dispatcher, bot, container, 9_100_011, 9_100_011)
+
+        assert any(m.payload.get("message_effect_id") for m in telegram_state.sent), (
+            "shaxsiy chatda effekt yo'qoldi"
+        )
