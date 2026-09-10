@@ -459,6 +459,23 @@ nusxani yangilaguncha (kuniga bir marta) panel `TypeError` bilan
 ochilmasdi. Endi nomuvofiq nusxa tashlanadi va raqamlar qaytadan
 hisoblanadi.
 
+Naqsh yana takrorlanmasligi uchun u CI'ga chiqarildi:
+`tests/unit/test_no_unbounded_reads.py` `LIMIT`siz o'qigan har bir
+funksiyani topadi va ularning har biri sababi bilan ro'yxatga olinishini
+talab qiladi. Qoida yozilishi bilan **to'qqizta joyni** ko'rsatdi va
+ulardan ikkitasi haqiqiy nuqson bo'lib chiqdi:
+
+* `purge_old_receipts()` — muddati o'tgan P2P cheklarni ORM obyektlari
+  sifatida o'qib, bittalab tozalardi. 10M foydalanuvchili bazada cheklar
+  yuz minglab bo'lishi mumkin. Bo'laklab va bitta `UPDATE` bilan
+  qayta yozildi.
+* `expire_stale()` — muddati o'tgan obunalarni xuddi shunday o'qirdi.
+  Bitta `UPDATE` ga aylantirildi.
+
+Qolgan yettitasi haqiqatan xavfsiz (slotlar, kanallar, bitta
+foydalanuvchi doirasidagi o'qishlar) va endi sababi bilan
+hujjatlashtirilgan.
+
 Bundan tashqari `audience()` ilova kodida umuman ishlatilmasligi
 aniqlandi — u faqat testlarda qoldi. Olib tashlanmadi (auditoriya
 tarkibini tekshiradigan testlar foydali), lekin docstring'iga

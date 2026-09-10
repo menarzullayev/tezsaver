@@ -10,11 +10,11 @@ Narxlar va yoqilgan usullar sozlamalardan olinadi.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Final
 
 from loguru import logger
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import session_scope
@@ -23,6 +23,9 @@ from app.models.payment import Payment, PaymentProvider, PaymentPurpose, Payment
 from app.models.user import User
 from app.services.settings_service import SettingsService
 from app.services.user_service import UserService
+
+#: Bir tranzaksiyada tozalanadigan chek soni (texnik parametr).
+_PURGE_BATCH = 10_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -389,36 +392,46 @@ class PaymentService:
                 await session.execute(select(Payment).where(Payment.external_id == external_id))
             ).scalar_one_or_none()
 
-    async def purge_old_receipts(self) -> int:
+    async def purge_old_receipts(self, *, batch: int = _PURGE_BATCH) -> int:
         """Muddati o'tgan chek suratlarini yozuvdan olib tashlaydi.
 
         Chek — shaxsiy ma'lumot; `payments.p2p_receipt_retention_days`
         muddatidan keyin saqlanmasligi kerak.
 
+        Bo'laklab va bitta `UPDATE` bilan. Ilgari mos yozuvlar ORM
+        obyektlari sifatida o'qilar, keyin bittalab tozalanardi — 10M
+        foydalanuvchili bazada P2P cheklar yuz minglab bo'lishi mumkin va
+        bu butun to'plamni xotiraga tortardi (miqyos.md dagi
+        takrorlanuvchi naqsh).
+
         Returns:
             Tozalangan yozuvlar soni.
         """
-        from datetime import timedelta
-
         days = await self._settings.get_int("payments.p2p_receipt_retention_days")
         cutoff = datetime.now(UTC) - timedelta(days=days)
-
-        async with session_scope(self._session_factory) as session:
-            rows = (
-                (
-                    await session.execute(
-                        select(Payment).where(
-                            Payment.receipt_file_id.is_not(None),
-                            Payment.created_at < cutoff,
+        cleaned = 0
+        while True:
+            async with session_scope(self._session_factory) as session:
+                ids = (
+                    (
+                        await session.execute(
+                            select(Payment.id)
+                            .where(
+                                Payment.receipt_file_id.is_not(None),
+                                Payment.created_at < cutoff,
+                            )
+                            .limit(batch)
                         )
                     )
+                    .scalars()
+                    .all()
                 )
-                .scalars()
-                .all()
-            )
-            for row in rows:
-                row.receipt_file_id = None
-        return len(rows)
+                if not ids:
+                    return cleaned
+                await session.execute(
+                    update(Payment).where(Payment.id.in_(ids)).values(receipt_file_id=None)
+                )
+                cleaned += len(ids)
 
     async def p2p_instructions(self) -> tuple[str, str]:
         """P2P o'tkazma uchun karta raqami va egasining ismi."""

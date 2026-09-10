@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
-from sqlalchemy import func, select, update
+from sqlalchemy import CursorResult, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import session_scope
@@ -189,21 +190,23 @@ class UserService:
         """
         moment = now or datetime.now(UTC)
         async with session_scope(self._session_factory) as session:
-            stale = (
-                (
-                    await session.execute(
-                        select(Subscription).where(
-                            Subscription.status == SubscriptionStatus.ACTIVE,
-                            Subscription.expires_at <= moment,
-                        )
+            # Bitta `UPDATE`. Ilgari mos obunalar ORM obyektlari sifatida
+            # o'qilar, keyin bittalab o'zgartirilardi — miqyosda bu butun
+            # to'plamni xotiraga tortadi (miqyos.md dagi takrorlanuvchi naqsh).
+            # `session.execute()` tip jihatdan `Result` qaytaradi, lekin
+            # `UPDATE` da bu doim `CursorResult` — `rowcount` shu yerda.
+            result = cast(
+                CursorResult[Any],
+                await session.execute(
+                    update(Subscription)
+                    .where(
+                        Subscription.status == SubscriptionStatus.ACTIVE,
+                        Subscription.expires_at <= moment,
                     )
-                )
-                .scalars()
-                .all()
+                    .values(status=SubscriptionStatus.EXPIRED)
+                ),
             )
-            for subscription in stale:
-                subscription.status = SubscriptionStatus.EXPIRED
-        return len(stale)
+        return int(result.rowcount or 0)
 
     async def set_language(self, tg_id: int, language: str) -> None:
         """Foydalanuvchi tilini saqlaydi."""

@@ -95,7 +95,7 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 | Panel raqamlari oldindan hisoblanadi (`stats_snapshot`)            |                                               |
 | Kampaniya sweep taymeri (rejalashtirilgan, takroriy, API, trigger) |                                               |
 | Sog'liq taymeri: Telegram/MySQL/Redis/disk, har 10 daqiqa          |                                               |
-| 16 toifadagi 1365 test (qamrov 85%)                                |                                               |
+| 16 toifadagi 1368 test (qamrov 85%)                                |                                               |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 
