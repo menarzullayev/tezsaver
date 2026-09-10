@@ -44,13 +44,25 @@ def make_user(tg_id: int, *, language_code: str | None = None) -> TgUser:
     )
 
 
-def make_message(text: str, *, tg_id: int, language_code: str | None = None) -> Update:
-    """Matnli xabar yangilanishi."""
+def make_message(
+    text: str,
+    *,
+    tg_id: int,
+    language_code: str | None = None,
+    chat_id: int | None = None,
+    chat_type: str = "private",
+) -> Update:
+    """Matnli xabar yangilanishi.
+
+    `chat_type="supergroup"` guruhdagi xabarni beradi: 2026-09-10 dan
+    boshlab bot guruhda ham havolaga javob beradi (ADR-022), ya'ni bu
+    yo'l ham sinaladi.
+    """
     user = make_user(tg_id, language_code=language_code)
     message = Message(
         message_id=next(_ids),
         date=datetime.now(UTC),
-        chat=Chat(id=tg_id, type="private"),
+        chat=Chat(id=chat_id if chat_id is not None else tg_id, type=chat_type),
         from_user=user,
         text=text,
     )

@@ -25,7 +25,7 @@ Qarorlar 2026-09-04 dagi sessiyada qabul qilindi.
 | 019 | Admin: v1 Telegram bot, v2 web | ✅ qabul qilindi |
 | 020 | 7 platforma rasmiy va'da bilan | ✅ e'tiroz bildirildi, **bekor qilindi** |
 | 021 | "Fayl sifatida yuborish" v1 ga kirmaydi | ❌ **rad etildi** 2026-09-08 |
-| 022 | Mehmon rejimi (Bot API 10.0) — guruhlarda ishlash | 🔵 **ochiq**, 2026-09-10 |
+| 022 | Guruhda avtomatik yuklash + guruh limiti | ✅ qabul qilindi 2026-09-10 |
 
 ---
 
@@ -263,7 +263,7 @@ tayanadi, qaytadan tekshirish shart emas.
 
 ## ADR-022 — Mehmon rejimi: guruhlarda ishlash gate modeliga zid
 
-**Holat:** ochiq. Qaror qabul qilinmagan — savdo tomonini hisoblash kerak.
+**Holat:** qabul qilindi 2026-09-10.
 
 **Kontekst.** Bot API 10.0 (2026-05-08) **mehmon rejimini** qo'shdi: bot
 o'zi a'zo bo'lmagan chatda xabar olishi va javob berishi mumkin
@@ -327,6 +327,28 @@ Uchinchi bayroq esa nomuvofiqlik: `handle_dl_command` docstring'i
 bir xabarni oladi (ishlatmasa ham). Buni @BotFather'dan yoqish kerak —
 Bot API'da metod yo'q.
 
-**Hozircha:** mehmon rejimi bo'yicha maxsus kod yozilmaydi.
-`docs/08-technical-spec/bot-api-imkoniyatlari.md` da imkoniyat sifatida
-qayd etilgan.
+**Qaror.** Guruhda havola ko'rinsa bot uni **avtomatik** yuklab beradi —
+`/dl` yozish shart emas. Uchta narsa saqlanadi:
+
+1. **Gate to'liq ishlaydi.** U `DownloadService.execute()` ichida, ya'ni
+   guruhda ham qo'llanadi va xabar yozgan odamga tegishli.
+2. **Shaxsiy kunlik limit ham** — o'sha odamga.
+3. **Guruhga alohida chegara** — `limits.group_daily_downloads`
+   (standart 30). Bitta faol guruh butun quvvatni egallab olmasin;
+   chegara tugasa bot shaxsiy chatga yo'naltiradi.
+
+Guruhdagi javob so'rovga bog'lanadi (`reply`), toki oqimda kimga
+tegishli ekani ko'rinsin.
+
+**Nima uchun to'liq avtomatik, kesh-only emas.** Kesh-only variant
+xarajatni cheklardi, lekin foydalanuvchi uchun kutilmagan bo'lardi:
+bitta havola ishlaydi, boshqasi "shaxsiy chatga o'ting" deydi va farqi
+ko'rinmaydi. Chegara esa aniq va tushunarli.
+
+**Maxfiylik rejimi ataylab o'chiq qoladi.** Avval uni yoqish tavsiya
+qilingandi, lekin tekshiruv buni rad etdi: `ContextMiddleware`
+**inner** middleware (`observer.middleware()`, `outer_middleware()`
+emas), ya'ni u faqat handler filtri mos kelganda ishlaydi. Havolasiz
+guruh xabari hech qanday DB operatsiyasiga olib kelmaydi — u shunchaki
+tashlab yuboriladi. Privacy o'chiq bo'lgani esa avtomatik yuklash uchun
+**shart**: yoqilsa bot guruhdagi havolalarni umuman ko'rmaydi.

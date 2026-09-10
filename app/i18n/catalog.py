@@ -205,6 +205,10 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "group.dl_usage": (
             "Guruhda havolani shunday yuboring:\n\n<code>/dl https://youtu.be/…</code>"
         ),
+        "group.daily_limit": (
+            "⏲️ Bu guruhda bugungi yuklash chegarasi tugadi. "
+            "Menga shaxsiy chatda yozing — u yerda o'z limitingiz ishlaydi."
+        ),
         # --- Yuklash ---
         "download.detecting": "🔎 Havola tekshirilmoqda…",
         "download.queued": "⏲️ Navbatga qo'yildi…",
@@ -490,6 +494,10 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "help.privacy": '🔒 <a href="{url}">Политика конфиденциальности</a>',
         "help.terms": '📄 <a href="{url}">Условия использования</a>',
         "group.dl_usage": ("В группе отправьте так:\n\n<code>/dl https://youtu.be/…</code>"),
+        "group.daily_limit": (
+            "⏲️ В этой группе дневной лимит загрузок исчерпан. "
+            "Напишите мне в личные сообщения — там действует ваш собственный лимит."
+        ),
         "download.detecting": "🔎 Проверяю ссылку…",
         "download.queued": "⏲️ В очереди…",
         "download.working": "⬇️ Загружаю…",
@@ -768,6 +776,10 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "help.privacy": '🔒 <a href="{url}">Privacy policy</a>',
         "help.terms": '📄 <a href="{url}">Terms of service</a>',
         "group.dl_usage": ("In a group, send:\n\n<code>/dl https://youtu.be/…</code>"),
+        "group.daily_limit": (
+            "⏲️ This group has reached today's download limit. "
+            "Message me privately — your own limit applies there."
+        ),
         "download.detecting": "🔎 Checking the link…",
         "download.queued": "⏲️ Queued…",
         "download.working": "⬇️ Downloading…",
@@ -1022,6 +1034,10 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "help.privacy": '🔒 <a href="{url}">Сиёсати махфият</a>',
         "help.terms": '📄 <a href="{url}">Шартҳои истифода</a>',
         "group.dl_usage": "Дар гурӯҳ пайвандро чунин фиристед:\n\n<code>/dl https://youtu.be/…</code>",
+        "group.daily_limit": (
+            "⏲️ Дар ин гурӯҳ маҳдудияти имрӯзаи боргирӣ ба охир расид. "
+            "Ба ман дар чати шахсӣ нависед — дар он ҷо маҳдудияти шумо амал мекунад."
+        ),
         "download.detecting": "🔎 Пайванд санҷида мешавад…",
         "download.queued": "⏲️ Ба навбат гузошта шуд…",
         "download.working": "⬇️ Боргирӣ мешавад…",

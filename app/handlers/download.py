@@ -159,8 +159,25 @@ async def _process_link(
     """Bitta havola uchun yuklash oqimini boshlaydi."""
     await _sweep_sponsor_slots(message, container)
 
+    # Guruhda alohida hisoblagich: shaxsiy limit odamga tegishli, lekin
+    # bitta faol guruh o'nlab odam bilan butun quvvatni egallab olishi
+    # mumkin. Gate va shaxsiy limit bundan keyin ham to'liq ishlaydi —
+    # ular `DownloadService.execute()` ichida.
+    if message.chat.type != ChatType.PRIVATE:
+        try:
+            await container.limits.consume_group_daily(message.chat.id)
+        except DailyLimitReachedError:
+            await message.reply(t("group.daily_limit"))
+            return
+
     quality = user.preferred_quality or None
-    notice = await message.answer(t("download.detecting"))
+    # Guruhda javob so'rovga bog'lanadi: oqimda kimga tegishli ekani
+    # ko'rinib tursin.
+    notice = (
+        await message.reply(t("download.detecting"))
+        if message.chat.type != ChatType.PRIVATE
+        else await message.answer(t("download.detecting"))
+    )
 
     try:
         prepared = await container.downloads.prepare(
@@ -1834,16 +1851,17 @@ def build_router() -> Router:
     # `(?i)`: Telegram foydalanuvchi yozganini o'zgartirmaydi, ya'ni
     # `HTTPS://` katta harfda ham kelishi mumkin.
     link = r"(?i)https?://"
-    private = F.chat.type == ChatType.PRIVATE
+    # Guruhda ham ishlaydi (2026-09-10 qarori, ADR-022): havola ko'rinsa
+    # bot uni o'zi yuklab beradi, `/dl` yozish shart emas. Gate va shaxsiy
+    # limit `DownloadService.execute()` ichida qoladi, guruhga esa alohida
+    # kunlik chegara qo'yiladi (`limits.group_daily_downloads`).
     router.message.register(
         handle_link,
-        private,
         F.text.regexp(link, mode=RegexpMode.SEARCH)
         | F.caption.regexp(link, mode=RegexpMode.SEARCH),
     )
     router.message.register(
         log_unhandled_link,
-        private,
         F.text.contains("http") | F.caption.contains("http"),
     )
     router.message.register(handle_dl_command, Command("dl"))

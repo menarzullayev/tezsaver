@@ -269,6 +269,19 @@ def _spec(*args: Any, **kwargs: Any) -> SettingSpec:
 _ALL_SPECS: tuple[SettingSpec, ...] = (
     # --- Limitlar (ADR-018) ---
     _spec(
+        key="limits.group_daily_downloads",
+        type=SettingType.INT,
+        default=30,
+        category="limits",
+        description=(
+            "Bitta guruhdan kuniga nechta yuklash. Shaxsiy limitdan alohida: "
+            "u odamga, bu guruhga qo'yiladi — bitta guruh botni cheksiz "
+            "ishlata olmasin. 0 — chegarasiz."
+        ),
+        minimum=0,
+        maximum=10000,
+    ),
+    _spec(
         key="limits.free_daily_downloads",
         type=SettingType.INT,
         default=10,

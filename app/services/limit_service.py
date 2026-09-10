@@ -24,6 +24,9 @@ from app.core.errors import (
 from app.services.settings_service import SettingsService
 
 _DAILY_KEY = "limit:daily:{user_id}:{day}"
+#: Guruh hisoblagichi — shaxsiydan alohida, chunki bir odam bir necha
+#: guruhda bo'lishi va bir guruhda bir necha odam bo'lishi mumkin.
+_GROUP_DAILY_KEY = "limit:group:{chat_id}:{day}"
 _CONCURRENT_KEY = "limit:jobs:{user_id}"
 #: Butun bot bo'yicha bir vaqtdagi vazifalar hisoblagichi.
 _GLOBAL_CONCURRENT_KEY = "limit:jobs:global"
@@ -134,6 +137,31 @@ class LimitService:
             await self._redis.decr(key)
             raise DailyLimitReachedError(
                 "kunlik limit tugadi", user_id=user_id, used=limit, limit=limit
+            )
+        return int(used)
+
+    async def consume_group_daily(self, chat_id: int) -> int:
+        """Guruh hisoblagichini oshiradi va yangi qiymatni qaytaradi.
+
+        Shaxsiy limitdan alohida: guruhda havola tashlagan har odam o'z
+        kunlik limitiga ega, lekin guruhning o'zi ham cheklanadi — aks
+        holda bitta faol guruh butun quvvatni egallab olishi mumkin.
+
+        Raises:
+            DailyLimitReachedError: guruh limiti tugagan bo'lsa.
+        """
+        limit = await self._settings.get_int("limits.group_daily_downloads")
+        if limit <= 0:
+            return 0
+        key = _GROUP_DAILY_KEY.format(chat_id=chat_id, day=datetime.now(UTC).strftime("%Y%m%d"))
+        pipe = self._redis.pipeline()
+        pipe.incr(key)
+        pipe.expire(key, self._seconds_until_midnight(), nx=True)
+        used, _ = await pipe.execute()
+        if int(used) > limit:
+            await self._redis.decr(key)
+            raise DailyLimitReachedError(
+                "guruh kunlik limiti tugadi", user_id=chat_id, used=limit, limit=limit
             )
         return int(used)
 

@@ -151,10 +151,11 @@ texnik jihatdan guruhda ham ishlaydi, chunki u
 Ochiq savol — konversiya: guruh oqimida "obuna bo'ling" ekrani shaxsiy
 chatdagidek ishlaydimi. O'lchanmagan. ADR-022 ga qarang.
 
-Shu tekshiruvda nomuvofiqlik ham chiqdi: `can_read_all_group_messages:
-True`, ya'ni **maxfiylik rejimi o'chiq** — bot guruhdagi har bir
-xabarni oladi, garchi faqat `/dl` ga javob bersa ham. Uni @BotFather'da
-yoqish kerak; Bot API'da metod yo'q.
+`can_read_all_group_messages: True` (maxfiylik rejimi o'chiq) —
+**ataylab**. Avval uni yoqish tavsiya qilingandi, lekin tekshiruv
+ko'rsatdi: `ContextMiddleware` inner middleware, ya'ni havolasiz guruh
+xabari hech qanday DB operatsiyasiga olib kelmaydi. Privacy o'chiq
+bo'lishi esa guruhda avtomatik yuklash uchun shart (ADR-022).
 
 **`createChatSubscriptionInviteLink` (7.9).** Kanalga Stars bilan
 takrorlanuvchi obuna. TezSaver'ning homiy modeliga to'g'ridan-to'g'ri

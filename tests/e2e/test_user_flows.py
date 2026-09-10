@@ -992,13 +992,22 @@ class TestProScreenForSubscribers:
 
 
 class TestGroupDownload:
-    """Guruhda faqat `/dl <havola>` — maxfiylik yoqiq, spam yo'q."""
+    """Guruhda havola avtomatik qabul qilinadi, `/dl` ham ishlaydi.
 
-    async def test_bare_link_in_group_is_ignored(
-        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    2026-09-10 gacha guruhda faqat `/dl` ishlardi va oddiy havola
+    e'tiborsiz qolardi. ADR-022 buni o'zgartirdi: havola ko'rinsa bot uni
+    o'zi yuklab beradi — foydalanuvchi `/dl` ni bilishi shart emas.
+    """
+
+    async def test_bare_link_in_group_is_answered(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
     ) -> None:
         await dispatcher.feed_update(bot, make_group_message(REEL, chat_id=GROUP, tg_id=USER + 50))
-        assert not telegram_state.messages_to(GROUP)
+        assert telegram_state.messages_to(GROUP), "guruhdagi havolaga javob berilmadi"
 
     async def test_dl_without_link_shows_usage(
         self,
