@@ -40,8 +40,21 @@ class Segment:
     def apply(self, stmt: _SelectT, *, now: datetime | None = None) -> _SelectT:
         """Tanlovga filtrlarni qo'shadi.
 
-        Qator shakli ahamiyatsiz — faqat `where` bandlari qo'shiladi, shuning
-        uchun kiruvchi tur o'zgarmasdan qaytariladi.
+        Qator shakli ahamiyatsiz — faqat filtr qo'shiladi, shuning uchun
+        kiruvchi tur o'zgarmasdan qaytariladi.
+
+        `downloads` ga tayanadigan ikki filtr (`platform`, `active_within_days`)
+        `IN (SELECT DISTINCT …)` emas, **aniq `JOIN`** orqali yoziladi.
+        2026-09-10 da 30M yuklashda o'lchandi:
+
+        | filtr | `IN (DISTINCT)` | `EXISTS` | `JOIN` |
+        | --- | --- | --- | --- |
+        | `platform` | 61.4 s | 57.6 s | **25.6 s** |
+        | `active_within_days` | 23.9 s | 23.7 s | **4.4 s** |
+
+        `EXISTS` yordam bermadi: MySQL 8 uni ham, `IN` ni ham bir xil
+        semi-join'ga (`FirstMatch`) aylantiradi. `JOIN` esa optimizatorni
+        guruhlangan hosila jadval yo'liga majburlaydi.
         """
         moment = now or datetime.now(UTC)
         stmt = stmt.where(User.is_blocked.is_(False), User.ads_opt_out.is_(False))
@@ -61,16 +74,18 @@ class Segment:
             active = (
                 select(Download.user_id)
                 .where(Download.status == DownloadStatus.DONE, Download.created_at >= cutoff)
-                .distinct()
+                .group_by(Download.user_id)
+                .subquery()
             )
-            stmt = stmt.where(User.id.in_(active))
+            stmt = stmt.join(active, User.id == active.c.user_id)
         if self.platform:
             platform_users = (
                 select(Download.user_id)
                 .where(Download.platform == self.platform, Download.status == DownloadStatus.DONE)
-                .distinct()
+                .group_by(Download.user_id)
+                .subquery()
             )
-            stmt = stmt.where(User.id.in_(platform_users))
+            stmt = stmt.join(platform_users, User.id == platform_users.c.user_id)
         return stmt
 
 

@@ -17,6 +17,13 @@ lekin ularni HECH KIM chaqirmasdi:
   beradi. Chaqiruvchisiz bu va'da bajarilmasdi.
 * `purge_expired` — `cache.ttl_days` sozlamasi bor, lekin muddati
   o'tgan yozuvlarni hech narsa o'chirmasdi.
+* `purge_old_deliveries` — 2026-09-10 miqyos o'lchovida qo'shildi: har
+  kampaniya har qabul qiluvchi uchun qator yozadi (10M auditoriyada
+  1.5 GB) va hech narsa uni o'chirmasdi.
+
+Bundan tashqari admin paneli raqamlari shu yerda oldindan hisoblanadi
+(`OverviewService.refresh`): jonli hisoblash 30M yuklashda 133 soniya
+oladi, ya'ni panel Telegram javob kutish muddatiga sig'masdi.
 """
 
 from __future__ import annotations
@@ -28,7 +35,9 @@ from loguru import logger
 
 from app.config.settings import ConfigurationError, get_settings
 from app.core.db import make_engine, make_session_factory
+from app.services.broadcast.campaign import BroadcastCampaignService
 from app.services.cache_service import CacheService
+from app.services.overview_service import OverviewService
 from app.services.payment_service import PaymentService
 from app.services.settings_service import SettingsService
 from app.services.user_service import UserService
@@ -58,6 +67,19 @@ async def run() -> None:
         cache = CacheService(session_factory, settings)
         cached = await cache.purge_expired()
         logger.info("Muddati o'tgan kesh yozuvlari o'chirildi: {}", cached)
+
+        campaigns = BroadcastCampaignService(session_factory, settings)
+        deliveries = await campaigns.purge_old_deliveries()
+        logger.info("Eskirgan yetkazish yozuvlari o'chirildi: {}", deliveries)
+
+        # Tozalashdan KEYIN: raqamlar allaqachon o'chirilgan qatorlarni
+        # sanamasin.
+        overview = await OverviewService(session_factory, settings).refresh()
+        logger.info(
+            "Panel raqamlari yangilandi: {} foydalanuvchi, {} yuklash",
+            overview.users_total,
+            overview.downloads_total,
+        )
     finally:
         await engine.dispose()
 

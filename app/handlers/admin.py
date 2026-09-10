@@ -8,6 +8,7 @@ panelga tegish shart emas.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 from aiogram import F, Router
@@ -281,7 +282,7 @@ async def show_stats(
         return
 
     cache = await container.cache.stats()
-    overview = await container.overview.collect()
+    overview, computed_at = await container.overview.collect()
     lines = [
         t("admin.stats"),
         "",
@@ -313,6 +314,7 @@ async def show_stats(
         f"Faol soatlar (UTC): {_hours(overview.peak_hours) or '—'}",
         "",
         f"⚙️ Kesh: <b>{cache.entries}</b> yozuv · hit <b>{cache.hit_rate:.0%}</b>",
+        f"🕒 Raqamlar {_snapshot_age(computed_at)}",
     ]
     builder = InlineKeyboardBuilder()
     builder.button(text=t("common.back"), callback_data="adm:panel")
@@ -342,6 +344,23 @@ def _share(counts: dict[str, int]) -> str:
 def _hours(counts: dict[int, int]) -> str:
     """Eng faol soatlarni `14:00 · 20:00` ko'rinishida beradi."""
     return " · ".join(f"{hour:02d}:00" for hour in counts)
+
+
+def _snapshot_age(computed_at: datetime | None) -> str:
+    """Raqamlar qachon hisoblanganini aytadi.
+
+    Panel `stats_snapshot` dan o'qiydi — miqyosda jonli hisoblash 100M
+    yuklashda ~440 soniya oladi (miqyos.md). Admin raqamlar qanchalik
+    yangi ekanini bilishi kerak.
+    """
+    if computed_at is None:
+        return "hozir hisoblandi"
+    minutes = int((datetime.now(UTC) - computed_at).total_seconds() // 60)
+    if minutes < 60:
+        return f"{max(minutes, 0)} daqiqa oldin"
+    if minutes < 60 * 24:
+        return f"{minutes // 60} soat oldin"
+    return f"{minutes // (60 * 24)} kun oldin"
 
 
 def _apply_log_level(container: Container, key: str, value: object) -> None:

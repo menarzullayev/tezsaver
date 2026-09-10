@@ -16,12 +16,16 @@ from datetime import UTC, datetime, timedelta
 
 from loguru import logger
 from redis.asyncio import Redis
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import session_scope
 from app.models.media import MediaCache
 from app.services.settings_service import SettingsService
+
+#: Bitta tranzaksiyada o'chiriladigan qator soni. Biznes qiymati emas —
+#: undo log va qulf muddatini cheklaydigan texnik parametr.
+_PURGE_BATCH = 10_000
 
 _HIT_KEY = "cache:stats:hits"
 _MISS_KEY = "cache:stats:misses"
@@ -325,21 +329,40 @@ class CacheService:
             misses = int(await self._redis.get(_MISS_KEY) or 0)
         return CacheStats(hits=hits, misses=misses, entries=int(entries))
 
-    async def purge_expired(self) -> int:
-        """Muddati o'tgan yozuvlarni o'chiradi. `cache.ttl_days = 0` bo'lsa hech narsa qilmaydi."""
+    async def purge_expired(self, *, batch: int = _PURGE_BATCH) -> int:
+        """Muddati o'tgan yozuvlarni o'chiradi. `cache.ttl_days = 0` bo'lsa hech narsa qilmaydi.
+
+        Bo'laklab o'chiriladi. Ilgari mos keluvchi yozuvlar ORM obyekti
+        sifatida bir vaqtda o'qilardi: 2026-09-10 miqyos o'lchovida 30M
+        yozuvning 24% i muddatini o'tkazgan edi, ya'ni 100M li bazada bu
+        bir necha GB xotira degani — jarayon o'lardi.
+
+        Mezon `created_at` — `_is_expired()` bilan bir xil bo'lishi shart.
+        `last_used_at` (LRU) to'g'riroq bo'lardi, lekin u faqat ikkala joyda
+        birga o'zgartirilsa mantiqiy: aks holda `lookup()` eskirgan deb rad
+        etgan yozuvni tozalash o'chirmaydi va u abadiy o'lik vazn bo'lib
+        qoladi (miqyos.md dagi ochiq band).
+        """
         ttl_days = await self._settings.get_int("cache.ttl_days")
         if ttl_days <= 0:
             return 0
         cutoff = datetime.now(UTC) - timedelta(days=ttl_days)
-        async with session_scope(self._session_factory) as session:
-            rows = (
-                (await session.execute(select(MediaCache).where(MediaCache.created_at < cutoff)))
-                .scalars()
-                .all()
-            )
-            for row in rows:
-                await session.delete(row)
-        return len(rows)
+        removed = 0
+        while True:
+            async with session_scope(self._session_factory) as session:
+                ids = (
+                    (
+                        await session.execute(
+                            select(MediaCache.id).where(MediaCache.created_at < cutoff).limit(batch)
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                if not ids:
+                    return removed
+                await session.execute(delete(MediaCache).where(MediaCache.id.in_(ids)))
+                removed += len(ids)
 
     # ------------------------------------------------------------------ ichki
 

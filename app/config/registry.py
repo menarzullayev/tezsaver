@@ -413,9 +413,12 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
     _spec(
         key="cache.ttl_days",
         type=SettingType.INT,
-        default=0,
+        default=365,
         category="cache",
-        description="Kesh yozuvining amal qilish muddati kunlarda (0 = abadiy).",
+        description=(
+            "Yozuv shuncha kun ishlatilmasa o'chiriladi (0 = abadiy). "
+            "0 da kesh cheksiz o'sadi: 100M yozuv ~26 GB."
+        ),
         minimum=0,
         maximum=3650,
     ),
@@ -633,6 +636,18 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         description="Admin panelida ko'rsatiladigan oxirgi kampaniyalar soni.",
         minimum=1,
         maximum=50,
+    ),
+    _spec(
+        key="ads.delivery_retention_days",
+        type=SettingType.INT,
+        default=90,
+        category="ads",
+        description=(
+            "Yetkazish yozuvlarini saqlash muddati (kun). Har kampaniya har "
+            "foydalanuvchi uchun bitta qator yozadi — 10M auditoriyada 1.5 GB."
+        ),
+        minimum=1,
+        maximum=3650,
     ),
     _spec(
         key="ads.enabled",
@@ -885,6 +900,19 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         description="Foydalanuvchi shu kun ichida ko'ringan bo'lsa faol hisoblanadi.",
         minimum=1,
         maximum=365,
+    ),
+    _spec(
+        key="ui.stats_live_max_seconds",
+        type=SettingType.FLOAT,
+        default=3.0,
+        category="ui",
+        description=(
+            "Panel raqamlarini jonli hisoblash chegarasi. Oxirgi hisoblash "
+            "shundan uzoq davom etgan bo'lsa panel kunlik nusxani o'qiydi "
+            "(Telegram javobni ~10 soniya kutadi)."
+        ),
+        minimum=0.1,
+        maximum=10.0,
     ),
     _spec(
         key="ui.done_reaction",

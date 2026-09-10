@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from redis.asyncio import Redis
-from sqlalchemy import desc, func, select
+from sqlalchemy import delete, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.broadcast import (
@@ -29,6 +29,9 @@ from app.services.broadcast.segment import (
     audience_page,
 )
 from app.services.settings_service import SettingsService
+
+#: Bitta tranzaksiyada o'chiriladigan qator soni (texnik parametr).
+_PURGE_BATCH = 10_000
 
 
 class BroadcastCampaignService:
@@ -353,3 +356,37 @@ class BroadcastCampaignService:
     async def validate_api_token(self, token: str) -> bool:
         expected = await self._settings.get_str("ads.api_token")
         return bool(expected) and token == expected
+
+    async def purge_old_deliveries(self, *, batch: int = _PURGE_BATCH) -> int:
+        """Eskirgan yetkazish yozuvlarini o'chiradi (kunlik tozalashda).
+
+        Har kampaniya har qabul qiluvchi uchun bitta qator yozadi. 2026-09-10
+        da o'lchandi: 10M auditoriyada bu **1.5 GB**, va hech narsa uni
+        o'chirmasdi — jadval kampaniyadan kampaniyaga o'saverardi.
+
+        Bo'laklab o'chiriladi: 10M qatorni bitta `DELETE` bilan olib tashlash
+        undo log'ni o'stiradi va jadvalni uzoq ushlab turadi.
+        """
+        days = await self._settings.get_int("ads.delivery_retention_days")
+        cutoff = datetime.now(UTC) - timedelta(days=days)
+        removed = 0
+        while True:
+            async with self._session_factory() as session:
+                ids = (
+                    (
+                        await session.execute(
+                            select(BroadcastDelivery.id)
+                            .where(BroadcastDelivery.created_at < cutoff)
+                            .limit(batch)
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                if not ids:
+                    return removed
+                await session.execute(
+                    delete(BroadcastDelivery).where(BroadcastDelivery.id.in_(ids))
+                )
+                await session.commit()
+                removed += len(ids)

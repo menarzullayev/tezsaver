@@ -330,11 +330,11 @@ class TestBlockingTheBot:
 
     async def test_blocked_users_leave_the_admin_numbers(self, container: Container) -> None:
         await container.users.get_or_create(8_003)
-        before = (await container.overview.collect()).users_total
+        before = (await container.overview.compute()).users_total
 
         await container.users.set_blocked(8_003, blocked=True)
 
-        assert (await container.overview.collect()).users_total == before - 1
+        assert (await container.overview.compute()).users_total == before - 1
 
 
 class TestKnownChatCache:

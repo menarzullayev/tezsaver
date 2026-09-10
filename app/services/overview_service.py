@@ -7,7 +7,8 @@ yotadi, shuning uchun yig'ish shu yerda — handler'da SQL bo'lmaydi.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import time
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -17,10 +18,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.models.media import Download, DownloadStatus
 from app.models.payment import Payment, PaymentProvider, PaymentStatus
 from app.models.sponsor import Placement, PlacementStatus
+from app.models.stats import StatsSnapshot
 from app.models.user import User
 from app.services.settings_service import SettingsService
 
 __all__ = ["AdminOverview", "OverviewService"]
+
+#: Jadvalda doim bitta qator: panel faqat oxirgi holatni ko'rsatadi.
+_SNAPSHOT_ID = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,8 +96,14 @@ class OverviewService:
         rows = await self._counted(session, column, *where, limit=limit)
         return {str(value): count for value, count in rows if value}
 
-    async def collect(self) -> AdminOverview:
-        """Barcha ko'rsatkichlarni bitta sessiyada o'qiydi."""
+    async def compute(self) -> AdminOverview:
+        """Barcha ko'rsatkichlarni bazadan JONLI hisoblaydi.
+
+        Bu og'ir yo'l: 2026-09-10 o'lchovida 30M yuklashda 133 soniya
+        (`docs/10-operations/miqyos.md`). Panel uni to'g'ridan-to'g'ri
+        chaqirmaydi — `collect()` orqali `stats_snapshot` dan o'qiydi,
+        jadvalni esa kunlik tozalash taymeri `refresh()` bilan yangilaydi.
+        """
         window_days = await self._settings.get_int("ui.active_window_days")
         now = datetime.now(UTC)
         day_ago = now - timedelta(days=1)
@@ -164,3 +175,57 @@ class OverviewService:
                     or 0
                 ),
             )
+
+    async def refresh(self) -> AdminOverview:
+        """Raqamlarni qayta hisoblab `stats_snapshot` ga yozadi.
+
+        Kunlik tozalash taymeri (`python -m app.maintenance`) chaqiradi.
+        Hisoblash necha soniya olgani ham saqlanadi — `collect()` shunga
+        qarab jonli hisoblash yoki nusxa o'qish orasida tanlaydi.
+        """
+        started = time.perf_counter()
+        overview = await self.compute()
+        elapsed = time.perf_counter() - started
+        payload = asdict(overview)
+        now = datetime.now(UTC)
+        async with self._session_factory() as session:
+            row = await session.get(StatsSnapshot, _SNAPSHOT_ID)
+            if row is None:
+                session.add(
+                    StatsSnapshot(
+                        id=_SNAPSHOT_ID,
+                        payload=payload,
+                        computed_at=now,
+                        compute_seconds=elapsed,
+                    )
+                )
+            else:
+                row.payload = payload
+                row.computed_at = now
+                row.compute_seconds = elapsed
+            await session.commit()
+        return overview
+
+    async def collect(self) -> tuple[AdminOverview, datetime | None]:
+        """Panel uchun raqamlar va ular qachon hisoblangani.
+
+        Ikki holat orasida **o'lchangan vaqt** bo'yicha tanlanadi:
+
+        * oxirgi hisoblash `ui.stats_live_max_seconds` dan tez bo'lgan —
+          jonli hisoblanadi, ya'ni kichik o'rnatishda panel har doim
+          yangi (4 foydalanuvchili bazada bu millisekundlar);
+        * sekin bo'lgan — taymer yozgan nusxa qaytariladi, chunki jonli
+          hisoblash Telegram javob kutish muddatiga sig'maydi (30M
+          yuklashda 133 soniya).
+
+        `None` qaytgan sana "hozir hisoblandi" degani.
+        """
+        limit = await self._settings.get_float("ui.stats_live_max_seconds")
+        async with self._session_factory() as session:
+            row = await session.get(StatsSnapshot, _SNAPSHOT_ID)
+            if row is not None and row.compute_seconds > limit:
+                stamp = row.computed_at
+                if stamp.tzinfo is None:
+                    stamp = stamp.replace(tzinfo=UTC)
+                return AdminOverview(**row.payload), stamp
+        return await self.refresh(), None

@@ -27,6 +27,7 @@ from app.models.sponsor import (
     SponsorChannel,
     SubEvent,
 )
+from app.models.stats import StatsSnapshot
 from app.models.user import Subscription, SubscriptionStatus, User
 
 __all__ = [
@@ -52,6 +53,7 @@ __all__ = [
     "Setting",
     "Sponsor",
     "SponsorChannel",
+    "StatsSnapshot",
     "SubEvent",
     "Subscription",
     "SubscriptionStatus",

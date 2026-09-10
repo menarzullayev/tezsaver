@@ -128,7 +128,7 @@ class TestFloodWaitOnSend:
 
         await dispatcher.feed_update(bot, make_message(LINK, tg_id=tg_id))
 
-        overview = await container.overview.collect()
+        overview = await container.overview.compute()
         assert overview.downloads_undelivered == 1, "yetkazilmagan yuklash qayd etilmadi"
         assert overview.downloads_total == 0, (
             f"yetib bormagan fayl `done` deb sanaldi: {overview.downloads_total}"

@@ -46,6 +46,10 @@ class Download(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_downloads_user_created", "user_id", "created_at"),
         Index("ix_downloads_status", "status"),
+        # `status` qatorlarning ~95% iga mos keladi, ya'ni u yolg'iz o'zi
+        # sana filtrini tezlashtirmaydi: `/stats` dagi «bugungi» sanoq 30M
+        # qatorda 28 soniya edi, shu indeks bilan 59 ms (miqyos.md).
+        Index("ix_downloads_status_created", "status", "created_at"),
     )
 
     id: Mapped[int] = mapped_column(BigIntPk, primary_key=True, autoincrement=True)

@@ -102,7 +102,12 @@ class BroadcastDelivery(Base, TimestampMixin):
     """Har bir qabul qiluvchi bo'yicha yetkazish natijasi."""
 
     __tablename__ = "broadcast_deliveries"
-    __table_args__ = (Index("ix_broadcast_deliveries_campaign", "campaign_id"),)
+    __table_args__ = (
+        Index("ix_broadcast_deliveries_campaign", "campaign_id"),
+        # Kunlik tozalash (`purge_old_deliveries`) shu ustun bo'yicha
+        # tanlaydi; indekssiz u butun jadvalni skan qilardi.
+        Index("ix_broadcast_deliveries_created", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(BigIntPk, primary_key=True, autoincrement=True)
     campaign_id: Mapped[int] = mapped_column(
