@@ -337,11 +337,23 @@ class CacheService:
         yozuvning 24% i muddatini o'tkazgan edi, ya'ni 100M li bazada bu
         bir necha GB xotira degani — jarayon o'lardi.
 
-        Mezon `created_at` — `_is_expired()` bilan bir xil bo'lishi shart.
-        `last_used_at` (LRU) to'g'riroq bo'lardi, lekin u faqat ikkala joyda
-        birga o'zgartirilsa mantiqiy: aks holda `lookup()` eskirgan deb rad
-        etgan yozuvni tozalash o'chirmaydi va u abadiy o'lik vazn bo'lib
-        qoladi (miqyos.md dagi ochiq band).
+        Mezon `last_used_at` — `_is_expired()` bilan bir xil. Ikkita sabab:
+
+        * **Semantika.** Kesh uchun "shuncha kun ishlatilmagan" to'g'ri
+          o'lchov, "shuncha kun oldin yaratilgan" emas: har kuni
+          so'raladigan mashhur video muddat tugadi deb o'chirilmasligi
+          kerak.
+        * **Indeks.** `ix_media_cache_last_used` bor, `created_at` da esa
+          yo'q. 2026-09-10 da o'lchandi (7.2M qatorni o'chirish):
+          `created_at` bo'yicha `EXPLAIN` `type=ALL` berardi va 28 daqiqa
+          olardi (4 289 qator/s); `last_used_at` bo'yicha `type=range`,
+          19 daqiqa (6 388 qator/s).
+
+        Ya'ni indeks atigi **1.5 barobar** beradi: u qatorni topishni
+        tezlashtiradi, o'chirishning o'zini emas — har qator uchun
+        clustered indeksdan va ikkita ikkilamchi indeksdan olib tashlash
+        kerak. 100M yozuvda birinchi tozalash ~80 daqiqa oladi, keyingi
+        kunlarda esa faqat kunlik o'sish miqdori o'chiriladi.
         """
         ttl_days = await self._settings.get_int("cache.ttl_days")
         if ttl_days <= 0:
@@ -391,10 +403,17 @@ class CacheService:
         ttl_days = await self._settings.get_int("cache.ttl_days")
         if ttl_days <= 0:
             return False
-        created = row.created_at
-        if created.tzinfo is None:
-            created = created.replace(tzinfo=UTC)
-        return created < datetime.now(UTC) - timedelta(days=ttl_days)
+        # `last_used_at`, `created_at` emas — `purge_expired()` bilan bir xil
+        # mezon bo'lishi shart, aks holda biri rad etgan yozuvni ikkinchisi
+        # o'chirmaydi. `lookup()` har urilishda bu ustunni yangilaydi, ya'ni
+        # faol yozuv hech qachon eskirmaydi.
+        # Ustun nullable: `store()` uni har doim to'ldiradi, lekin qo'lda
+        # kiritilgan eski yozuvda bo'sh bo'lishi mumkin — u holda yaratilgan
+        # sana olinadi.
+        used = row.last_used_at or row.created_at
+        if used.tzinfo is None:
+            used = used.replace(tzinfo=UTC)
+        return used < datetime.now(UTC) - timedelta(days=ttl_days)
 
     async def _count_hit(self) -> None:
         if self._redis is not None:

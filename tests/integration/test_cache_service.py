@@ -255,12 +255,18 @@ async def _age_entry(
     days: int,
     media_id: str = MEDIA_ID,
 ) -> None:
-    """Yozuvning yaratilgan vaqtini orqaga suradi (muddatni sinash uchun)."""
+    """Yozuvni eskirtiradi (muddatni sinash uchun).
+
+    Ikkala sana ham suriladi: muddat `last_used_at` bo'yicha o'lchanadi
+    (`_is_expired`), `created_at` esa NULL holatidagi zaxira mezon.
+    """
     async with session_factory() as session:
         row = (
             await session.execute(select(MediaCache).where(MediaCache.media_id == media_id))
         ).scalar_one()
-        row.created_at = datetime.now(UTC) - timedelta(days=days)
+        stale = datetime.now(UTC) - timedelta(days=days)
+        row.created_at = stale
+        row.last_used_at = stale
         await session.commit()
 
 

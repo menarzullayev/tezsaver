@@ -113,11 +113,19 @@ Xizmat kodi bilan tasdiqlangan natija:
 `platforma` hali ham 10 soniyadan oshadi. 100M da segment sonini
 **sinxron ko'rsatib bo'lmaydi** — bu ochiq band.
 
-### `purge_expired` xotirani portlatardi
+### `purge_expired` — ikkita nuqson
 
-Mos keluvchi barcha yozuvlarni ORM obyekti sifatida o'qib, keyin bittalab
-o'chirardi. 30M yozuvning 24% i muddatini o'tkazgan edi — 100M li bazada
-bu bir necha GB. Endi bo'laklab (`_PURGE_BATCH = 10 000`).
+**Xotira.** Mos keluvchi barcha yozuvlarni ORM obyekti sifatida o'qib,
+keyin bittalab o'chirardi. 30M yozuvning 24% i muddatini o'tkazgan edi —
+100M li bazada bu bir necha GB. Endi bo'laklab
+(`_PURGE_BATCH = 10 000`).
+
+**Mezon.** `created_at` bo'yicha o'chirardi, indeks esa `last_used_at`
+da: `EXPLAIN` `type=ALL`, har bo'lakda 23.7M qator skan. `last_used_at`
+ga o'tkazildi — semantikasi ham to'g'riroq (kesh uchun "shuncha kun
+ishlatilmagan" degani "shuncha kun oldin yaratilgan" dan mantiqiyroq),
+va `_is_expired()` ham shu ustunga o'tkazildi. Batafsil raqamlar
+quyidagi yuk sinovlari bo'limida.
 
 ### `broadcast_deliveries` cheksiz o'sardi
 
@@ -226,19 +234,144 @@ ikki barobar tez va uch barobar kichik chiqdi.
   8 tasi ishlanadi, qolgani «bot band» oladi. Bu himoya.
 - Har xabarda `last_seen_at` yoziladi: cho'qqida ~1 000 yozuv/s.
 
+## Yuk sinovlari (2026-09-10, 16 ta senariy)
+
+Sinov bazasi to'ldirilgan holida o'tkazilgan ikkinchi to'plam. Maqsad —
+qolgan bo'g'ilish nuqtalarini topish.
+
+### O'tkazuvchanlik va ulanish havzasi
+
+`.env` dagi haqiqiy qiymatlar bilan (`DB_POOL_SIZE=10`, `DB_MAX_OVERFLOW=5`
+— jami 15 ulanish):
+
+| Bir vaqtdagi oqim | Jami | p95 | Xato | Oqim/s |
+| --- | --- | --- | --- | --- |
+| 10 | 40 ms | 32 ms | 0 | 247 |
+| 100 | 146 ms | 129 ms | 0 | 686 |
+| 500 | 704 ms | 668 ms | **0** | **710** |
+
+500 parallel oqimda ham `pool_timeout` urib chiqmadi. O'tkazuvchanlik
+~710 oqim/s da to'yinadi.
+
+10M foydalanuvchida cho'qqi yuk taxminan 350 xabar/s bo'ladi (kunlik
+faol 10%, har biri 3 xabar, cho'qqi o'rtachadan 10 barobar) — ya'ni
+**haqiqiy chegara Telegram API (30 msg/s), ma'lumotlar bazasi emas**.
+
+Boshqa o'lchovlar:
+
+* `last_seen_at` yozuvi — **1 969 yozuv/s** turli qatorlarga, 3 973 bitta
+  qatorga (u buffer pool'da qoladi). Qulf raqobati muammo emas.
+* `limits.global_concurrent_jobs = 8` — 1000 bir vaqtdagi so'rovdan
+  8 tasi o'tdi, 992 tasi 99 ms ichida rad etildi. Himoya mo'ljallanganidek.
+* **Aralash yuk** — broadcast 25 msg/s sur'atida ketayotganda oddiy oqim
+  2.6 → **6.5 ms** (2.5 barobar, lekin mutlaq qiymat sezilmaydi).
+
+### Broadcast
+
+* `audience_chunks` — 9.4M qabul qiluvchini to'liq o'qish **230 s**
+  (40 794 qator/s), xotira **+6 MB**. Keyset sahifalash ishlaydi.
+* `broadcast_deliveries` yozish — 132 103 qator/s.
+* `purge_old_deliveries` — 61 778 qator/s, 10M da ~3 daqiqa.
+
+**Topilgan nuqson — `export_csv`.** Butun natijani ORM qatorlari sifatida
+o'qib, `io.StringIO` ga yig'ib, keyin handler `.encode()` qilardi — bir
+xil ma'lumot xotirada uch nusxada. 1M yetkazish yozuvida **+429 MB**,
+ya'ni 10M da ~4.3 GB: admin «CSV» tugmasini bosishi botni o'ldirardi.
+372 MB natija Telegram chegarasidan ham oshardi.
+
+Endi keyset bo'yicha vaqtinchalik faylga yoziladi va `FSInputFile` bilan
+diskdan oqim orqali yuboriladi: shu 1M yozuvda **+8 MB** (10M da ~84 MB),
+vaqt 6 → 7 s.
+
+### Kesh yo'li
+
+| Amal | Vaqt |
+| --- | --- |
+| `lookup_any` (inline, 15 s byudjet) | **1.4 ms** |
+| `lookup_group` (karusel) | 0.5 ms |
+| Redis `GET` (2M kalit bo'lganda) | 0.088 ms |
+| Redis `INCR` | 0.047 ms |
+
+Redis 2M kalitda 218 MB → 10M kalitda ~1 088 MB. Tezlik miqyosdan
+ta'sirlanmaydi.
+
+**`history()` — 500 barobarlik imkoniyat.** Og'ir foydalanuvchida
+(100 000 yuklash):
+
+| yo'l | vaqt |
+| --- | --- |
+| hozirgi: `GROUP BY` + `offset 0` | 608.6 ms |
+| hozirgi: `GROUP BY` + `offset 5000` | 594.4 ms |
+| keyset (`id < kursor`, `GROUP BY`siz) | **1.2 ms** |
+
+Farq bepul emas: `GROUP BY` takrorlarni yig'adi (bir video ikki marta
+yuklansa tarixda bir marta ko'rinadi), keyset uni yo'qotadi. Bu UX
+qarori — ochiq band.
+
+**Topilgan nuqson — `purge_expired` mezoni.** U `created_at` bo'yicha
+o'chirardi, indeks esa `last_used_at` da. `EXPLAIN` `type=ALL` berardi
+va har 10 000 qatorlik bo'lakda 23.7M qator skan qilinardi: 7.2M yozuvni
+olib tashlash **28 daqiqa** (4 289 qator/s).
+
+`last_used_at` ga o'tkazildi — semantikasi ham to'g'riroq (kesh uchun
+"shuncha kun ishlatilmagan" degani "shuncha kun oldin yaratilgan" dan
+mantiqiyroq). `EXPLAIN` endi `type=range`, vaqt 19 daqiqa
+(6 388 qator/s) — **atigi 1.5 barobar**. Indeks qatorni topishni
+tezlashtiradi, o'chirishning fizik narxini emas: har qator uchun
+clustered va ikkita ikkilamchi indeksdan olib tashlash kerak.
+
+### Operatsion
+
+| Amal | Natija |
+| --- | --- |
+| Zaxira (16 GB baza) | **82 s** → 1 556 MB, `gzip -t` toza |
+| Tiklash (`users`, 10M qator) | **158 s**, qatorlar va 5 indeks aynan mos |
+| → 70M qatorli to'liq baza | **~18 daqiqa** tiklash |
+
+Assimetriya muhim: zaxira olish 13 barobar tez, tiklash sekin —
+halokat rejasida bu ~18 daqiqalik uzilish.
+
+**Buffer pool kutilgancha yordam bermaydi:**
+
+| So'rov | 2 GB | 12 GB |
+| --- | --- | --- |
+| `overview.refresh()` | 24.9 s | 17 s |
+| `audience_count` — hamma | 2.8 s | 1.9 s |
+| `audience_count` — platforma | 8.7 s | 10.8 s |
+
+2 dan 12 GB ga ko'tarish atigi ~1.4 barobar beradi: bu so'rovlar 14.9M
+qatorni skan qiladi va ishchi to'plam (15 GB) hech qanday pool'ga
+sig'maydi. **RAM sotib olish `/stats` muammosini hal qilmaydi** — shuning
+uchun nusxa jadvali tanlangan.
+
+Sovuq start ham muammo emas: MySQL qayta ishga tushgandan keyin birinchi
+so'rov 15.6 ms, keyingilar 5.8 ms.
+
+**Disk to'lganda** (299 MB qoldirilib sinaldi): o'qish ishlashda davom
+etdi (10M qator sanaldi), yozish esa toza rad etildi —
+`ERROR 1114: The table 'media_cache' is full`. MySQL to'xtamadi,
+ma'lumot buzilmadi, bot xizmati `active` qoldi.
+
+### Bajarilmagani
+
+Haqiqiy Telegram serveri bilan **to'liq** broadcast oqimi (bir necha
+million xabar) o'tkazilmadi — auditoriya o'qish va yetkazish yozuvi
+alohida o'lchandi, tarmoq qismi esa taqlid qilindi.
+
 ## Ochiq bandlar
 
 - Segment soni 100M da sinxron ko'rsatilmaydi (`platforma` 10.8 s).
+  Yechim `/stats` dagi kabi — oldindan hisoblash.
 - `MESSAGES_PER_SECOND` sozlamaga chiqarilmagan va
-  `ads.allow_paid_broadcast` ga bog'lanmagan.
-- `purge_expired` `created_at` bo'yicha o'chiradi. `last_used_at` (LRU)
-  to'g'riroq bo'lardi, lekin u `_is_expired()` bilan **birga**
-  o'zgartirilishi shart: aks holda `lookup()` eskirgan deb rad etgan
-  yozuvni tozalash o'chirmaydi va u abadiy o'lik vazn bo'lib qoladi.
-- `history()` og'ir foydalanuvchida (100k yuklash) 620 ms —
-  `GROUP BY` + filesort. Keyset sahifalash yordam berardi.
-- `innodb_buffer_pool_size` 2 GB da (kichik server) qayta o'lchov —
-  yuqoridagi raqamlar 12 GB da olingan.
+  `ads.allow_paid_broadcast` ga bog'lanmagan: hozir uni yoqish pul
+  sarflaydi, tezlik bermaydi.
+- `history()` og'ir foydalanuvchida 608 ms. Keyset 1.2 ms beradi (500
+  barobar), lekin `GROUP BY` bilan keladigan takror yig'ishni yo'qotadi
+  — bu UX qarori.
+- Kesh tozalash 100M yozuvda birinchi marta ~80 daqiqa oladi. Indeks
+  qo'shildi, lekin u faqat 1.5 barobar berdi: qolgani `DELETE` ning
+  fizik narxi.
+- Haqiqiy Telegram serveri bilan to'liq broadcast oqimi sinalmagan.
 - Bir necha bot nusxasi (gorizontal miqyoslash) ko'rilmagan.
 
 ## Sinov bazasini qayta qurish
