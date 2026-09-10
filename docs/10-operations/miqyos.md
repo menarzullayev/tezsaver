@@ -113,6 +113,33 @@ Xizmat kodi bilan tasdiqlangan natija:
 `platforma` hali ham 10 soniyadan oshadi. 100M da segment sonini
 **sinxron ko'rsatib bo'lmaydi** — bu ochiq band.
 
+### `len(audience())` — 28 GB xotira
+
+Yuk sinovlari tugagach ochiq bandlarni yopishda topildi va bu eng
+og'iri bo'ldi. To'rtta admin ekrani auditoriya **sonini** ko'rsatardi,
+lekin uni shunday olardi:
+
+```python
+audience = len(await container.broadcast.audience())
+```
+
+`audience()` esa butun auditoriyani `User` obyektlari bilan xotiraga
+tortadi. 2M lik segmentda o'lchandi:
+
+| | vaqt | xotira |
+| --- | --- | --- |
+| `audience_count()` | 13.7 s | **+1 MB** |
+| `len(audience())` | **152.8 s** | **+6 129 MB** |
+
+9.4M lik to'liq auditoriyada bu **~12 daqiqa va ~28 GB** — ya'ni admin
+`/reklama` menyusini ochishi botni OOM bilan o'ldirardi.
+
+Bu 1M o'lchovida topilgan `audience_count()` nuqsonining aynan o'zi: o'sha
+paytda xizmat tuzatilgan, lekin chaqiruvchilardagi `len(audience())`
+naqshi qolib ketgan edi. `audience_size()` qo'shildi va to'rtala joy
+unga o'tkazildi.
+
+
 ### `purge_expired` — ikkita nuqson
 
 **Xotira.** Mos keluvchi barcha yozuvlarni ORM obyekti sifatida o'qib,
@@ -403,16 +430,18 @@ alohida o'lchandi, tarmoq qismi esa taqlid qilindi.
 
 ## Ochiq bandlar
 
-- Segment soni 100M da sinxron ko'rsatilmaydi (`platforma` 10.8 s).
-  Yechim `/stats` dagi kabi — oldindan hisoblash.
-- `MESSAGES_PER_SECOND` sozlamaga chiqarilmagan va
-  `ads.allow_paid_broadcast` ga bog'lanmagan: hozir uni yoqish pul
-  sarflaydi, tezlik bermaydi.
-- Kesh tozalash 100M yozuvda birinchi marta ~80 daqiqa oladi. Indeks
-  qo'shildi, lekin u faqat 1.5 barobar berdi: qolgani `DELETE` ning
-  fizik narxi.
-- Haqiqiy Telegram serveri bilan to'liq broadcast oqimi sinalmagan.
-- Bir necha bot nusxasi (gorizontal miqyoslash) ko'rilmagan.
+- **Segment soni** `platforma` filtri bilan 10.8 s. Broadcast boshlanishida
+  bu bir marta bo'ladi va fonda ketadi, lekin admin segment tanlaganda ham
+  ko'rsatiladi — u yerda kutish seziladi. Yechim `/stats` dagi kabi
+  oldindan hisoblash bo'lardi, lekin segment kombinatsiyalari cheksiz.
+- **To'liq broadcast oqimini miqyosda sinab bo'lmaydi:** 10M xabar 25 msg/s
+  da 4.6 kun oladi. Oqimning o'zi kichik hajmda haqiqiy Telegram serveri
+  bilan to'liq sinalgan (116 test), miqyosda esa qismlari alohida
+  o'lchangan — auditoriya o'qish, yetkazish yozuvi, tezlik chegarasi.
+- **Gorizontal miqyoslash** (bir necha bot nusxasi) ko'rilmagan. Bu
+  arxitektura qarori: hozirgi bitta nusxa 710 oqim/s ko'taradi va
+  Telegram chegarasi 30 msg/s — ya'ni ikkinchi nusxa hozircha foyda
+  bermaydi.
 
 ## Sinov bazasini qayta qurish
 

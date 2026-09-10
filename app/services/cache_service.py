@@ -11,6 +11,7 @@ Keshning yoqilgani va yozuv muddati sozlamalardan dinamik o'qiladi.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -352,15 +353,25 @@ class CacheService:
         Ya'ni indeks atigi **1.5 barobar** beradi: u qatorni topishni
         tezlashtiradi, o'chirishning o'zini emas — har qator uchun
         clustered indeksdan va ikkita ikkilamchi indeksdan olib tashlash
-        kerak. 100M yozuvda birinchi tozalash ~80 daqiqa oladi, keyingi
-        kunlarda esa faqat kunlik o'sish miqdori o'chiriladi.
+        kerak. Shu sababli yugurish `cache.purge_max_seconds` bilan
+        cheklangan: 100M yozuvda birinchi tozalash ~80 daqiqa olardi,
+        endi u kunlarga bo'linadi. Keyingi kunlarda faqat kunlik o'sish
+        miqdori o'chiriladi.
         """
         ttl_days = await self._settings.get_int("cache.ttl_days")
         if ttl_days <= 0:
             return 0
         cutoff = datetime.now(UTC) - timedelta(days=ttl_days)
+        deadline = time.monotonic() + await self._settings.get_int("cache.purge_max_seconds")
         removed = 0
         while True:
+            if time.monotonic() >= deadline:
+                logger.info(
+                    "Kesh tozalash vaqt byudjetiga yetdi: {} yozuv o'chirildi, "
+                    "qolgani keyingi yugurishda",
+                    removed,
+                )
+                return removed
             async with session_scope(self._session_factory) as session:
                 ids = (
                     (

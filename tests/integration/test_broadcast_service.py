@@ -11,9 +11,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.pool import QueuePool
 
+from app.config.registry import REGISTRY
 from app.core.container import Container
 from app.models.user import User
-from app.services.broadcast_service import MESSAGES_PER_SECOND, BroadcastService
+from app.services.broadcast_service import BroadcastService
 from app.services.settings_service import SettingsService
 from app.services.user_service import UserService
 from tests.support.factories import grant_pro
@@ -220,7 +221,8 @@ class TestRateLimiting:
         elapsed = time.perf_counter() - started
 
         assert result.sent == count
-        minimum = count / MESSAGES_PER_SECOND * 0.8
+        rate = REGISTRY["ads.messages_per_second"].default
+        minimum = count / rate * 0.8
         assert elapsed >= minimum, (
             f"{count} xabar {elapsed:.2f}s da ketdi — chegara hisobga olinmagan"
         )

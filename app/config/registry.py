@@ -423,6 +423,19 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         maximum=3650,
     ),
     _spec(
+        key="cache.purge_max_seconds",
+        type=SettingType.INT,
+        default=300,
+        category="cache",
+        description=(
+            "Kunlik kesh tozalashiga ajratilgan vaqt. Chegara tugasa qolgani "
+            "ertangi yugurishga o'tadi — 100M yozuvli bazada birinchi tozalash "
+            "aks holda ~80 daqiqa davom etardi."
+        ),
+        minimum=10,
+        maximum=3600,
+    ),
+    _spec(
         key="cache.subscription_ttl_seconds",
         type=SettingType.INT,
         default=600,
@@ -712,6 +725,19 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         default="Asia/Tashkent",
         category="ads",
         description="Timezone yo'q foydalanuvchilar uchun default mintaqa.",
+    ),
+    _spec(
+        key="ads.messages_per_second",
+        type=SettingType.INT,
+        default=25,
+        category="ads",
+        description=(
+            "Tarqatish tezligi. Telegram bepul chegarasi 30/s; undan "
+            "yuqorisi uchun `ads.allow_paid_broadcast` yoqilgan bo'lishi "
+            "va bot balansida Stars bo'lishi shart (har xabar 0.1 Stars)."
+        ),
+        minimum=1,
+        maximum=1000,
     ),
     _spec(
         key="ads.allow_paid_broadcast",

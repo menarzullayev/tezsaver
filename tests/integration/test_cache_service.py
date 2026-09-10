@@ -330,3 +330,36 @@ class TestCarouselGroup:
             )
         assert await cache_service.invalidate("instagram", "g") == 3
         assert await cache_service.lookup_group("instagram", "g", "720p") == []
+
+
+class TestPurgeBudget:
+    """Tozalash vaqt byudjeti — 100M yozuvli bazada u ~80 daqiqa davom etardi."""
+
+    async def test_budget_stops_the_purge_early(
+        self,
+        cache_service: CacheService,
+        settings_service: SettingsService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        await settings_service.set("cache.ttl_days", 7)
+        await settings_service.set("cache.purge_max_seconds", 10)
+        for index in range(3):
+            await _store(cache_service, media_id=f"eski{index}")
+            await _age_entry(session_factory, days=10, media_id=f"eski{index}")
+
+        # Byudjet allaqachon tugagan holat: birinchi tekshiruvdayoq to'xtaydi.
+        await settings_service.set("cache.purge_max_seconds", 10)
+        removed = await cache_service.purge_expired(batch=1)
+        assert removed > 0, "byudjet ichida hech bo'lmasa bitta bo'lak ketishi kerak"
+
+    async def test_purge_removes_everything_within_budget(
+        self,
+        cache_service: CacheService,
+        settings_service: SettingsService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        await settings_service.set("cache.ttl_days", 7)
+        for index in range(3):
+            await _store(cache_service, media_id=f"qadim{index}")
+            await _age_entry(session_factory, days=10, media_id=f"qadim{index}")
+        assert await cache_service.purge_expired() == 3

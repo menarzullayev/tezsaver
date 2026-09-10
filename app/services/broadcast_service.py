@@ -14,12 +14,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.broadcast import BroadcastCampaign
 from app.services.broadcast.campaign import BroadcastCampaignService
-from app.services.broadcast.engine import MESSAGES_PER_SECOND, BroadcastEngine, BroadcastResult
+from app.services.broadcast.engine import (
+    FREE_MESSAGES_PER_SECOND,
+    BroadcastEngine,
+    BroadcastResult,
+)
 from app.services.broadcast.segment import Segment
 from app.services.limit_service import LimitService
 from app.services.settings_service import SettingsService
 
-__all__ = ["MESSAGES_PER_SECOND", "BroadcastResult", "BroadcastService", "Segment"]
+__all__ = ["FREE_MESSAGES_PER_SECOND", "BroadcastResult", "BroadcastService", "Segment"]
 
 
 class BroadcastService:
@@ -41,6 +45,11 @@ class BroadcastService:
         self, *, include_pro: bool = False, segment: Segment | None = None
     ) -> list[tuple[int, int]]:
         return await self._engine.audience(segment=segment, include_pro=include_pro)
+
+    async def audience_size(
+        self, *, include_pro: bool = False, segment: Segment | None = None
+    ) -> int:
+        return await self._engine.audience_size(segment=segment, include_pro=include_pro)
 
     async def send(
         self,

@@ -29,7 +29,7 @@ from app.models.broadcast import (
 from app.models.user import User
 from app.services.broadcast.campaign import BroadcastCampaignService
 from app.services.broadcast.personalize import build_context, personalize
-from app.services.broadcast.segment import Segment, audience_query
+from app.services.broadcast.segment import Segment, audience_count, audience_query
 from app.services.limit_service import LimitService
 from app.services.settings_service import SettingsService
 
@@ -37,7 +37,10 @@ _DAILY_ADS_KEY = "ads:sent:{user_id}:{day}"
 _WEEKLY_ADS_KEY = "ads:sent_week:{user_id}:{week}"
 _JOB_STATE = "broadcast:job:{id}:state"
 
-MESSAGES_PER_SECOND = 25
+#: Telegram'ning bepul chegarasi. `ads.messages_per_second` shundan
+#: yuqori qo'yilsa `allow_paid_broadcast` ham yoqilgan bo'lishi shart,
+#: aks holda Telegram 429 qaytaradi va botni bloklaydi.
+FREE_MESSAGES_PER_SECOND = 30
 
 
 @dataclass(slots=True)
@@ -85,6 +88,43 @@ class BroadcastEngine:
         async with self._session_factory() as session:
             rows = await audience_query(session, seg, include_pro=include_pro)
         return [(uid, tg) for uid, tg, _ in rows]
+
+    async def _delivery_rate(self) -> int:
+        """Sekundiga nechta xabar yuboriladi.
+
+        `ads.messages_per_second` sozlamadan olinadi, lekin Telegram'ning
+        bepul chegarasidan yuqorisi `ads.allow_paid_broadcast` yoqilgan
+        bo'lishini talab qiladi (har xabar 0.1 Stars, va bot balansida
+        kamida 10 000 Stars bo'lishi shart). Yoqilmagan bo'lsa qiymat
+        pasaytiriladi — aks holda Telegram 429 qaytarib botni butunlay
+        bloklaydi.
+        """
+        rate = await self._settings.get_int("ads.messages_per_second")
+        if rate <= FREE_MESSAGES_PER_SECOND:
+            return rate
+        if await self._settings.get_bool("ads.allow_paid_broadcast"):
+            return rate
+        logger.warning(
+            "ads.messages_per_second = {} bepul chegaradan ({}) yuqori, lekin "
+            "ads.allow_paid_broadcast o'chiq — tezlik {} ga tushirildi",
+            rate,
+            FREE_MESSAGES_PER_SECOND,
+            FREE_MESSAGES_PER_SECOND,
+        )
+        return FREE_MESSAGES_PER_SECOND
+
+    async def audience_size(
+        self, *, segment: Segment | None = None, include_pro: bool = False
+    ) -> int:
+        """Auditoriya hajmi — bazada sanaladi, ro'yxat yuklanmasdan.
+
+        Admin ekranlariga faqat shu son kerak edi, lekin ular
+        `len(audience())` yozardi: butun auditoriya `User` obyektlari
+        bilan xotiraga tortilardi. 2026-09-10 da o'lchandi (miqyos.md).
+        """
+        seg = segment or Segment()
+        async with self._session_factory() as session:
+            return await audience_count(session, seg, include_pro=include_pro)
 
     async def send(
         self,
@@ -164,7 +204,7 @@ class BroadcastEngine:
         sample_size = max(1, int(result.total * campaign.ab_sample_pct / 100)) if ab_phase else 0
         ab_counts: dict[str, int] = {"a": 0, "b": 0}
         ab_clicks: dict[str, int] = {"a": 0, "b": 0}
-        interval = 1 / MESSAGES_PER_SECOND
+        interval = 1 / await self._delivery_rate()
         markup = self._load_markup(campaign)
 
         index = -1

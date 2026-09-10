@@ -132,7 +132,7 @@ def _button_markup(flags: dict[str, str]) -> str | None:
 
 async def _menu_text(container: Container, t: BoundTranslator) -> str:
     """Menyu sarlavhasi — auditoriya soni matn ichida."""
-    audience = len(await container.broadcast.audience())
+    audience = await container.broadcast.audience_size()
     return t("admin.bc_menu_intro", count=audience)
 
 
@@ -270,7 +270,7 @@ async def _launch_campaign(
     variant_b: str | None = None,
     t: BoundTranslator,
 ) -> None:
-    audience = len(await container.broadcast.audience(segment=segment, include_pro=include_pro))
+    audience = await container.broadcast.audience_size(segment=segment, include_pro=include_pro)
     if bot is None:
         return
     await bot.send_message(chat_id=chat_id, text=t("admin.broadcast_started", count=audience))
@@ -462,7 +462,7 @@ async def ui_callback(
             content_type=ContentType.TEXT,
         )
         await state.set_state(BroadcastStates.waiting_confirm)
-        audience = len(await container.broadcast.audience(segment=segment))
+        audience = await container.broadcast.audience_size(segment=segment)
         preview = (draft.content_text or "")[:_PREVIEW_MAX]
         if isinstance(callback.message, Message):
             await callback.message.edit_text(
@@ -639,7 +639,7 @@ async def receive_content(
     payload = await state.get_data()
     segment = Segment.from_json(payload.get("segment_json", "{}"))
     include_pro = bool(payload.get("include_pro"))
-    audience = len(await container.broadcast.audience(segment=segment, include_pro=include_pro))
+    audience = await container.broadcast.audience_size(segment=segment, include_pro=include_pro)
 
     preview = (text or t("admin.bc_media_preview"))[:_PREVIEW_MAX]
     await state.update_data(
