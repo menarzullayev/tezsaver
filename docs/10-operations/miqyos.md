@@ -1,63 +1,271 @@
-# Miqyos: 1 000 000 foydalanuvchida nima bo'ladi
+# Miqyos: 10 000 000 foydalanuvchi, 100 000 000 fayl
 
-2026-09-09 da o'lchandi. Sinov bazasi: **1 000 000 foydalanuvchi,
-3 000 000 yuklash, 200 000 kesh yozuvi** (`scripts/scale_seed.py`),
+2026-09-10 da o'lchandi. Sinov bazasi: **10 000 000 foydalanuvchi,
+30 000 000 yuklash, 30 000 000 kesh yozuvi** (`scripts/scale_seed.py`),
 o'lchov `scripts/scale_bench.py`.
 
-Bu raqamlar taxmin emas — mashinada (i7-13700F, 31 GB, NVMe, MySQL 8.0)
-haqiqiy xizmat kodi bilan olingan.
+Raqamlar taxmin emas: shu mashinada (i7-13700F, 31 GB, NVMe, MySQL
+8.0.46, buffer pool 12 GB) **haqiqiy xizmat kodi** bilan olingan — SQL
+qo'lda yozilmagan, `app/services/*` chaqirilgan.
+
+## Nishon bu mashinaga sig'maydi
+
+Qator narxi o'lchandi (1M qatorlik kalibratsiya, indekslar bilan):
+
+| Jadval        | Bayt/qator | Nishonda | Hajm       |
+| ------------- | ---------- | -------- | ---------- |
+| `users`       | 154        | 10M      | 1.5 GB     |
+| `downloads`   | 187        | 100M+    | 18.2 GB    |
+| `media_cache` | 265        | 100M     | 25.9 GB    |
+|               |            | **jami** | **~59 GB** |
+
+Bo'sh joy 50 GB edi, shuning uchun foydalanuvchilar soni nishonning
+o'zida to'ldirildi, `downloads`/`media_cache` esa 30M da o'lchanib 100M
+ga ekstrapolyatsiya qilindi.
+
+**«100M noyob fayl» `media_cache` ni anglatadi. `downloads` undan
+ko'p bo'ladi:** har takroriy so'rov ham yozuv yaratadi. 1.5M kunlik faol
+foydalanuvchi × 60 kun × 2 yuklash ≈ **180M qator** (34 GB). Ya'ni
+haqiqiy ehtiyoj 59 GB emas, **75+ GB** — indekslardan tashqari.
 
 ## Bardosh beradigan qism
 
-| Amal | Kechikish |
-| --- | --- |
-| `get_or_create` — har yangilanishda | 3.3 ms |
-| `media_cache` qidiruvi | 1.5 ms |
-| `history()` — oddiy foydalanuvchi | 1.4 ms |
-| `history()` — 5 000 yuklashli foydalanuvchi | 11.4 ms |
-| **O'tkazuvchanlik** | **~1 100 so'rov/s** |
+Oddiy foydalanuvchi oqimi miqyosdan deyarli ta'sirlanmaydi:
 
-Indekslar yetarli: `users.tg_id`, `downloads(user_id, created_at)`,
-`media_cache` identiteti, `users(language, is_blocked)`.
+| Amal                                    | 30M yuklashda  |
+| --------------------------------------- | -------------- |
+| `cache.lookup` — har yuklashda          | **1.2 ms**     |
+| `history()` — oddiy foydalanuvchi       | **1.4 ms**     |
+| `get_or_create` — har xabarda           | 6.9 ms         |
+| `cache.store` — yangi fayl              | 5.7 ms         |
+| `audience_page()` — 1000 qabul qiluvchi | 14.7 ms        |
+| 50 parallel oqim                        | **567 oqim/s** |
 
-## Topilgan va tuzatilgan nuqson
+`media_cache` ning `(platform, media_id, quality, item_index, is_paid)`
+unique indeksi `EXPLAIN` da `type=const` beradi — 30M qatorda ham **0
+qator skan qilinadi**. B-daraxt chuqurligi 30M dan 100M ga o'tganda
+ko'pi bilan bitta pog'ona o'sadi, ya'ni bu raqamlar 100M da ham qoladi.
 
-`/reklama` menyusini ochish **33.4 soniya** davom etardi va jarayonni
-196 MB dan **3 051 MB** ga o'stirardi: `audience_count()` butun
-auditoriyani to'liq ORM obyektlari bilan yuklab, keyin `len()` olardi.
-Telegram callback javobini ~10 soniya kutadi — ya'ni bir million
-foydalanuvchida menyu **umuman ochilmasdi**, kichik serverda esa bot
-o'ldirilardi.
+## Topilgan va tuzatilgan nuqsonlar
 
-Sanash bazaga o'tkazildi, tarqatish esa auditoriyani kalit bo'yicha
-sahifalab bo'lak-bo'lak o'qiydi.
+### `/stats` — 133 soniya
 
-| | Oldin | Keyin |
-| --- | --- | --- |
-| `audience_count()` | 33 400 ms, +2 855 MB | **257 ms, +1 MB** |
-| Birinchi 5 000 qabul qiluvchi | — | 72 ms, +7 MB |
-| `language_counts()` | 326 ms (to'liq skan) | **134 ms** (qoplovchi indeks) |
+Panel `TIMEOUT (>120 s)` bergan edi. So'rovlarni ajratib o'lchaganda:
 
-## Server sozlamasi
+| So'rov            | 30M da      | Sabab                                           |
+| ----------------- | ----------- | ----------------------------------------------- |
+| `platforms TOP-5` | 36.5 s      | `GROUP BY` + filesort, 14.9M qator              |
+| `peak_hours`      | 31.7 s      | `EXTRACT(HOUR …)` — funksiya ustidan `GROUP BY` |
+| `downloads_week`  | 29.0 s      | `created_at` hech bir indeksda yo'q             |
+| `downloads_today` | 28.7 s      | shu sabab                                       |
+| qolgan 9 ta       | 6.9 s       |                                                 |
+| **JAMI**          | **132.8 s** | 100M da ~440 s                                  |
 
-`innodb_buffer_pool_size` **standart 128 MB** edi, ishchi to'plam esa
-654 MB (`downloads` 481 + `users` 128 + `media_cache` 45) — 5 barobar
-oshib ketgan, har so'rov diskka borardi. Bu mashinada 2 GB ga
-ko'tarildi (`/etc/mysql/mysql.conf.d/tezsaver.cnf`); natijasi:
-`get_or_create` 6.3 → 3.3 ms.
+Telegram callback javobini ~10 soniya kutadi — ya'ni panel umuman
+ochilmasdi.
 
-**Serverda bu qiymat qaytadan qo'yilishi kerak** — ajratilgan serverda
-operativ xotiraning 50–70%.
+**Uch yechim o'lchandi:**
+
+| yo'l                            | vaqt       | izoh                                              |
+| ------------------------------- | ---------- | ------------------------------------------------- |
+| indekslar bilan jonli hisoblash | 53.7 s     | hali ham chegaradan oshadi                        |
+| taxminiy `COUNT` + indeks       | 23.3 s     | son aniq emas (0.9% xato)                         |
+| **`stats_snapshot` jadvali**    | **0.2 ms** | ✅ tanlandi                                       |
+| Redis keshi                     | 0.1 ms     | birinchi so'rov baribir 54 s, restartda yo'qoladi |
+
+Tanlangan yo'l: kunlik tozalash taymeri `OverviewService.refresh()` ni
+chaqiradi va natijani `stats_snapshot` ga yozadi. Panel
+`collect()` orqali o'qiydi — scale bazada **0.6 ms**.
+
+Muhim tafsilot: `collect()` **o'lchangan vaqt bo'yicha** tanlaydi. Oxirgi
+hisoblash `ui.stats_live_max_seconds` (standart 3) dan tez bo'lgan bo'lsa
+jonli hisoblanadi — shunda kichik o'rnatishda panel har doim yangi
+bo'ladi. Aks holda nusxa qaytariladi va uning yoshi ekranda ko'rinadi.
+
+### Reklama segmenti — 61 soniya
+
+`Segment.apply` `downloads` ustidan `IN (SELECT DISTINCT user_id …)`
+qilardi. To'rt variant o'lchandi:
+
+| variant                     | platforma  | 7 kunda faol |
+| --------------------------- | ---------- | ------------ |
+| `IN (SELECT DISTINCT)`      | 61.4 s     | 23.9 s       |
+| `EXISTS`                    | 57.6 s     | 23.7 s       |
+| **aniq `JOIN`**             | **25.6 s** | **4.4 s**    |
+| oldindan hisoblangan jadval | 18.6 s     | 4.3 s        |
+
+`EXISTS` deyarli hech narsa bermadi: MySQL 8 uni ham, `IN` ni ham bir
+xil semi-join'ga (`FirstMatch`) aylantiradi. Aniq `JOIN` esa
+optimizatorni guruhlangan hosila jadval yo'liga majburlaydi.
+
+Oldindan hisoblangan `user_platforms` jadvali atigi 27% tezroq, lekin
+758 MB (100M da ~2.5 GB), 257 s qurish va yozuv yo'liga doimiy
+sinxronlash talab qiladi — arzimaydi.
+
+Xizmat kodi bilan tasdiqlangan natija:
+
+| Segment              | Oldin  | Keyin      |
+| -------------------- | ------ | ---------- |
+| `platforma=youtube`  | 61.4 s | **10.8 s** |
+| `7 kunda faol`       | 23.9 s | **5.3 s**  |
+| hamma / til bo'yicha | 1.9 s  | 2.2 s      |
+
+`platforma` hali ham 10 soniyadan oshadi. 100M da segment sonini
+**sinxron ko'rsatib bo'lmaydi** — bu ochiq band.
+
+### `purge_expired` xotirani portlatardi
+
+Mos keluvchi barcha yozuvlarni ORM obyekti sifatida o'qib, keyin bittalab
+o'chirardi. 30M yozuvning 24% i muddatini o'tkazgan edi — 100M li bazada
+bu bir necha GB. Endi bo'laklab (`_PURGE_BATCH = 10 000`).
+
+### `broadcast_deliveries` cheksiz o'sardi
+
+Har kampaniya har qabul qiluvchi uchun bitta qator yozadi: 10M
+auditoriyada ≈ **1.5 GB**, oyiga 4 kampaniya = 6 GB. Hech narsa uni
+o'chirmasdi. Qo'shildi: `purge_old_deliveries` +
+`ads.delivery_retention_days` (standart 90 kun) + `created_at` indeksi
+(usiz tozalashning o'zi to'liq skan qilardi).
+
+### Redis'da chegara yo'q edi
+
+`maxmemory = 0`, `maxmemory-policy = noeviction`. Ya'ni Redis xotira
+tugaguncha o'sardi va OOM-killer uni o'ldirardi; bot esa Redis'siz na
+limitni, na gate'ni tekshira oladi.
+
+O'lchandi (200 000 kalitlik namuna, `redis:7`):
+
+| Kalit                       | Bayt/kalit | Yashash muddati | 10M da                 |
+| --------------------------- | ---------- | --------------- | ---------------------- |
+| `limit:daily:{u}:{kun}`     | 103        | yarim tungacha  | 982 MB                 |
+| `ads:sent_week:{u}:{hafta}` | 103        | **7 kun**       | 982 MB                 |
+| `gate:member:{kanal}:{u}`   | 111        | 600 s           | kanal soniga ko'payadi |
+| `limit:jobs:{u}`            | 100        | 27 s            | kam                    |
+
+Qo'yildi: `maxmemory 2gb`, siyosat **`volatile-lru`**. `allkeys-lru`
+emas: `gate:shown`, `gate:passed`, `cache:hits`, `cache:misses` da TTL
+yo'q va ular admin paneli hisoblagichlari — `volatile-lru` faqat
+muddatli kalitlarni siqib chiqaradi.
+
+### `cache.ttl_days` standarti 0 edi
+
+Ya'ni kesh hech qachon tozalanmasdi va 100M yozuvda 26 GB gacha
+o'sardi. Standart 365 ga ko'tarildi.
+
+## Indekslar
+
+| Indeks                        | Jadval      | Qurish (30M) |
+| ----------------------------- | ----------- | ------------ |
+| `(status, created_at)`        | `downloads` | **147 s**    |
+| `(platform, status, user_id)` | `downloads` | 135 s        |
+| `(status, platform)`          | `downloads` | 100 s        |
+| `(is_blocked, last_seen_at)`  | `users`     | 32 s         |
+
+Natija:
+
+| So'rov            | Oldin     | Keyin         |      |
+| ----------------- | --------- | ------------- | ---- |
+| `downloads_today` | 28 674 ms | **59 ms**     | 486× |
+| `downloads_week`  | 29 043 ms | **418 ms**    | 69×  |
+| `users_active`    | 1 120 ms  | **114 ms**    | 10×  |
+| `platforms TOP-5` | 36 492 ms | 4 663 ms      | 7.8× |
+| `peak_hours`      | 31 658 ms | 8 207 ms      | 3.9× |
+| `top_errors`      | 1 528 ms  | **2 688 ms**  | ✗    |
+| `aud: platforma`  | 48 455 ms | **71 304 ms** | ✗    |
+
+**Indeks har doim ham yordam bermaydi.** Ikkita so'rov yomonlashdi —
+optimizator yangi indeksni noto'g'ri tanladi. Shu sababli migratsiyaga
+faqat `(status, created_at)` kiritildi (486× foyda), qolganlari emas.
+
+Narxi: `downloads` indeks hajmi 30M da 0.05 → 4.66 GB, ya'ni 100M da
+~15 GB qo'shimcha disk.
+
+## Ma'lumotlar bazasidan tashqaridagi chegaralar
+
+### Broadcast — 4.6 kun
+
+`MESSAGES_PER_SECOND = 25` (`app/services/broadcast/engine.py`) qattiq
+yozilgan, sikl ketma-ket:
+
+- 10M foydalanuvchiga tarqatish = 400 000 s = **111 soat = 4.6 kun**;
+- har xabarga **2 DB yozuvi + 5 Redis so'rovi**.
+
+Telegram bepul chegarasi 30 msg/s, ya'ni 25 **to'g'ri qiymat**.
+Tezroq yuborish `allow_paid_broadcast` bilan mumkin, lekin:
+
+|                | Talab                                                |
+| -------------- | ---------------------------------------------------- |
+| 1000 msg/s     | kamida **10 000 Stars** balansda                     |
+| kengaytirilgan | **100 000 Stars + 100 000 oylik faol foydalanuvchi** |
+| narx           | 30/s dan yuqorisi uchun **0.1 Stars/xabar**          |
+
+10M ga tarqatish 1000 msg/s da 2.8 soat, lekin ~9.7M xabar × 0.1 =
+**970 000 Stars ≈ $12 600** har kampaniya. Bepul yo'l tanlandi:
+kampaniyani kunlarga bo'lib yuborish.
+
+`ads.allow_paid_broadcast` sozlamasi bor, lekin u faqat API chaqiruviga
+bayroq qo'shadi — `interval` o'zgarmaydi. Ya'ni hozir uni yoqish pul
+sarflaydi, tezlik bermaydi. Ochiq band.
+
+### Migratsiya jadvalni bloklaydi
+
+30M qatorda indeks qurish 32–147 s, 100M da har biri **3–8 daqiqa**.
+`ALTER TABLE ADD INDEX` MySQL 8 da onlayn, lekin oxirida qisqa metadata
+qulfi oladi.
+
+### Zaxira
+
+1M qatorlik namunada `mysqldump | gzip -9` = 2.1 s, 15 MB. Sintetik
+ma'lumot juda takrorlanuvchi — haqiqiy `file_id` lar tasodifiy va
+deyarli siqilmaydi, shuning uchun bu **optimistik**. `zstd -3 -T4`
+ikki barobar tez va uch barobar kichik chiqdi.
 
 ## Ataylab qo'yilgan chegaralar
 
-* `limits.global_concurrent_jobs = 8` — minglab bir vaqtdagi so'rovda
+- `limits.global_concurrent_jobs = 8` — minglab bir vaqtdagi so'rovda
   8 tasi ishlanadi, qolgani «bot band» oladi. Bu himoya.
-* Telegram bot uchun ~25–30 xabar/s → **1 000 000 ga tarqatish ~11 soat**.
-* Har xabarda `last_seen_at` yoziladi: cho'qqida ~1 000 yozuv/s.
+- Har xabarda `last_seen_at` yoziladi: cho'qqida ~1 000 yozuv/s.
 
-## Hali o'lchanmagani
+## Ochiq bandlar
 
-* Redis (limitlar, FSM, kutish navbati) miqyosda alohida sinalmagan.
-* Bir vaqtda 8 dan ortiq **haqiqiy** yuklash — disk va tarmoq bo'yicha.
-* Bir necha bot nusxasi (gorizontal miqyoslash) umuman ko'rilmagan.
+- Segment soni 100M da sinxron ko'rsatilmaydi (`platforma` 10.8 s).
+- `MESSAGES_PER_SECOND` sozlamaga chiqarilmagan va
+  `ads.allow_paid_broadcast` ga bog'lanmagan.
+- `purge_expired` `created_at` bo'yicha o'chiradi. `last_used_at` (LRU)
+  to'g'riroq bo'lardi, lekin u `_is_expired()` bilan **birga**
+  o'zgartirilishi shart: aks holda `lookup()` eskirgan deb rad etgan
+  yozuvni tozalash o'chirmaydi va u abadiy o'lik vazn bo'lib qoladi.
+- `history()` og'ir foydalanuvchida (100k yuklash) 620 ms —
+  `GROUP BY` + filesort. Keyset sahifalash yordam berardi.
+- `innodb_buffer_pool_size` 2 GB da (kichik server) qayta o'lchov —
+  yuqoridagi raqamlar 12 GB da olingan.
+- Bir necha bot nusxasi (gorizontal miqyoslash) ko'rilmagan.
+
+## Sinov bazasini qayta qurish
+
+```bash
+sudo mysql -e "CREATE DATABASE tezsaver_scale CHARACTER SET utf8mb4;
+               GRANT ALL ON tezsaver_scale.* TO 'tezsaver'@'localhost';"
+DB_URL=...tezsaver_scale DB_SYNC_URL=...tezsaver_scale alembic upgrade head
+python scripts/scale_seed.py 10000000 30000000 30000000   # ~19 daqiqa
+python scripts/scale_bench.py
+```
+
+To'ldirish tezligi: `users` 113k qator/s, `downloads` 75k/s,
+`media_cache` 46k/s (5 ustunli unique indeks sekinlashtiradi). MySQL
+`INSERT … SELECT` ni bitta thread'da bajaradi — bo'laklarni parallel
+yuborsa 4–8 barobar tez bo'lardi.
+
+Sinov tugagach bazani tashlang: `DROP DATABASE tezsaver_scale` (15 GB).
+
+## 1M dagi eski o'lchov (2026-09-09)
+
+O'sha o'lchov bitta nuqsonni ochgan edi: `/reklama` menyusi **33.4
+soniya** davom etardi va jarayonni 3 051 MB gacha o'stirardi —
+`audience_count()` butun auditoriyani ORM obyektlari bilan yuklardi.
+Sanash bazaga o'tkazildi, tarqatish kalit bo'yicha sahifalanadi.
+
+|                     | Oldin                | Keyin             |
+| ------------------- | -------------------- | ----------------- |
+| `audience_count()`  | 33 400 ms, +2 855 MB | **257 ms, +1 MB** |
+| `language_counts()` | 326 ms               | **134 ms**        |

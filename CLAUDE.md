@@ -10,7 +10,7 @@ yt-dlp[curl-cffi] + FFmpeg, pydantic-settings, loguru.
 ## Eng muhim tamoyil: sozlamalar kodda emas
 
 `.env` da **faqat** bazaga va Redis'ga yetib borish uchun kerak bo'lgan 17 ta
-qiymat bor. Qolgan **76 ta** tunable qiymat `app/config/registry.py` da
+qiymat bor. Qolgan **78 ta** tunable qiymat `app/config/registry.py` da
 e'lon qilinadi, `settings` jadvalida saqlanadi va admin panel orqali ish
 vaqtida o'zgartiriladi — botni qayta ishga tushirmasdan.
 
@@ -69,32 +69,33 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 
 ## Loyihaning holati
 
-| Tayyor | Hali yo'q |
-| --- | --- |
-| Dinamik sozlamalar — 77 ta, admin panel bilan | Tashqi to'lov sahifasi (Click/Payme callback) |
-| 15 ta ORM jadvali + Alembic migratsiyalari | Mini App (v2 rejasida) |
-| `file_id` keshi, limitlar, homiy gate | Mijoz self-service kabineti (v2) |
-| Havola tahlili (7 platforma), yt-dlp | |
-| Kesish: havola yoniga `1:30-2:00` yoziladi | |
-| Instagram karusel — barcha elementlar `media_group` | |
-| Lokal Bot API serveri — 2000 MB (o'lchandi: 206 MB) | |
-| Stars evaziga sotish (`sendPaidMedia`, 3 kirish nuqtasi) | |
-| Join-request gate, chiqish kuzatuvi, bloklash kuzatuvi | |
-| Admin biznes paneli: daromad, auditoriya, konversiya | |
-| Tarixdan qayta yuklash (egalik tekshiruvi bilan) | |
-| Sifat tanlash: hajm bilan, yuklashdan oldin | |
-| To'lovlar: Stars obunasi (takrorlanuvchi) + P2P chek + qaytarish | |
-| Homiy boshqaruvi: kanal, slot ijarasi, hisobot | |
-| Reklama broadcast (tezlik chegarasi bilan) | |
-| arq worker (`service.use_worker` bilan yoqiladi) | |
-| Handler'lar: start/til/yuklash/gate/sozlama/tarix/PRO/admin | |
-| i18n: uz/ru/en/tg (245 kalit), buyruq menyusi, bot profili | |
-| Maxfiylik siyosati va foydalanish shartlari — `/help` da | |
-| Kunlik baza zaxirasi (butunlik tekshiruvi bilan) | |
-| Kunlik tozalash: chek suratlari va eskirgan kesh | |
-| Kampaniya sweep taymeri (rejalashtirilgan, takroriy, API, trigger) | |
-| Sog'liq taymeri: Telegram/MySQL/Redis/disk, har 10 daqiqa | |
-| 16 toifadagi 1366 test (qamrov 85%) | |
+| Tayyor                                                             | Hali yo'q                                     |
+| ------------------------------------------------------------------ | --------------------------------------------- |
+| Dinamik sozlamalar — 78 ta, admin panel bilan                      | Tashqi to'lov sahifasi (Click/Payme callback) |
+| 16 ta ORM jadvali + Alembic migratsiyalari                         | Mini App (v2 rejasida)                        |
+| `file_id` keshi, limitlar, homiy gate                              | Mijoz self-service kabineti (v2)              |
+| Havola tahlili (7 platforma), yt-dlp                               |                                               |
+| Kesish: havola yoniga `1:30-2:00` yoziladi                         |                                               |
+| Instagram karusel — barcha elementlar `media_group`                |                                               |
+| Lokal Bot API serveri — 2000 MB (o'lchandi: 206 MB)                |                                               |
+| Stars evaziga sotish (`sendPaidMedia`, 3 kirish nuqtasi)           |                                               |
+| Join-request gate, chiqish kuzatuvi, bloklash kuzatuvi             |                                               |
+| Admin biznes paneli: daromad, auditoriya, konversiya               |                                               |
+| Tarixdan qayta yuklash (egalik tekshiruvi bilan)                   |                                               |
+| Sifat tanlash: hajm bilan, yuklashdan oldin                        |                                               |
+| To'lovlar: Stars obunasi (takrorlanuvchi) + P2P chek + qaytarish   |                                               |
+| Homiy boshqaruvi: kanal, slot ijarasi, hisobot                     |                                               |
+| Reklama broadcast (tezlik chegarasi bilan)                         |                                               |
+| arq worker (`service.use_worker` bilan yoqiladi)                   |                                               |
+| Handler'lar: start/til/yuklash/gate/sozlama/tarix/PRO/admin        |                                               |
+| i18n: uz/ru/en/tg (245 kalit), buyruq menyusi, bot profili         |                                               |
+| Maxfiylik siyosati va foydalanish shartlari — `/help` da           |                                               |
+| Kunlik baza zaxirasi (butunlik tekshiruvi bilan)                   |                                               |
+| Kunlik tozalash: chek, kesh, yetkazish yozuvlari                   |                                               |
+| Panel raqamlari oldindan hisoblanadi (`stats_snapshot`)            |                                               |
+| Kampaniya sweep taymeri (rejalashtirilgan, takroriy, API, trigger) |                                               |
+| Sog'liq taymeri: Telegram/MySQL/Redis/disk, har 10 daqiqa          |                                               |
+| 16 toifadagi 1361 test (qamrov 85%)                                |                                               |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 
@@ -108,12 +109,15 @@ pytest -q --collect-only | tail -1                                           # t
 
 ## Rejalashtirish uchun manbalar
 
-* [`docs/`](docs/) — 11 bosqichli hujjatlar (`01-vision` … `11-launch`)
-* [`docs/07-adr/`](docs/07-adr/) — **21 ta qaror**, ularning beshtasida qayd
+- [`docs/`](docs/) — 11 bosqichli hujjatlar (`01-vision` … `11-launch`)
+- [`docs/07-adr/`](docs/07-adr/) — **21 ta qaror**, ularning beshtasida qayd
   etilgan risk bor. Yangi qatlam yozishdan oldin o'qing.
-* [`docs/10-operations/miqyos.md`](docs/10-operations/miqyos.md) — 1M
-  foydalanuvchida o'lchangan raqamlar va topilgan cheklovlar.
-* [`docs/research/`](docs/research/) — 17 ta raqobatchi botning o'lchangan
+- [`docs/10-operations/miqyos.md`](docs/10-operations/miqyos.md) — **10M
+  foydalanuvchi va 30M yuklashda** o'lchangan raqamlar, topilgan
+  cheklovlar va ochiq bandlar. Yangi og'ir so'rov yozishdan oldin o'qing:
+  u yerda `EXISTS` nega yordam bermagani va indeks qachon zarar
+  keltirgani yozilgan.
+- [`docs/research/`](docs/research/) — 17 ta raqobatchi botning o'lchangan
   tahlili. Dizayn qarorlarining ko'pi shundan kelib chiqqan.
 
 ## Muhitni sozlash
@@ -172,12 +176,12 @@ Bitta toifa: `pytest -m security -q`
 
 **Mock va stub ishlatilmaydi.** Buning o'rniga:
 
-| Chegara | Testda nima ishlatiladi |
-| --- | --- |
-| Ma'lumotlar bazasi | Haqiqiy SQLite fayl bazasi (`db_engine` fixture) |
-| Redis | Haqiqiy Redis serveri (Docker konteyner) |
-| Telegram Bot API | Haqiqiy aiohttp server (`tests/support/telegram_server.py`) |
-| ffmpeg | Haqiqiy ffmpeg, haqiqiy video (`sample_video` fixture) |
+| Chegara             | Testda nima ishlatiladi                                        |
+| ------------------- | -------------------------------------------------------------- |
+| Ma'lumotlar bazasi  | Haqiqiy SQLite fayl bazasi (`db_engine` fixture)               |
+| Redis               | Haqiqiy Redis serveri (Docker konteyner)                       |
+| Telegram Bot API    | Haqiqiy aiohttp server (`tests/support/telegram_server.py`)    |
+| ffmpeg              | Haqiqiy ffmpeg, haqiqiy video (`sample_video` fixture)         |
 | yt-dlp tarmoq qismi | Parametr qurish tarmoqsiz; haqiqiy yuklash — `network` toifasi |
 
 Bu qoida bejiz emas: `BigInteger` PK muammosi, `session.refresh` yo'qotgan
@@ -209,13 +213,13 @@ qilingan). Iloji bo'lmasa, chaqiruvchi tomonda `contextlib.aclosing`.
 
 ## Kod konvensiyalari
 
-* **Izohlar va docstring'lar — o'zbek tilida.**
-* **Barcha funksiyalarda tip annotatsiyasi** (`disallow_untyped_defs = true`).
-* Satr uzunligi 100 belgi.
-* Async-first: baza va tarmoq bilan ishlash `async def` orqali.
-* Xatoliklar `app/core/errors.py` ierarxiyasidan; har birida `message_key`
+- **Izohlar va docstring'lar — o'zbek tilida.**
+- **Barcha funksiyalarda tip annotatsiyasi** (`disallow_untyped_defs = true`).
+- Satr uzunligi 100 belgi.
+- Async-first: baza va tarmoq bilan ishlash `async def` orqali.
+- Xatoliklar `app/core/errors.py` ierarxiyasidan; har birida `message_key`
   bo'lishi va u i18n katalogida mavjud bo'lishi shart (test buni tekshiradi).
-* Handler modullari `build_router()` fabrikasini chiqaradi — modul darajasidagi
+- Handler modullari `build_router()` fabrikasini chiqaradi — modul darajasidagi
   `Router` ikkinchi `Dispatcher` ga ulanmaydi.
 
 ## Ishga tushirish
@@ -227,11 +231,11 @@ arq app.worker.WorkerSettings         # worker (service.use_worker = true bo'lsa
 
 ## Ma'lumotlar bazasi
 
-* `DB_URL` → `mysql+aiomysql://...` — bot va worker (async).
-* `DB_SYNC_URL` → `mysql+pymysql://...` — faqat Alembic.
-* Birlamchi kalitlar `BigIntPk` turidan: MySQL'da `BIGINT`, SQLite'da
+- `DB_URL` → `mysql+aiomysql://...` — bot va worker (async).
+- `DB_SYNC_URL` → `mysql+pymysql://...` — faqat Alembic.
+- Birlamchi kalitlar `BigIntPk` turidan: MySQL'da `BIGINT`, SQLite'da
   `INTEGER` (aks holda avtoinkrement ishlamaydi).
-* `mysqlclient` **ataylab ishlatilmaydi** — C kompilyator talab qiladi va
+- `mysqlclient` **ataylab ishlatilmaydi** — C kompilyator talab qiladi va
   toza konteynerda butun `pip install` ni uzadi. Qayta qo'shmang.
 
 Model o'zgartirsangiz migratsiya yozing; `alembic check` buni tekshiradi va
@@ -239,15 +243,15 @@ Model o'zgartirsangiz migratsiya yozing; `alembic check` buni tekshiradi va
 
 ## Xavfsizlik qoidalari
 
-* `.env` faylini hech qachon o'qimang, ko'rsatmang yoki commit qilmang.
-* `setup_logging(..., diagnose=True)` ni ishlab chiqarishda yoqmang — u
+- `.env` faylini hech qachon o'qimang, ko'rsatmang yoki commit qilmang.
+- `setup_logging(..., diagnose=True)` ni ishlab chiqarishda yoqmang — u
   traceback ichidagi tokenlarni log fayliga yozadi.
-* Foydalanuvchidan kelgan qiymatlar (ayniqsa `media_id`) fayl nomiga yoki
+- Foydalanuvchidan kelgan qiymatlar (ayniqsa `media_id`) fayl nomiga yoki
   jarayon argumentiga tushishidan oldin qat'iy tekshiriladi.
-* ffmpeg qobiqsiz chaqiriladi (`create_subprocess_exec`, argumentlar ro'yxati).
-* Yangi bog'liqlik versiyasini qat'iy qadang (`==`).
+- ffmpeg qobiqsiz chaqiriladi (`create_subprocess_exec`, argumentlar ro'yxati).
+- Yangi bog'liqlik versiyasini qat'iy qadang (`==`).
 
 ## Git
 
-* Ish to'g'ridan-to'g'ri `master` da olib boriladi (yagona branch).
-* Commit'dan oldin to'rtta sifat darvozasi o'tishi shart.
+- Ish to'g'ridan-to'g'ri `master` da olib boriladi (yagona branch).
+- Commit'dan oldin to'rtta sifat darvozasi o'tishi shart.
