@@ -91,6 +91,19 @@ class SettingsService:
         await self._ensure_loaded()
         return {key: await self.get(key) for key in REGISTRY}
 
+    async def overridden(self) -> list[str]:
+        """Standartdan farq qiladigan kalitlar (tartiblangan).
+
+        85 sozlamadan odatda bir nechtasigina o'zgartiriladi. Usiz "biz
+        nimani o'zgartirganmiz?" degan savolga javob berish uchun admin
+        panelning 11 toifasini qo'lda ochib chiqish kerak edi.
+
+        Reyestrdan olib tashlangan eski kalitlar tushib qoladi: ular
+        bazada qolishi mumkin, lekin panelda ko'rsatib bo'lmaydi.
+        """
+        await self._ensure_loaded()
+        return sorted(key for key in self._overrides if key in REGISTRY)
+
     async def describe(self, key: str) -> dict[str, Any]:
         """Sozlama haqida to'liq ma'lumot: qiymat, standart, o'zgartirilganmi."""
         spec = get_spec(key)

@@ -44,6 +44,23 @@ def _callbacks(state: TelegramState, chat_id: int) -> set[str]:
     return found
 
 
+def _labels(state: TelegramState, chat_id: int) -> list[str]:
+    """Oxirgi xabardagi barcha tugma YORLIQLARI.
+
+    Qiymatlar 2026-09-10 dan boshlab xabar matnida emas, tugmada
+    ko'rsatiladi — ya'ni maxfiylik tekshiruvi ham shu yerga qaraydi.
+    """
+    found: list[str] = []
+    for message in state.messages_to(chat_id):
+        markup = message.payload.get("reply_markup")
+        if not markup:
+            continue
+        data = json.loads(markup) if isinstance(markup, str) else markup
+        for row in data.get("inline_keyboard", []):
+            found += [str(button.get("text", "")) for button in row]
+    return found
+
+
 class TestAccess:
     async def test_admin_opens_the_panel(
         self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
@@ -291,9 +308,11 @@ class TestSecrets:
         await dispatcher.feed_update(
             bot, make_callback("adm:cat:payments", tg_id=BOOTSTRAP_ADMIN_ID)
         )
-        texts = _texts(telegram_state, BOOTSTRAP_ADMIN_ID)
-        assert not any("8600 1234" in t for t in texts), "maxfiy qiymat ochiq ko'rsatildi"
-        assert any("••••" in t for t in texts)
+        shown = _texts(telegram_state, BOOTSTRAP_ADMIN_ID) + _labels(
+            telegram_state, BOOTSTRAP_ADMIN_ID
+        )
+        assert not any("8600 1234" in t for t in shown), "maxfiy qiymat ochiq ko'rsatildi"
+        assert any("••••" in t for t in shown), "niqob ko'rinmadi"
 
     async def test_secret_page_hides_the_value(
         self,
@@ -440,3 +459,184 @@ class TestSalesNumbers:
         page = " ".join(_texts(telegram_state, BOOTSTRAP_ADMIN_ID))
 
         assert "Hali ko'rsatilmagan" in page
+
+
+class TestOneTapBool:
+    """Mantiqiy sozlama ro'yxatning o'zida o'giriladi.
+
+    Ilgari buning uchun to'rt bosish kerak edi: toifa → kalit → Ha/Yo'q →
+    orqaga. 16 ta mantiqiy sozlama bor, ya'ni bu eng ko'p takrorlanadigan
+    amal.
+    """
+
+    async def test_flip_changes_the_value_without_leaving_the_list(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        before = await container.settings.get_bool("cache.enabled")
+
+        await dispatcher.feed_update(
+            bot, make_callback("adm:flip:cache.enabled", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+
+        assert await container.settings.get_bool("cache.enabled") is not before
+        # Ekran o'sha toifada qoladi — qo'shni sozlamalar hamon ko'rinadi.
+        callbacks = _callbacks(telegram_state, BOOTSTRAP_ADMIN_ID)
+        assert "adm:flip:cache.enabled" in callbacks
+        assert "adm:key:cache.ttl_days" in callbacks
+
+    async def test_every_bool_has_a_flip_button(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        flippable: set[str] = set()
+        for category in CATEGORIES:
+            telegram_state.sent.clear()
+            await dispatcher.feed_update(
+                bot, make_callback(f"adm:cat:{category}", tg_id=BOOTSTRAP_ADMIN_ID)
+            )
+            for callback in _callbacks(telegram_state, BOOTSTRAP_ADMIN_ID):
+                if callback.startswith("adm:flip:"):
+                    flippable.add(callback.removeprefix("adm:flip:"))
+
+        expected = {k for k, s in REGISTRY.items() if s.type == "bool" and not s.secret}
+        assert flippable == expected
+
+    async def test_a_regular_user_cannot_flip(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        before = await container.settings.get_bool("cache.enabled")
+        await dispatcher.feed_update(bot, make_callback("adm:flip:cache.enabled", tg_id=USER))
+        assert await container.settings.get_bool("cache.enabled") is before
+
+
+class TestStepper:
+    """Butun sonni tugma bilan surish — mobil klaviatura ochilmaydi."""
+
+    async def test_plus_and_minus_move_the_value(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("gate.slots", 5)
+
+        await dispatcher.feed_update(
+            bot, make_callback("adm:step:gate.slots:1", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert await container.settings.get_int("gate.slots") == 6
+
+        await dispatcher.feed_update(
+            bot, make_callback("adm:step:gate.slots:-1", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        assert await container.settings.get_int("gate.slots") == 5
+
+    async def test_the_value_is_clamped_to_the_declared_range(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """`gate.slots` oralig'i 1…10 — 10 dan oshirib bo'lmasligi kerak."""
+        await container.settings.set("gate.slots", 10)
+
+        await dispatcher.feed_update(
+            bot, make_callback("adm:step:gate.slots:1", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+
+        assert await container.settings.get_int("gate.slots") == 10
+
+    async def test_open_ended_settings_get_no_stepper(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        """Matnli sozlamada `- / +` ma'nosiz — tugma ham bo'lmasligi kerak."""
+        await dispatcher.feed_update(
+            bot, make_callback("adm:key:legal.privacy_url", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        callbacks = _callbacks(telegram_state, BOOTSTRAP_ADMIN_ID)
+        assert not [c for c in callbacks if c.startswith("adm:step:")]
+
+
+class TestChangedScreen:
+    """ "O'zgartirilganlar" — 85 sozlamadan qaysilari standartdan farq qiladi."""
+
+    async def test_an_overridden_setting_is_listed(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("gate.slots", 7)
+
+        await dispatcher.feed_update(bot, make_callback("adm:changed", tg_id=BOOTSTRAP_ADMIN_ID))
+
+        texts = _texts(telegram_state, BOOTSTRAP_ADMIN_ID)
+        assert any("gate.slots" in text for text in texts), texts
+        assert "adm:key:gate.slots" in _callbacks(telegram_state, BOOTSTRAP_ADMIN_ID)
+
+    async def test_a_default_setting_is_not_listed(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("gate.slots", 7)
+        await container.settings.reset("gate.slots")
+
+        await dispatcher.feed_update(bot, make_callback("adm:changed", tg_id=BOOTSTRAP_ADMIN_ID))
+
+        assert not any("gate.slots" in text for text in _texts(telegram_state, BOOTSTRAP_ADMIN_ID))
+
+    async def test_the_screen_is_reachable_from_the_category_list(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(bot, make_callback("adm:cats", tg_id=BOOTSTRAP_ADMIN_ID))
+        assert "adm:changed" in _callbacks(telegram_state, BOOTSTRAP_ADMIN_ID)
+
+
+class TestSettingPageControls:
+    """Sozlama ekranidagi tugmalar turga qarab quriladi."""
+
+    async def test_a_bool_page_offers_yes_and_no(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(
+            bot, make_callback("adm:key:cache.enabled", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        callbacks = _callbacks(telegram_state, BOOTSTRAP_ADMIN_ID)
+        assert "adm:set:cache.enabled:true" in callbacks
+        assert "adm:set:cache.enabled:false" in callbacks
+
+    async def test_a_choice_page_offers_every_choice(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        """Tanlovli sozlamada matn kiritish shart emas — hammasi tugmada."""
+        key = "ui.default_language"
+        spec = get_spec(key)
+        assert spec.choices, "sinov uchun tanlovli sozlama kerak"
+
+        await dispatcher.feed_update(bot, make_callback(f"adm:key:{key}", tg_id=BOOTSTRAP_ADMIN_ID))
+
+        callbacks = _callbacks(telegram_state, BOOTSTRAP_ADMIN_ID)
+        for choice in spec.choices:
+            assert f"adm:set:{key}:{choice}" in callbacks, f"{choice} tugmasi yo'q"
+
+    async def test_a_bounded_int_page_offers_a_stepper(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(
+            bot, make_callback("adm:key:gate.slots", tg_id=BOOTSTRAP_ADMIN_ID)
+        )
+        callbacks = _callbacks(telegram_state, BOOTSTRAP_ADMIN_ID)
+        assert "adm:step:gate.slots:1" in callbacks
+        assert "adm:step:gate.slots:-1" in callbacks

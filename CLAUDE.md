@@ -71,7 +71,7 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 
 | Tayyor                                                             | Hali yo'q                                     |
 | ------------------------------------------------------------------ | --------------------------------------------- |
-| Dinamik sozlamalar — 85 ta, admin panel bilan                      | Tashqi to'lov sahifasi (Click/Payme callback) |
+| Dinamik sozlamalar — 85 ta; panelda bir bosishli tumbler va stepper | Tashqi to'lov sahifasi (Click/Payme callback) |
 | 16 ta ORM jadvali + Alembic migratsiyalari                         | Mini App (v2 rejasida)                        |
 | `file_id` keshi, limitlar, homiy gate                              | Mijoz self-service kabineti (v2)              |
 | Havola tahlili (7 platforma), yt-dlp                               |                                               |
@@ -90,14 +90,14 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 | Reklama broadcast (tezlik chegarasi bilan)                         |                                               |
 | arq worker (`service.use_worker` bilan yoqiladi)                   |                                               |
 | Handler'lar: start/til/yuklash/gate/sozlama/tarix/PRO/admin; guruhda avtomatik        |                                               |
-| i18n: uz/ru/en/tg (248 kalit), buyruq menyusi, bot profili         |                                               |
+| i18n: uz/ru/en/tg (253 kalit), buyruq menyusi, bot profili         |                                               |
 | Maxfiylik siyosati va foydalanish shartlari — `/help` da           |                                               |
 | Kunlik baza zaxirasi (butunlik tekshiruvi bilan)                   |                                               |
 | Kunlik tozalash: chek, kesh, yetkazish, vaqtinchalik fayl                   |                                               |
 | Panel raqamlari oldindan hisoblanadi (`stats_snapshot`)            |                                               |
 | Kampaniya sweep taymeri (rejalashtirilgan, takroriy, API, trigger) |                                               |
 | Sog'liq taymeri: Telegram/MySQL/Redis/disk, har 10 daqiqa          |                                               |
-| 16 toifadagi 1404 test (qamrov 85.0%)                                |                                               |
+| 16 toifadagi 1416 test (qamrov 85.1%)                                |                                               |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 

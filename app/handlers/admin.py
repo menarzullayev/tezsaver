@@ -19,7 +19,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from loguru import logger
 
-from app.config.registry import CATEGORIES, get_spec, specs_by_category
+from app.config.registry import CATEGORIES, SettingSpec, get_spec, specs_by_category
 from app.config.settings import setup_logging
 from app.core.container import Container
 from app.core.errors import SettingValidationError
@@ -60,11 +60,49 @@ async def show_categories(callback: CallbackQuery, is_admin: bool, t: BoundTrans
     for category in CATEGORIES:
         count = len(specs_by_category(category))
         builder.button(text=f"{category} ({count})", callback_data=f"adm:cat:{category}")
-    builder.button(text=t("common.back"), callback_data="adm:panel")
     builder.adjust(2)
+    builder.row(InlineKeyboardButton(text=t("admin.changed"), callback_data="adm:changed"))
+    builder.row(InlineKeyboardButton(text=t("common.back"), callback_data="adm:panel"))
 
     if isinstance(callback.message, Message):
         await callback.message.edit_text(t("admin.settings"), reply_markup=builder.as_markup())
+    await callback.answer()
+
+
+async def show_changed(
+    callback: CallbackQuery, container: Container, is_admin: bool, t: BoundTranslator
+) -> None:
+    """Standartdan farq qiladigan sozlamalar — bitta ekranda.
+
+    85 sozlamadan odatda bir nechtasi o'zgartiriladi. Usiz "biz nimani
+    o'zgartirganmiz?" degan savolga javob berish uchun 11 toifani qo'lda
+    ochib chiqish kerak edi — reliz oldidan va nosozlik qidirganda
+    aynan shu savol beriladi.
+    """
+    if not await _guard(callback, is_admin, t):
+        return
+
+    keys = await container.settings.overridden()
+    builder = InlineKeyboardBuilder()
+    if keys:
+        lines = [t("admin.changed_title", count=len(keys)), ""]
+        for key in keys:
+            spec = get_spec(key)
+            value = await container.settings.get(key)
+            shown = t("admin.secret_masked") if spec.secret else _format(value)
+            default = t("admin.secret_masked") if spec.secret else _format(spec.copy_default())
+            lines.append(f"• <code>{key}</code> = <b>{shown}</b>  <i>({default})</i>")
+            builder.row(
+                InlineKeyboardButton(text=f"{key} · {_clip(shown)}", callback_data=f"adm:key:{key}")
+            )
+    else:
+        lines = [t("admin.changed_empty")]
+
+    builder.row(InlineKeyboardButton(text=t("common.back"), callback_data="adm:cats"))
+    if isinstance(callback.message, Message):
+        await callback.message.edit_text(
+            "\n".join(lines), parse_mode="HTML", reply_markup=builder.as_markup()
+        )
     await callback.answer()
 
 
@@ -76,24 +114,69 @@ async def show_category(
         return
 
     category = (callback.data or "").rsplit(":", 1)[-1]
+    await _render_category(callback, container, category, t)
+    await callback.answer()
+
+
+async def _render_category(
+    callback: CallbackQuery, container: Container, category: str, t: BoundTranslator
+) -> None:
+    """Toifa ekranini chizadi (ochilganda ham, o'zgartirilgandan keyin ham).
+
+    Qiymat XABARDA emas, TUGMADA ko'rsatiladi: ilgari kalitlar ro'yxati
+    tugmalarda, qiymatlari esa xabar matnida edi va ko'z ikki joyni
+    solishtirishga majbur bo'lardi. Mantiqiy sozlama esa shu yerning
+    o'zida o'giriladi — ilgari uni teskarisiga qilish uchun to'rt bosish
+    kerak edi (toifa → kalit → Ha/Yo'q → orqaga).
+    """
     specs = specs_by_category(category)
 
-    lines = [f"<b>{category}</b>", ""]
     builder = InlineKeyboardBuilder()
     for spec in specs:
         value = await container.settings.get(spec.key)
         shown = t("admin.secret_masked") if spec.secret else _format(value)
         short = spec.key.split(".", 1)[-1]
-        lines.append(f"• <code>{short}</code> = <b>{shown}</b>")
-        builder.row(InlineKeyboardButton(text=short, callback_data=f"adm:key:{spec.key}"))
+        if spec.type == "bool" and not spec.secret:
+            builder.row(
+                InlineKeyboardButton(text=f"{shown} {short}", callback_data=f"adm:flip:{spec.key}"),
+                InlineKeyboardButton(text="⚙️", callback_data=f"adm:key:{spec.key}"),
+            )
+        else:
+            builder.row(
+                InlineKeyboardButton(
+                    text=f"{short} · {_clip(shown)}", callback_data=f"adm:key:{spec.key}"
+                )
+            )
 
     builder.row(InlineKeyboardButton(text=t("common.back"), callback_data="adm:cats"))
 
     if isinstance(callback.message, Message):
         await callback.message.edit_text(
-            "\n".join(lines), parse_mode="HTML", reply_markup=builder.as_markup()
+            t("admin.category_title", category=category, count=len(specs)),
+            parse_mode="HTML",
+            reply_markup=builder.as_markup(),
         )
-    await callback.answer()
+
+
+async def flip_bool(
+    callback: CallbackQuery, container: Container, is_admin: bool, t: BoundTranslator
+) -> None:
+    """Mantiqiy sozlamani ro'yxatdan chiqmasdan teskarisiga o'giradi."""
+    if not await _guard(callback, is_admin, t):
+        return
+
+    key = (callback.data or "").split(":", 2)[-1]
+    spec = get_spec(key)
+    current = await container.settings.get(key)
+    try:
+        value = await container.settings.set(key, not current, updated_by=callback.from_user.id)
+    except SettingValidationError as exc:
+        await callback.answer(t("error.setting_invalid", detail=exc.detail), show_alert=True)
+        return
+
+    _apply_log_level(container, key, value)
+    await callback.answer(f"{key} = {_format(value)}")
+    await _render_category(callback, container, spec.category, t)
 
 
 async def show_setting(
@@ -108,6 +191,50 @@ async def show_setting(
         return
 
     key = (callback.data or "").split(":", 2)[-1]
+    await _render_setting(callback, container, key, t)
+    await state.clear()
+    await callback.answer()
+
+
+async def step_value(
+    callback: CallbackQuery, container: Container, is_admin: bool, t: BoundTranslator
+) -> None:
+    """Butun sonni tugma bilan oshiradi/kamaytiradi — klaviatura ochilmaydi.
+
+    Chegaraga urilgan qadam bazaga YOZILMAYDI: aks holda har bosish
+    o'zgarishsiz yozuv qoldirar va sozlama "o'zgartirilgan" ro'yxatiga
+    bekordan tushardi.
+    """
+    if not await _guard(callback, is_admin, t):
+        return
+
+    _, _, key, raw = (callback.data or "").split(":", 3)
+    spec = get_spec(key)
+    current = int(await container.settings.get(key))
+    target = current + int(raw)
+    if spec.minimum is not None:
+        target = max(target, int(spec.minimum))
+    if spec.maximum is not None:
+        target = min(target, int(spec.maximum))
+    if target == current:
+        await callback.answer(t("admin.step_at_limit", value=current))
+        return
+
+    try:
+        value = await container.settings.set(key, target, updated_by=callback.from_user.id)
+    except SettingValidationError as exc:
+        await callback.answer(t("error.setting_invalid", detail=exc.detail), show_alert=True)
+        return
+
+    _apply_log_level(container, key, value)
+    await callback.answer(f"{key} = {_format(value)}")
+    await _render_setting(callback, container, key, t)
+
+
+async def _render_setting(
+    callback: CallbackQuery, container: Container, key: str, t: BoundTranslator
+) -> None:
+    """Bitta sozlama ekranini chizadi (ochilganda ham, qadamdan keyin ham)."""
     spec = get_spec(key)
     info = await container.settings.describe(key)
     shown = t("admin.secret_masked") if spec.secret else _format(info["value"])
@@ -130,6 +257,22 @@ async def show_setting(
         builder.button(text=t("common.no"), callback_data=f"adm:set:{key}:false")
         builder.adjust(2)
 
+    if steps := _steps(spec):
+        # `- ... +` qatori: 42 ta butun sonli sozlamaning ko'pida qiymat bir
+        # necha birlikka suriladi, ya'ni raqamni qo'lda terish ortiqcha.
+        # Qadam oraliqqa qarab tanlanadi: 1…10 uchun bittalab, 0…10000
+        # uchun yuztalab — aks holda tugma foydasiz bo'lardi.
+        row = [
+            InlineKeyboardButton(text=f"-{step}", callback_data=f"adm:step:{key}:-{step}")
+            for step in reversed(steps)
+        ]
+        row.append(InlineKeyboardButton(text=shown, callback_data=f"adm:key:{key}"))
+        row += [
+            InlineKeyboardButton(text=f"+{step}", callback_data=f"adm:step:{key}:{step}")
+            for step in steps
+        ]
+        builder.row(*row)
+
     builder.row(InlineKeyboardButton(text=t("admin.setting_edit"), callback_data=f"adm:edit:{key}"))
     builder.row(
         InlineKeyboardButton(text=t("admin.setting_reset_button"), callback_data=f"adm:reset:{key}")
@@ -138,7 +281,6 @@ async def show_setting(
         InlineKeyboardButton(text=t("common.back"), callback_data=f"adm:cat:{spec.category}")
     )
 
-    await state.clear()
     if isinstance(callback.message, Message):
         await callback.message.edit_text(
             t(
@@ -150,7 +292,6 @@ async def show_setting(
             parse_mode="HTML",
             reply_markup=builder.as_markup(),
         )
-    await callback.answer()
 
 
 async def set_from_button(
@@ -442,6 +583,32 @@ async def _guard(callback: CallbackQuery, is_admin: bool, t: BoundTranslator) ->
     return False
 
 
+def _steps(spec: SettingSpec) -> tuple[int, ...]:
+    """Butun son uchun tugma qadamlari; oraliq noma'lum bo'lsa — yo'q.
+
+    Qadam oraliq kengligidan olinadi. `pro.price_uzs` (0…10^9) uchun
+    stepper ma'nosiz: 20 000 ga yetish uchun yuzlab bosish kerak bo'lardi
+    — u ataylab matn kiritishda qoladi.
+    """
+    if spec.type != "int" or spec.minimum is None or spec.maximum is None:
+        return ()
+    span = int(spec.maximum) - int(spec.minimum)
+    if span <= 20:
+        return (1,)
+    if span <= 200:
+        return (1, 10)
+    if span <= 5_000:
+        return (10, 100)
+    if span <= 100_000:
+        return (100, 1_000)
+    return ()
+
+
+def _clip(text: str, limit: int = 22) -> str:
+    """Tugma yorlig'i uchun qisqartiradi — to'liq qiymat sozlama ekranida."""
+    return text if len(text) <= limit else f"{text[: limit - 1]}…"
+
+
 def _format(value: Any) -> str:
     """Qiymatni ko'rsatish uchun matnga aylantiradi."""
     if isinstance(value, bool):
@@ -464,9 +631,12 @@ def build_router() -> Router:
     router.message.register(open_panel, Command("admin"))
     router.callback_query.register(back_to_panel, F.data == "adm:panel")
     router.callback_query.register(show_categories, F.data == "adm:cats")
+    router.callback_query.register(show_changed, F.data == "adm:changed")
     router.callback_query.register(show_category, F.data.startswith("adm:cat:"))
     router.callback_query.register(show_setting, F.data.startswith("adm:key:"))
     router.callback_query.register(set_from_button, F.data.startswith("adm:set:"))
+    router.callback_query.register(flip_bool, F.data.startswith("adm:flip:"))
+    router.callback_query.register(step_value, F.data.startswith("adm:step:"))
     router.callback_query.register(ask_value, F.data.startswith("adm:edit:"))
     router.message.register(receive_value, AdminStates.waiting_value)
     router.callback_query.register(reset_setting, F.data.startswith("adm:reset:"))
