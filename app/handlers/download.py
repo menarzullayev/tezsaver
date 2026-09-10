@@ -7,6 +7,7 @@ import html
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import TypedDict, TypeVar
 
@@ -971,6 +972,14 @@ async def send_batch(
     if batch.is_group and sponsor_line:
         caption = f"{caption}\n\n{sponsor_line}"
 
+    # Chegara urilgan bo'lsa aytiladi. Ilgari ortiqchasi jimgina kesilardi:
+    # 100 videolik playlist yuborganda foydalanuvchi 10 tasini olar va nima
+    # uchun ekanini bilmasdi. `playlistend` endi manbadayoq to'xtatadi
+    # (`downloader.playlist_max_items`), ya'ni bu yerga aynan chegara
+    # miqdoricha element keladi.
+    if len(batch.items) >= MAX_MEDIA_GROUP:
+        caption = f"{caption}\n\n{t('download.playlist_capped', count=MAX_MEDIA_GROUP)}"
+
     async def drop_notice() -> None:
         if notice_message_id is None:
             return
@@ -991,6 +1000,9 @@ async def send_batch(
             caption=caption,
             stars=paid_stars,
         )
+        # Pullik mediada subtitle yuborilmaydi: u to'lov devoridan tashqarida
+        # qolardi. Fayllar diskda ham qolmasin.
+        await _drop_subtitles(batch)
         await drop_notice()
         return
 
@@ -1005,6 +1017,7 @@ async def send_batch(
             caption=caption,
             attempts=attempts,
         )
+        await _send_subtitles(bot=bot, chat_id=chat_id, t=t, batch=batch, attempts=attempts)
         await drop_notice()
         return
 
@@ -1021,8 +1034,49 @@ async def send_batch(
         effect_id=effect_id,
         notice_message_id=notice_message_id,
     )
+    await _send_subtitles(bot=bot, chat_id=chat_id, t=t, batch=batch, attempts=attempts)
     if not replaced:
         await drop_notice()
+
+
+async def _send_subtitles(
+    *, bot: Bot, chat_id: int, t: BoundTranslator, batch: DownloadBatch, attempts: int
+) -> None:
+    """Subtitle fayllarini media ortidan alohida hujjat qilib yuboradi.
+
+    Videoga singdirilmaydi: singdirish butun oqimni qayta kodlashni talab
+    qiladi (yuklashning o'zidan uzoq) va Telegram pleyeri baribir tashqi
+    trekni ko'rsatmaydi. Alohida `.srt` esa har joyda ochiladi.
+
+    Yuborilgani ham, yiqilgani ham diskdan o'chiriladi va xatolik yuqoriga
+    chiqmaydi: video allaqachon foydalanuvchida, uni subtitle uchun
+    yo'qotish nomutanosib bo'lardi.
+    """
+    for item in batch.items:
+        for path in item.subtitle_paths:
+            if not path.exists():
+                continue
+            try:
+                await _send_with_retry(
+                    partial(
+                        bot.send_document,
+                        chat_id=chat_id,
+                        document=FSInputFile(path, filename=path.name),
+                        caption=t("download.subtitle_file"),
+                        disable_notification=True,
+                    ),
+                    attempts=attempts,
+                )
+            except Exception as exc:
+                logger.warning("Subtitle yuborilmadi ({}): {}", path.name, exc)
+            await asyncio.to_thread(path.unlink, True)
+
+
+async def _drop_subtitles(batch: DownloadBatch) -> None:
+    """Yuborilmagan subtitle fayllarini diskdan o'chiradi."""
+    for item in batch.items:
+        for path in item.subtitle_paths:
+            await asyncio.to_thread(path.unlink, True)
 
 
 async def _send_with_effect(

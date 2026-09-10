@@ -114,6 +114,9 @@ class DownloadedFile:
     height: int | None = None
     #: Manba thumbnail'i (jpg). Telegram `cover` sifatida yuboriladi.
     cover_path: Path | None = None
+    #: Subtitle fayllari (.srt), har til uchun bittadan. `downloader.subtitles`
+    #: o'chiq bo'lsa yoki manbada subtitle bo'lmasa — bo'sh.
+    subtitle_paths: list[Path] = field(default_factory=list)
 
     @property
     def is_audio(self) -> bool:
@@ -337,6 +340,13 @@ class Extractor:
             "noprogress": True,
             "no_warnings": True,
             "noplaylist": False,
+            # Playlist chegarasi. `noplaylist: False` bo'lgani uchun yt-dlp
+            # butun ro'yxatni yuklardi, yuborish esa `MAX_MEDIA_GROUP` (10)
+            # da kesilardi — ya'ni 100 videolik playlistda 90 fayl diskka
+            # yozilib, hech qayerga ketmasdi. `playlistend` uni manbadayoq
+            # to'xtatadi. Karuselga ta'sir qilmaydi: Instagram posti
+            # allaqachon 10 elementdan oshmaydi.
+            "playlistend": await self._settings.get_int("downloader.playlist_max_items"),
             "socket_timeout": await self._settings.get_int("downloader.socket_timeout"),
             "retries": await self._settings.get_int("downloader.retries"),
             "format": QUALITY_FORMATS.get(quality, QUALITY_FORMATS["720p"]),
@@ -344,6 +354,20 @@ class Extractor:
             # yig'ish `FieldInfo` repr'ini yo'lga aylantirib yuborardi.
             "outtmpl": outtmpl or str(self._download_dir / "%(id)s.%(ext)s"),
         }
+
+        # Subtitle alohida `.srt` fayl bo'lib tushadi va video bilan birga
+        # yuboriladi. `for_probe` da kerak emas: u faqat metama'lumot
+        # o'qiydi va hech narsa yuklamaydi.
+        if not for_probe and await self._settings.get_bool("downloader.subtitles"):
+            langs = await self._settings.get_list("downloader.subtitle_langs")
+            options |= {
+                "writesubtitles": True,
+                # YouTube'da qo'lda yozilgan subtitle ko'pincha yo'q, avtomatik
+                # tanilgani esa bor — foydalanuvchi uchun farqi kam.
+                "writeautomaticsub": True,
+                "subtitleslangs": list(langs) or ["en"],
+                "subtitlesformat": "srt",
+            }
 
         if platform in IMPERSONATE_PLATFORMS and await self._settings.get_bool(
             "downloader.impersonate_required"
@@ -450,6 +474,7 @@ class Extractor:
             raise MediaTooLargeError("fayl juda katta", size=size, limit=max_bytes, url=url)
 
         return DownloadedFile(
+            subtitle_paths=self._resolve_subtitles(raw),
             path=path,
             size=size,
             ext=path.suffix.lstrip("."),
@@ -524,6 +549,7 @@ class Extractor:
             merged = {**raw, **meta}
             results.append(
                 DownloadedFile(
+                    subtitle_paths=self._resolve_subtitles(merged),
                     path=path,
                     size=size,
                     ext=path.suffix.lstrip("."),
@@ -647,6 +673,27 @@ class Extractor:
         if name := raw.get("_filename"):
             return Path(str(name))
         return None
+
+    @staticmethod
+    def _resolve_subtitles(raw: dict[str, Any]) -> list[Path]:
+        """Yuklangan subtitle fayllarini topadi.
+
+        yt-dlp ularni `requested_subtitles` da qaytaradi — har til uchun
+        bitta yozuv. Fayl diskda yo'q bo'lishi mumkin: manbada o'sha til
+        yo'q bo'lsa yt-dlp jimgina o'tkazib yuboradi, xato bermaydi.
+        """
+        requested = raw.get("requested_subtitles")
+        if not isinstance(requested, dict):
+            return []
+        found: list[Path] = []
+        for entry in requested.values():
+            if not isinstance(entry, dict):
+                continue
+            if name := entry.get("filepath"):
+                path = Path(str(name))
+                if path.exists():
+                    found.append(path)
+        return found
 
     @classmethod
     def _resolve_paths(cls, raw: dict[str, Any]) -> list[Path]:

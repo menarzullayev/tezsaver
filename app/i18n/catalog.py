@@ -211,6 +211,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         ),
         # --- Yuklash ---
         "download.detecting": "🔎 Havola tekshirilmoqda…",
+        "download.playlist_capped": "Ro'yxatdan birinchi {count} ta element olindi.",
         "download.queued": "⏲️ Navbatga qo'yildi…",
         "download.working": "⬇️ Yuklanmoqda…",
         "download.working_percent": "⬇️ Yuklanmoqda… {percent}%",
@@ -219,6 +220,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "download.caption": "📥 @{bot_username} orqali yuklandi",
         "download.caption_titled": "<b>{title}</b>{meta}\n\n📥 @{bot_username} orqali yuklandi",
         "download.caption_sponsor": '🏷 Homiy: <a href="{link}">{title}</a>',
+        "download.subtitle_file": "📝 Subtitr fayli",
         "download.choose_quality": "<b>{title}</b>\n\nSifatni tanlang:",
         "download.choose_quality_desc": "<b>{title}</b>\n\n<blockquote>{description}</blockquote>\n\nSifatni tanlang:",
         "download.quality_button": "{quality} · {size}",
@@ -499,6 +501,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Напишите мне в личные сообщения — там действует ваш собственный лимит."
         ),
         "download.detecting": "🔎 Проверяю ссылку…",
+        "download.playlist_capped": "Из списка взяты первые {count} элементов.",
         "download.queued": "⏲️ В очереди…",
         "download.working": "⬇️ Загружаю…",
         "download.working_percent": "⬇️ Загружаю… {percent}%",
@@ -507,6 +510,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "download.caption": "📥 Скачано через @{bot_username}",
         "download.caption_titled": "<b>{title}</b>{meta}\n\n📥 Скачано через @{bot_username}",
         "download.caption_sponsor": '🏷 Спонсор: <a href="{link}">{title}</a>',
+        "download.subtitle_file": "📝 Файл субтитров",
         "download.choose_quality": "<b>{title}</b>\n\nВыберите качество:",
         "download.choose_quality_desc": "<b>{title}</b>\n\n<blockquote>{description}</blockquote>\n\nВыберите качество:",
         "download.quality_button": "{quality} · {size}",
@@ -781,6 +785,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Message me privately — your own limit applies there."
         ),
         "download.detecting": "🔎 Checking the link…",
+        "download.playlist_capped": "Took the first {count} items from the list.",
         "download.queued": "⏲️ Queued…",
         "download.working": "⬇️ Downloading…",
         "download.working_percent": "⬇️ Downloading… {percent}%",
@@ -789,6 +794,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "download.caption": "📥 Downloaded via @{bot_username}",
         "download.caption_titled": "<b>{title}</b>{meta}\n\n📥 Downloaded via @{bot_username}",
         "download.caption_sponsor": '🏷 Sponsored by <a href="{link}">{title}</a>',
+        "download.subtitle_file": "📝 Subtitle file",
         "download.choose_quality": "<b>{title}</b>\n\nChoose a quality:",
         "download.choose_quality_desc": "<b>{title}</b>\n\n<blockquote>{description}</blockquote>\n\nChoose a quality:",
         "download.quality_button": "{quality} · {size}",
@@ -1039,6 +1045,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Ба ман дар чати шахсӣ нависед — дар он ҷо маҳдудияти шумо амал мекунад."
         ),
         "download.detecting": "🔎 Пайванд санҷида мешавад…",
+        "download.playlist_capped": "Аз рӯйхат {count} унсури аввал гирифта шуд.",
         "download.queued": "⏲️ Ба навбат гузошта шуд…",
         "download.working": "⬇️ Боргирӣ мешавад…",
         "download.working_percent": "⬇️ Боргирӣ мешавад… {percent}%",
@@ -1047,6 +1054,7 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "download.caption": "📥 Тавассути @{bot_username} боргирӣ шуд",
         "download.caption_titled": "<b>{title}</b>{meta}\n\n📥 Тавассути @{bot_username} боргирӣ шуд",
         "download.caption_sponsor": '🏷 Сарпараст: <a href="{link}">{title}</a>',
+        "download.subtitle_file": "📝 Файли зернавис",
         "download.choose_quality": "<b>{title}</b>\n\nСифатро интихоб кунед:",
         "download.choose_quality_desc": "<b>{title}</b>\n\n<blockquote>{description}</blockquote>\n\nСифатро интихоб кунед:",
         "download.quality_button": "{quality} · {size}",

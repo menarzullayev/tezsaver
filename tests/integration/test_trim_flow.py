@@ -8,6 +8,7 @@ ulanishni qo'riqlaydi — funksiyaning o'zi `test_media_tools.py` da.
 from __future__ import annotations
 
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -85,6 +86,50 @@ class TestTrimIsApplied:
 
         assert item.path.exists()
         assert item.size > 0
+
+
+class TestTrimDropsSubtitles:
+    """Kesilgan bo'lakka asl subtitle to'g'ri kelmaydi.
+
+    `.srt` vaqt belgilari asl videoning boshidan sanaladi. 1:30 dan
+    boshlangan bo'lakka o'sha faylni ilova qilsak, foydalanuvchi bir yarim
+    daqiqaga siljigan matnni ko'rardi — subtitlesizdan ham yomon.
+    """
+
+    async def test_subtitle_is_removed_from_disk_and_result(
+        self, download_service: DownloadService, sample_video: Path, tmp_path: Path
+    ) -> None:
+        source = tmp_path / "asl.mp4"
+        shutil.copy(sample_video, source)
+        subtitle = tmp_path / "asl.uz.srt"
+        subtitle.write_text("1\n00:00:00,000 --> 00:00:01,000\nsalom\n")
+
+        [item] = await download_service._trim_all(
+            [replace(_file(source), subtitle_paths=[subtitle])],
+            TimeRange(start_s=0.0, end_s=1.0),
+            download_id=1,
+        )
+
+        assert item.subtitle_paths == []
+        assert not subtitle.exists(), "subtitle fayli diskda qoldi"
+
+    async def test_failed_trim_keeps_the_subtitle(
+        self, download_service: DownloadService, tmp_path: Path
+    ) -> None:
+        """Kesilmagan video asl bo'yicha ketadi — subtitle hamon to'g'ri."""
+        source = tmp_path / "buzuq.mp4"
+        source.write_bytes(b"bu mp4 emas")
+        subtitle = tmp_path / "buzuq.uz.srt"
+        subtitle.write_text("1\n00:00:00,000 --> 00:00:01,000\nsalom\n")
+
+        [item] = await download_service._trim_all(
+            [replace(_file(source), subtitle_paths=[subtitle])],
+            TimeRange(start_s=9_000.0, end_s=9_100.0),
+            download_id=1,
+        )
+
+        assert item.subtitle_paths == [subtitle]
+        assert subtitle.exists()
 
 
 class TestTrimNeverTouchesTheCache:

@@ -583,6 +583,41 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         choices=QUALITY_CHOICES,
     ),
     _spec(
+        key="downloader.subtitles",
+        type=SettingType.BOOL,
+        default=False,
+        category="downloader",
+        description=(
+            "Video bilan birga subtitle fayli (.srt) yuborilsinmi. "
+            "Manbadagi subtitle olinadi; YouTube'da avtomatik yaratilgani "
+            "ham qabul qilinadi. Kesh hit'da subtitle bo'lmaydi \u2014 u "
+            "videoning o'zi bilan birga saqlanmaydi."
+        ),
+    ),
+    _spec(
+        key="downloader.subtitle_langs",
+        type=SettingType.LIST_STR,
+        default=["uz", "ru", "en"],
+        category="downloader",
+        description=(
+            "Subtitle qaysi tillarda qidiriladi, ustuvorlik tartibida. "
+            "Topilganlarining barchasi yuboriladi."
+        ),
+    ),
+    _spec(
+        key="downloader.playlist_max_items",
+        type=SettingType.INT,
+        default=10,
+        category="downloader",
+        description=(
+            "Playlistdan nechta element yuklanadi. Telegram bitta "
+            "media_group'da 10 tagacha qabul qiladi, ya'ni undan ortig'i "
+            "yuklanib, yuborilmasdan qolardi — disk va vaqt isrofi."
+        ),
+        minimum=1,
+        maximum=10,
+    ),
+    _spec(
         key="downloader.socket_timeout",
         type=SettingType.INT,
         default=30,

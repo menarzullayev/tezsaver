@@ -6,18 +6,23 @@ komponentlar bilan sinaladi.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.config.registry import REGISTRY
 from app.core.errors import (
     DailyLimitReachedError,
     RateLimitedError,
     UnsupportedUrlError,
 )
+from app.handlers.download import MAX_MEDIA_GROUP
 from app.models.media import Download, DownloadStatus
 from app.services.cache_service import CacheService
 from app.services.download_service import DownloadService, Outcome
+from app.services.extractor import Extractor
 from app.services.limit_service import LimitService
 from app.services.settings_service import SettingsService
 from app.services.url_parser import parse
@@ -324,3 +329,27 @@ class TestFileIdMemory:
 
         cached = await cache_service.lookup(parsed.platform, parsed.media_id, "720p")
         assert cached is not None and cached.file_id == "NEW-FILE-ID"
+
+
+class TestPlaylistCap:
+    """Playlist yt-dlp darajasida cheklanadi.
+
+    `noplaylist: False` bo'lgani uchun yt-dlp butun ro'yxatni yuklardi,
+    yuborish esa `MAX_MEDIA_GROUP` (10) da kesilardi — 100 videolik
+    playlistda 90 fayl diskka yozilib hech qayerga ketmasdi.
+    """
+
+    async def test_yt_dlp_options_carry_the_cap(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        await settings_service.set("downloader.playlist_max_items", 4)
+        opts = await Extractor(settings_service, tmp_path).build_options(
+            platform="youtube", quality="720p"
+        )
+        assert opts["playlistend"] == 4, "chegara yt-dlp sozlamasiga yetmadi"
+
+    async def test_cap_is_bounded_by_what_telegram_accepts(self) -> None:
+        """10 dan ortig'i yuborilmaydi, ya'ni yuklash ham shart emas."""
+        spec = REGISTRY["downloader.playlist_max_items"]
+        assert spec.default == 10
+        assert spec.maximum == MAX_MEDIA_GROUP

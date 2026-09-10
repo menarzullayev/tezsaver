@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -119,6 +119,10 @@ class DownloadResult:
     uploader_id: str | None = None
     view_count: int | None = None
     thumbnail_url: str | None = None
+    #: Subtitle fayllari (.srt). Faqat yangi yuklashda bo'ladi: `media_cache`
+    #: video `file_id` sini saqlaydi, subtitle esa keshlanmaydi — kesh hit'ida
+    #: video bir zumda keladi, subtitlesiz.
+    subtitle_paths: list[Path] = field(default_factory=list)
     #: Natija KESHLANMASLIGI kerak. Kesilgan bo'lak faqat shu so'rovga
     #: tegishli: kesh kaliti `(platforma, media_id, sifat)` dan iborat va
     #: oraliqni bilmaydi, ya'ni kesilgan nusxa o'sha kalitni egallab,
@@ -399,6 +403,7 @@ class DownloadService:
                     uploader_id=item.uploader_id,
                     view_count=item.view_count,
                     thumbnail_url=item.thumbnail_url,
+                    subtitle_paths=item.subtitle_paths,
                     cacheable=trim is None,
                 )
                 for index, item in enumerate(downloaded)
@@ -474,7 +479,11 @@ class DownloadService:
                 result.append(item)
                 continue
             item.path.unlink(missing_ok=True)
-            result.append(replace(item, path=path, size=path.stat().st_size))
+            # Subtitle tashlanadi: uning vaqt belgilari asl videoga tegishli,
+            # kesilgan bo'lakda esa hammasi siljigan bo'lardi.
+            for subtitle in item.subtitle_paths:
+                subtitle.unlink(missing_ok=True)
+            result.append(replace(item, path=path, size=path.stat().st_size, subtitle_paths=[]))
         return result
 
     async def remember_file_id(

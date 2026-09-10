@@ -719,3 +719,53 @@ class TestPhotoDetection:
     @pytest.mark.parametrize("ext", ["mp4", "mkv", "mp3"])
     def test_other_extensions_are_not_photos(self, ext: str, tmp_path: Path) -> None:
         assert TestDimensionBackfill._file(tmp_path / f"fayl.{ext}").is_photo is False
+
+
+class TestSubtitles:
+    """`downloader.subtitles` — yozuvni alohida `.srt` qilib olish.
+
+    Standart holatda o'chiq: subtitle har yuklashga qo'shimcha so'rov va
+    fayl qo'shadi, foydalanuvchilarning ko'pchiligiga esa kerak emas.
+    """
+
+    async def test_disabled_by_default_adds_nothing(self, extractor: Extractor) -> None:
+        options = await extractor.build_options(platform="youtube", quality="720p")
+        assert "writesubtitles" not in options
+
+    async def test_enabled_requests_the_configured_languages(
+        self, settings_service: SettingsService, extractor: Extractor
+    ) -> None:
+        await settings_service.set("downloader.subtitles", True)
+        await settings_service.set("downloader.subtitle_langs", ["uz", "ru"])
+        options = await extractor.build_options(platform="youtube", quality="720p")
+        assert options["writesubtitles"] is True
+        assert options["writeautomaticsub"] is True, "avtomatik yozuv ham kerak"
+        assert options["subtitleslangs"] == ["uz", "ru"]
+        assert options["subtitlesformat"] == "srt"
+
+    async def test_probe_never_downloads_subtitles(
+        self, settings_service: SettingsService, extractor: Extractor
+    ) -> None:
+        """Sifat tanlash uchun qilingan so'rov faylga tegmasligi kerak."""
+        await settings_service.set("downloader.subtitles", True)
+        options = await extractor.build_options(platform="youtube", quality="720p", for_probe=True)
+        assert "writesubtitles" not in options
+
+    def test_only_files_that_exist_are_reported(self, tmp_path: Path) -> None:
+        """Manbada til bo'lmasa yt-dlp jimgina o'tkazib yuboradi.
+
+        `requested_subtitles` da yozuv qoladi, fayl esa yozilmaydi — uni
+        yuborishga urinsak `FSInputFile` yiqilardi.
+        """
+        real = tmp_path / "video.uz.srt"
+        real.write_text("1\n00:00:00,000 --> 00:00:01,000\nsalom\n")
+        raw: dict[str, Any] = {
+            "requested_subtitles": {
+                "uz": {"filepath": str(real)},
+                "ru": {"filepath": str(tmp_path / "video.ru.srt")},
+            }
+        }
+        assert Extractor._resolve_subtitles(raw) == [real]
+
+    def test_missing_key_is_not_an_error(self) -> None:
+        assert Extractor._resolve_subtitles({}) == []
