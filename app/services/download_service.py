@@ -41,6 +41,11 @@ from app.services.settings_service import SettingsService
 from app.services.time_range import TimeRange
 from app.services.url_parser import ParsedUrl
 
+#: `history()` takrorlarni Python'da yig'adi, shuning uchun bazadan
+#: kerakligidan shuncha barobar ko'p qator so'raladi. Yetmasa oyna
+#: ikkilantiriladi — ya'ni bu qiymat faqat odatdagi holatni tezlashtiradi.
+_HISTORY_OVERFETCH = 4
+
 
 class Outcome(StrEnum):
     """Tayyorgarlik bosqichining natijasi."""
@@ -551,32 +556,55 @@ class DownloadService:
         tarixda uni ikki marta ko'rardi — ro'yxat foydali bo'lish o'rniga
         takrorga to'lardi. Eng yangi yozuv qoladi: qayta yuklash tugmasi
         o'sha yozuvga ishora qiladi.
+
+        **Takrorlar bazada emas, shu yerda yig'iladi.** Ilgari bu
+        `GROUP BY platform, media_id, quality` bilan qilinardi va vaqtinchalik
+        jadval bilan filesort talab qilardi: 100 000 yuklashli foydalanuvchida
+        `EXPLAIN` `type=ALL` berardi va sahifa **608 ms** ochilardi
+        (2026-09-10, miqyos.md). Indeks bo'yicha o'qib Python'da yig'ish
+        `ix_downloads_user_created` ni to'liq ishlatadi.
+
+        Takrorlar sahifani kamaytirmasligi uchun kerakligidan ko'proq qator
+        so'raladi; yetmasa oyna ikkilantiriladi.
         """
         page_size = limit or await self._settings.get_int("ui.history_page_size")
-        newest = (
-            select(func.max(Download.id).label("id"))
-            .where(
-                Download.user_id == user_db_id,
-                Download.status == DownloadStatus.DONE,
-            )
-            .group_by(Download.platform, Download.media_id, Download.quality)
-            .subquery()
-        )
+        need = max(0, offset) + page_size
+        fetch = need * _HISTORY_OVERFETCH
+        seen: set[tuple[str, str, str]] = set()
+        picked: list[Download] = []
+
         async with self._session_factory() as session:
-            rows = (
-                (
-                    await session.execute(
-                        select(Download)
-                        .join(newest, Download.id == newest.c.id)
-                        .order_by(Download.created_at.desc())
-                        .offset(max(0, offset))
-                        .limit(page_size)
+            while True:
+                rows = (
+                    (
+                        await session.execute(
+                            select(Download)
+                            .where(
+                                Download.user_id == user_db_id,
+                                Download.status == DownloadStatus.DONE,
+                            )
+                            .order_by(Download.created_at.desc(), Download.id.desc())
+                            .limit(fetch)
+                        )
                     )
+                    .scalars()
+                    .all()
                 )
-                .scalars()
-                .all()
-            )
-        return list(rows)
+                seen.clear()
+                picked.clear()
+                for row in rows:
+                    key = (row.platform, row.media_id, row.quality)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    picked.append(row)
+                    if len(picked) >= need:
+                        break
+                # Sahifa to'ldi, yoki bazada boshqa yozuv qolmadi.
+                if len(picked) >= need or len(rows) < fetch:
+                    break
+                fetch *= 2
+        return picked[max(0, offset) :]
 
     async def download_by_id(self, download_id: int, *, user_db_id: int) -> Download | None:
         """Yozuvni identifikator bo'yicha qaytaradi, faqat egasiga.

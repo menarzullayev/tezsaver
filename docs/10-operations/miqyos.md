@@ -295,18 +295,38 @@ vaqt 6 → 7 s.
 Redis 2M kalitda 218 MB → 10M kalitda ~1 088 MB. Tezlik miqyosdan
 ta'sirlanmaydi.
 
-**`history()` — 500 barobarlik imkoniyat.** Og'ir foydalanuvchida
-(100 000 yuklash):
+**Topilgan nuqson — `history()` `GROUP BY` bilan ishlardi.** Og'ir
+foydalanuvchida (100 000 yuklash):
 
 | yo'l | vaqt |
 | --- | --- |
-| hozirgi: `GROUP BY` + `offset 0` | 608.6 ms |
-| hozirgi: `GROUP BY` + `offset 5000` | 594.4 ms |
-| keyset (`id < kursor`, `GROUP BY`siz) | **1.2 ms** |
+| `GROUP BY` + `offset 0` | 608.6 ms |
+| `GROUP BY` + `offset 5000` | 594.4 ms |
+| keyset, `GROUP BY`siz | 1.2 ms |
 
-Farq bepul emas: `GROUP BY` takrorlarni yig'adi (bir video ikki marta
-yuklansa tarixda bir marta ko'rinadi), keyset uni yo'qotadi. Bu UX
-qarori — ochiq band.
+`GROUP BY platform, media_id, quality` takrorlarni yig'ish uchun kerak
+edi (bir video ikki marta yuklansa tarixda bir marta ko'rinsin), lekin u
+vaqtinchalik jadval va filesort talab qilardi — `EXPLAIN` `type=ALL`.
+
+**Gibrid yechim tanlandi:** indeks bo'yicha o'qish
+(`ix_downloads_user_created`, backward index scan) va takrorlarni
+Python'da yig'ish. Sahifa to'lmasa oyna ikkilantiriladi
+(`_HISTORY_OVERFETCH`). Natija:
+
+| | Oldin | Keyin |
+| --- | --- | --- |
+| oddiy foydalanuvchi | 1.4 ms | **0.61 ms** |
+| og'ir — 1-sahifa | 608.6 ms | **0.95 ms** |
+| og'ir — `offset 5000` | 594.4 ms | 296 ms |
+
+Takror yig'ish saqlanib qoldi (50 qator → 50 noyob kalit).
+
+O'lchov paytida bir chalg'ituvchi raqam chiqdi: birinchi chaqiruv 13.4 ms
+ko'rsatdi. Sabab `history()` emas, `SettingsService` ning birinchi
+yuklanishi edi — sozlama keshi isigach 0.61 ms.
+
+`history_count()` hali ham `GROUP BY` qiladi (306 ms og'ir
+foydalanuvchida) — ochiq band.
 
 **Topilgan nuqson — `purge_expired` mezoni.** U `created_at` bo'yicha
 o'chirardi, indeks esa `last_used_at` da. `EXPLAIN` `type=ALL` berardi
@@ -365,9 +385,8 @@ alohida o'lchandi, tarmoq qismi esa taqlid qilindi.
 - `MESSAGES_PER_SECOND` sozlamaga chiqarilmagan va
   `ads.allow_paid_broadcast` ga bog'lanmagan: hozir uni yoqish pul
   sarflaydi, tezlik bermaydi.
-- `history()` og'ir foydalanuvchida 608 ms. Keyset 1.2 ms beradi (500
-  barobar), lekin `GROUP BY` bilan keladigan takror yig'ishni yo'qotadi
-  — bu UX qarori.
+- `history_count()` og'ir foydalanuvchida 306 ms — u hali ham
+  `GROUP BY` qiladi. Har sahifada `history()` bilan birga chaqiriladi.
 - Kesh tozalash 100M yozuvda birinchi marta ~80 daqiqa oladi. Indeks
   qo'shildi, lekin u faqat 1.5 barobar berdi: qolgani `DELETE` ning
   fizik narxi.
