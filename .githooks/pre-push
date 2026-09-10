@@ -66,11 +66,20 @@ echo "pre-push: darvozalar ishlamoqda…"
 # keladi. Gigiyena, aniq muammoning yechimi emas.
 #
 # 2026-09-09 da kuzatilgani: agar OLDINGI pytest jarayoni osilib qolgan
-# bo'lsa, keyingi ishga tushish umuman chiqish bermay qotadi. `kill -9`
-# bilan tozalangach hook birinchi urinishda o'tdi. Birinchisi nega
-# qotgani ANIQLANMADI — testlar haqiqiy Redis'ni (db 15) baham ko'radi,
-# lekin bu faraz tekshirilmagan. Push tushunarsiz yiqilsa, avval
-# `pgrep -af pytest` ga qarang.
-"$PY/pytest" -q -n 4 < /dev/null || fail "pytest"
+# bo'lsa, keyingi ishga tushish umuman chiqish bermay qotadi.
+#
+# 2026-09-10 da sabab TASDIQLANDI (faraz to'g'ri chiqdi): `conftest.py`
+# Redis bazasi uchun mashina bo'ylab yagona `flock` oladi
+# (`/tmp/tezsaver-pytest-redis-15.lock`), ya'ni qulfni ushlab qotgan
+# jarayon QOLGAN HAMMASINI — CI runner'ining ishchisini ham — navbatga
+# tizadi. O'sha kuni CI shu sababdan 1.5 soat "queued" turdi.
+#
+# Tashxis: `cat /proc/<pid>/wchan`. `locks_lock_inode_wait` = qulfni
+# kutyapti (aybdor emas), `ep_poll` = qulfni ushlab turgan aybdor.
+# Ro'yxat: `pgrep -af pytest`.
+#
+# `--cov-fail-under` SHU YERDA ham bo'lishi kerak: u faqat CI'da turgani
+# uchun master 2026-09-10 da yarim kun qizil ketdi va hech kim sezmadi.
+"$PY/pytest" -q -n 4 --cov=app --cov-fail-under=85 < /dev/null || fail "pytest"
 
 echo "pre-push: ✔ hammasi o'tdi."

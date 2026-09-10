@@ -97,7 +97,7 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 | Panel raqamlari oldindan hisoblanadi (`stats_snapshot`)            |                                               |
 | Kampaniya sweep taymeri (rejalashtirilgan, takroriy, API, trigger) |                                               |
 | Sog'liq taymeri: Telegram/MySQL/Redis/disk, har 10 daqiqa          |                                               |
-| 16 toifadagi 1386 test (qamrov 85%)                                |                                               |
+| 16 toifadagi 1404 test (qamrov 85.0%)                                |                                               |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 
@@ -150,8 +150,12 @@ ruff format .        # formatlash
 ruff check --fix .   # linting
 mypy                 # tip tekshiruvi (qat'iy: disallow_untyped_defs)
 vulture app/ tests/vulture_whitelist.py --min-confidence 60   # chaqirilmagan kod
-pytest -q            # testlar (sekinlari o'tkazib yuboriladi)
+pytest -q --cov=app --cov-fail-under=85   # testlar + qamrov darvozasi
 ```
+
+Qamrov darvozasi **CI'da ham, hook'da ham** bir xil. Ilgari u faqat
+CI'da edi va 2026-09-10 da master yarim kun qizil ketdi: lokal
+`pytest -q` yashil, CI esa 83.72% deb yiqilardi.
 
 Bularni eslab qolish shart emas: `.githooks/pre-push` push'dan oldin
 o'zi ishlatadi va yiqilsa push'ni to'xtatadi. Bir marta yoqiladi:
