@@ -30,6 +30,7 @@ from aiogram.types import (
     InputPaidMediaVideo,
     Message,
     PaidMediaPurchased,
+    PhotoSize,
     ReactionTypeEmoji,
     Video,
 )
@@ -1439,11 +1440,11 @@ async def _send_single(
     path = Path(item.file_path)
     upload = FSInputFile(path, filename=path.name)
 
-    media: Audio | Video | None
+    media: Audio | PhotoSize | Video | None
     if item.media_type == "photo":
         # Rasm `video` sifatida ketsa Telegram uni 0 soniyalik klip qilib
         # ko'rsatadi — Pinterest pinida aynan shunday bo'lgan.
-        await _send_with_effect(
+        sent = await _send_with_effect(
             lambda effect: bot.send_photo(
                 chat_id=chat_id,
                 photo=upload,
@@ -1455,9 +1456,13 @@ async def _send_single(
             effect_id=effect_id,
             attempts=attempts,
         )
-        return False
-
-    if item.media_type == "audio":
+        # `Message.photo` — o'lchamlar RO'YXATI, bitta obyekt emas; keshga eng
+        # kattasi yoziladi. Ilgari bu shox natijani umuman qaytarmasdi va
+        # `return` bilan chiqib ketardi: rasm hech qachon keshlanmagan (har
+        # so'rovda CDN'dan qayta yuklangan) va fayl diskda qolgan —
+        # vaqtinchalik fayl supurgichi uni soatlardan keyin topardi.
+        media = sent.photo[-1] if sent.photo else None
+    elif item.media_type == "audio":
         sent = await _send_with_effect(
             lambda effect: bot.send_audio(
                 chat_id=chat_id,
@@ -1477,7 +1482,7 @@ async def _send_single(
             attempts=attempts,
         )
         media = sent.audio
-    else:
+    else:  # video
         sent = await _send_with_effect(
             lambda effect: bot.send_video(
                 chat_id=chat_id,

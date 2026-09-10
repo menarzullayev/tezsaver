@@ -554,6 +554,25 @@ def _message_result(
             "file_unique_id": secrets.token_hex(6),
             "duration": 213,
         }
+    if method == "sendPhoto":
+        # Telegram RO'YXAT qaytaradi — har o'lcham uchun bitta yozuv, oxirgisi
+        # eng kattasi. Bu yerda ham shunday: bitta obyekt qaytarilsa kod
+        # `sent.photo[-1]` ni topa olmasdi va nuqson testdan o'tib ketardi.
+        unique = secrets.token_hex(6)
+        message["photo"] = [
+            {
+                "file_id": f"photo-small-{unique}",
+                "file_unique_id": f"s{unique}",
+                "width": 90,
+                "height": 90,
+            },
+            {
+                "file_id": f"photo-{unique}",
+                "file_unique_id": unique,
+                "width": 1280,
+                "height": 1280,
+            },
+        ]
     return message
 
 

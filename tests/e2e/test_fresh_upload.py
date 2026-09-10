@@ -1,0 +1,162 @@
+"""Keshsiz yuklashda faylni Telegram'ga yuborish.
+
+Kesh hit'i (`file_id`) keng sinalgan, DISKDAN yuborish esa yo'q edi —
+holbuki har yangi media aynan shu yo'ldan o'tadi. Uchta tur uchtaga
+ajraladi: rasm `sendPhoto`, audio `sendAudio`, qolgani `sendVideo`.
+Rasm `sendVideo` bilan ketsa Telegram uni 0 soniyalik klip qilib
+ko'rsatadi — Pinterest pinida aynan shunday bo'lgan.
+"""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+import pytest
+from aiogram import Bot
+
+from app.core.container import Container
+from app.handlers.download import send_batch
+from app.i18n.translator import BoundTranslator, Translator
+from app.services.download_service import DownloadBatch, DownloadResult
+from app.services.url_parser import parse
+from tests.support.telegram_server import TelegramState
+
+pytestmark = [pytest.mark.e2e, pytest.mark.requires_redis]
+
+USER = 982_500
+LINK = "https://www.youtube.com/watch?v=FreshUpload1"
+
+
+def _batch(path: Path, media_type: str, *, cover: Path | None = None) -> DownloadBatch:
+    return DownloadBatch(
+        download_id=1,
+        from_cache=False,
+        items=[
+            DownloadResult(
+                download_id=1,
+                from_cache=False,
+                file_id=None,
+                file_path=path,
+                title="Yangi media",
+                size=path.stat().st_size,
+                duration_s=10,
+                media_type=media_type,
+                uploader="Muallif",
+                cover_path=cover,
+            )
+        ],
+    )
+
+
+async def _send(bot: Bot, container: Container, batch: DownloadBatch) -> None:
+    await send_batch(
+        bot=bot,
+        chat_id=USER,
+        notice_message_id=None,
+        container=container,
+        t=BoundTranslator(Translator(container.settings), "uz"),
+        batch=batch,
+        parsed=parse(LINK),
+        quality="720p",
+    )
+
+
+class TestFreshUpload:
+    async def test_photo_goes_out_as_a_photo(
+        self, bot: Bot, container: Container, telegram_state: TelegramState, tmp_path: Path
+    ) -> None:
+        photo = tmp_path / "pin.jpg"
+        photo.write_bytes(b"\xff\xd8\xff\xe0" + b"0" * 200)
+
+        await _send(bot, container, _batch(photo, "photo"))
+
+        assert [m.method for m in telegram_state.sent if m.method.startswith("send")] == [
+            "sendPhoto"
+        ]
+        assert not photo.exists(), "yuborilgan fayl diskda qoldi"
+        cached = await container.cache.lookup(
+            platform="youtube", media_id="FreshUpload1", quality="720p"
+        )
+        assert cached is not None, "rasm keshlanmadi — har so'rovda qayta yuklanardi"
+
+    async def test_audio_goes_out_as_audio_and_is_cached(
+        self, bot: Bot, container: Container, telegram_state: TelegramState, tmp_path: Path
+    ) -> None:
+        song = tmp_path / "qo'shiq.mp3"
+        song.write_bytes(b"ID3" + b"0" * 500)
+
+        await _send(bot, container, _batch(song, "audio"))
+
+        audios = [m for m in telegram_state.sent if m.method == "sendAudio"]
+        assert audios, [m.method for m in telegram_state.sent]
+        assert audios[0].payload.get("performer") == "Muallif"
+        cached = await container.cache.lookup(
+            platform="youtube", media_id="FreshUpload1", quality="720p"
+        )
+        assert cached is not None, "yangi audio keshlanmadi"
+
+    async def test_video_cover_is_attached(
+        self,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+        sample_video: Path,
+        tmp_path: Path,
+    ) -> None:
+        """Muqova yuklab olingan bo'lsa u ham ketishi kerak — aks holda bekorga yuklangan."""
+        video = tmp_path / "kino.mp4"
+        shutil.copy(sample_video, video)
+        cover = tmp_path / "kino.jpg"
+        cover.write_bytes(b"\xff\xd8\xff\xe0" + b"0" * 200)
+
+        await _send(bot, container, _batch(video, "video", cover=cover))
+
+        assert [m for m in telegram_state.sent if m.method == "sendVideo"]
+        assert not cover.exists(), "muqova diskda qoldi"
+
+
+class TestFreshCarousel:
+    """Karusel diskdan yuborilganda HAR element alohida keshlanishi kerak.
+
+    Kesh kaliti `item_index` ni ham o'z ichiga oladi: usiz ikkinchi
+    element birinchisining o'rnini egallardi va keyingi so'rovda albom
+    bitta rasmdan iborat bo'lib qolardi.
+    """
+
+    async def test_every_item_is_cached_with_its_index(
+        self, bot: Bot, container: Container, telegram_state: TelegramState, tmp_path: Path
+    ) -> None:
+        first = tmp_path / "1.mp4"
+        first.write_bytes(b"video" * 40)
+        second = tmp_path / "2.jpg"
+        second.write_bytes(b"\xff\xd8\xff\xe0" + b"0" * 200)
+
+        batch = DownloadBatch(
+            download_id=2,
+            from_cache=False,
+            items=[
+                DownloadResult(
+                    download_id=2,
+                    from_cache=False,
+                    file_id=None,
+                    file_path=path,
+                    title="Albom",
+                    size=path.stat().st_size,
+                    duration_s=None,
+                    media_type=kind,
+                    item_index=index,
+                )
+                for index, (path, kind) in enumerate(((first, "video"), (second, "photo")))
+            ],
+        )
+
+        await _send(bot, container, batch)
+
+        assert [m for m in telegram_state.sent if m.method == "sendMediaGroup"]
+        cached = await container.cache.lookup_group(
+            platform="youtube", media_id="FreshUpload1", quality="720p"
+        )
+        assert len(cached) == 2, f"har element keshlanmadi: {cached}"
+        assert [row.item_index for row in cached] == [0, 1]
+        assert not first.exists() and not second.exists(), "fayllar diskda qoldi"
