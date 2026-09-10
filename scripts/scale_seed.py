@@ -3,7 +3,7 @@
 Ishlatish:
     sudo mysql -e "CREATE DATABASE tezsaver_scale CHARACTER SET utf8mb4;
                    GRANT ALL ON tezsaver_scale.* TO 'tezsaver'@'localhost';"
-    DB_URL=...tezsaver_scale DB_SYNC_URL=...tezsaver_scale alembic upgrade head
+    DB_URL=...tezsaver_scale alembic upgrade head   # Alembic FAQAT DB_URL ni o'qiydi
     python scripts/scale_seed.py 10000000 30000000    # foydalanuvchi, yuklash
 
 To'liq nishon (10M foydalanuvchi + 100M noyob fayl) bu mashinaga

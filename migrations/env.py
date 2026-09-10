@@ -26,7 +26,14 @@ target_metadata = Base.metadata
 
 
 def _database_url() -> str:
-    """`.env` dagi asinxron ulanish URL'i."""
+    """`.env` dagi asinxron ulanish URL'i.
+
+    **`DB_URL`, `DB_SYNC_URL` emas.** Nom chalg'itadi: `DB_SYNC_URL`
+    Alembic uchundek ko'rinadi, lekin uni faqat `deploy/` dagi qobiq
+    skriptlari o'qiydi. Boshqa bazaga yo'naltirish uchun `DB_URL` ni
+    bering — `DB_SYNC_URL` ni o'zgartirish JIMGINA e'tiborsiz qoladi va
+    migratsiya ishlab chiqarish bazasiga tushadi.
+    """
     return BootstrapSettings().DB_URL
 
 
