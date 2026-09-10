@@ -142,9 +142,19 @@ qaytarib nusxalash tugmasi ortiqcha.
 ### Ehtiyotkorlik talab qiladiganlar
 
 **Mehmon rejimi (10.0).** Bot a'zo bo'lmagan chatda javob bera oladi —
-viral tarqalish uchun kuchli. Lekin gate modeliga zid: guruhda bepul
-yuklab beradigan bot homiy kanaliga obunani majburlay olmaydi. Daromad
-modeliga ta'sirini alohida o'ylash kerak (ADR mavzusi).
+viral tarqalish uchun kuchli.
+
+Tekshirildi: bayroqlar **allaqachon yoqilgan** (`getMe` →
+`supports_guest_queries: True`, `can_join_groups: True`), va gate
+texnik jihatdan guruhda ham ishlaydi, chunki u
+`DownloadService.execute()` ichida majburlanadi, handler'da emas.
+Ochiq savol — konversiya: guruh oqimida "obuna bo'ling" ekrani shaxsiy
+chatdagidek ishlaydimi. O'lchanmagan. ADR-022 ga qarang.
+
+Shu tekshiruvda nomuvofiqlik ham chiqdi: `can_read_all_group_messages:
+True`, ya'ni **maxfiylik rejimi o'chiq** — bot guruhdagi har bir
+xabarni oladi, garchi faqat `/dl` ga javob bersa ham. Uni @BotFather'da
+yoqish kerak; Bot API'da metod yo'q.
 
 **`createChatSubscriptionInviteLink` (7.9).** Kanalga Stars bilan
 takrorlanuvchi obuna. TezSaver'ning homiy modeliga to'g'ridan-to'g'ri

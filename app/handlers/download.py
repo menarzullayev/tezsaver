@@ -111,9 +111,17 @@ async def handle_dl_command(
 ) -> None:
     """Guruhda havolani faqat `/dl` buyrug'i orqali qabul qiladi.
 
-    Maxfiylik rejimi yoqiq qoladi: bot guruhdagi barcha xabarlarni ko'rmaydi,
-    spam yo'q. Shaxsiy chatda ham ishlaydi — havolani buyruq bilan yuborish
-    mumkin.
+    Guruhdagi oddiy havolaga javob berilmaydi: `handle_link` faqat
+    `ChatType.PRIVATE` da ro'yxatga olingan. Shaxsiy chatda ham ishlaydi —
+    havolani buyruq bilan yuborish mumkin.
+
+    Gate va kunlik limit shu yo'lda ham qo'llanadi: ular
+    `DownloadService.execute()` ichida, ya'ni handler'dan qat'i nazar.
+
+    **Eslatma.** 2026-09-10 da `getMe` `can_read_all_group_messages: True`
+    qaytardi — maxfiylik rejimi @BotFather'da O'CHIQ. Ya'ni bot guruhdagi
+    har bir xabarni oladi, garchi faqat `/dl` ga javob bersa ham. Buni
+    yoqish uchun Bot API'da metod yo'q, faqat @BotFather (ADR-022).
     """
     payload = (command.args or "").strip()
     urls = url_parser.find_urls(payload) if payload else []

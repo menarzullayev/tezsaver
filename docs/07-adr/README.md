@@ -273,22 +273,22 @@ tashlasa, TezSaver uni qo'shilmasdan yuklab bera oladi.
 Bu tarqalish uchun kuchli kanal: bot bitta guruhda ishlatilsa, uni
 o'nlab odam ko'radi va shaxsiy chatga o'tadi.
 
-**Muammo — daromad modeliga zid.** ADR-002 bo'yicha daromad homiy kanal
-slotlarini sotishdan keladi, va gate shu modelning ishlash mexanizmi:
-bepul foydalanuvchi homiy kanaliga obuna bo'ladi yoki PRO oladi.
+**Gate texnik jihatdan ishlaydi.** 2026-09-10 da tekshirildi: gate
+`DownloadService.execute()` ichida majburlanadi (`download_service.py`),
+handler'da emas. Ya'ni so'rov qaysi yo'ldan kelmasin — shaxsiy chat,
+guruhdagi `/dl`, mehmon so'rovi — gate baribir qo'llanadi va u xabar
+yozgan **odamga** tegishli (`user.tg_id`), guruhga emas. Kunlik limit
+ham shunday.
 
-Guruhda bu ishlamaydi:
+**Haqiqiy muammo — konversiya, texnika emas.** Guruhda gate ekrani
+ko'rinadi, lekin u yerda obuna bo'lish tajribasi boshqacha: odam guruh
+oqimida "obuna bo'ling" xabarini oladi, tugma bosadi, kanalga o'tadi va
+guruhga qaytadi. Shaxsiy chatdagi oqimga qaraganda tashlab ketish
+ehtimoli yuqori — va bu o'lchanmagan.
 
-* gate ekrani guruh uchun ma'nosiz — kim obuna bo'lishi kerak, xabar
-  yozgan odammi yoki guruhning barcha a'zosimi?
-* obunani tekshirish har javobda `getChatMember` talab qiladi — guruhda
-  bu FLOOD_WAIT ga olib keladi (o'lchangan: 5 ta ketma-ket so'rovdan
-  keyin 168 s);
-* kunlik limit kimga qo'yiladi — yozgan odamgami yoki guruhgami?
-
-Ya'ni mehmon rejimi **gate'siz bepul yuklash** degani. U holda homiyga
-sotiladigan auditoriya kichrayadi: guruhda foydalanadigan odam shaxsiy
-chatga umuman kelmasligi mumkin.
+Ikkinchi savol — auditoriya. Guruhda ishlatadigan odam shaxsiy chatga
+umuman kelmasligi mumkin; u holda homiyga sotiladigan "bot
+foydalanuvchisi" soni guruh trafigidan o'smaydi.
 
 **Ko'rib chiqilgan variantlar.**
 
@@ -307,5 +307,26 @@ o'tish ehtimoli. Bu o'lchanmagan va taxmin qilib bo'lmaydi — sinov
 kerak: mehmon rejimini bitta sinov guruhida yoqib, konversiyani
 kuzatish.
 
-**Hozircha:** yoqilmaydi. `docs/08-technical-spec/bot-api-imkoniyatlari.md`
-da imkoniyat sifatida qayd etilgan.
+**Diqqat — bayroqlar allaqachon yoqilgan.** `getMe` 2026-09-10 da
+shuni qaytardi:
+
+```
+can_join_groups: True
+supports_guest_queries: True
+can_read_all_group_messages: True
+```
+
+Ya'ni bot guruhga qo'shila oladi va mehmon so'rovlarini qabul qiladi.
+Kod bunga qisman tayyor: `handle_link` faqat `ChatType.PRIVATE` da
+ro'yxatga olingan, ya'ni guruhdagi oddiy havolaga javob bermaydi;
+`/dl` esa **ataylab** guruhda ham ishlaydi (`handle_dl_command`).
+
+Uchinchi bayroq esa nomuvofiqlik: `handle_dl_command` docstring'i
+"maxfiylik rejimi yoqiq qoladi" deydi, lekin
+`can_read_all_group_messages: True` — u **o'chiq**. Bot guruhdagi har
+bir xabarni oladi (ishlatmasa ham). Buni @BotFather'dan yoqish kerak —
+Bot API'da metod yo'q.
+
+**Hozircha:** mehmon rejimi bo'yicha maxsus kod yozilmaydi.
+`docs/08-technical-spec/bot-api-imkoniyatlari.md` da imkoniyat sifatida
+qayd etilgan.
