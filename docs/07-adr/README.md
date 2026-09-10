@@ -25,6 +25,7 @@ Qarorlar 2026-09-04 dagi sessiyada qabul qilindi.
 | 019 | Admin: v1 Telegram bot, v2 web | ✅ qabul qilindi |
 | 020 | 7 platforma rasmiy va'da bilan | ✅ e'tiroz bildirildi, **bekor qilindi** |
 | 021 | "Fayl sifatida yuborish" v1 ga kirmaydi | ❌ **rad etildi** 2026-09-08 |
+| 022 | Mehmon rejimi (Bot API 10.0) — guruhlarda ishlash | 🔵 **ochiq**, 2026-09-10 |
 
 ---
 
@@ -259,3 +260,52 @@ manbadan **to'liq qayta yuklash va qayta yuborish** degani.
 **Qayd etilgan risk.** Bu imkoniyat ba'zi raqobatchilarda bor. Foydalanuvchi
 so'rovi kelsa qaror qayta ko'riladi — lekin narx yuqoridagi o'lchovga
 tayanadi, qaytadan tekshirish shart emas.
+
+## ADR-022 — Mehmon rejimi: guruhlarda ishlash gate modeliga zid
+
+**Holat:** ochiq. Qaror qabul qilinmagan — savdo tomonini hisoblash kerak.
+
+**Kontekst.** Bot API 10.0 (2026-05-08) **mehmon rejimini** qo'shdi: bot
+o'zi a'zo bo'lmagan chatda xabar olishi va javob berishi mumkin
+(`supports_guest_queries`, `getMe` da qaytadi). Guruhda kimdir havola
+tashlasa, TezSaver uni qo'shilmasdan yuklab bera oladi.
+
+Bu tarqalish uchun kuchli kanal: bot bitta guruhda ishlatilsa, uni
+o'nlab odam ko'radi va shaxsiy chatga o'tadi.
+
+**Muammo — daromad modeliga zid.** ADR-002 bo'yicha daromad homiy kanal
+slotlarini sotishdan keladi, va gate shu modelning ishlash mexanizmi:
+bepul foydalanuvchi homiy kanaliga obuna bo'ladi yoki PRO oladi.
+
+Guruhda bu ishlamaydi:
+
+* gate ekrani guruh uchun ma'nosiz — kim obuna bo'lishi kerak, xabar
+  yozgan odammi yoki guruhning barcha a'zosimi?
+* obunani tekshirish har javobda `getChatMember` talab qiladi — guruhda
+  bu FLOOD_WAIT ga olib keladi (o'lchangan: 5 ta ketma-ket so'rovdan
+  keyin 168 s);
+* kunlik limit kimga qo'yiladi — yozgan odamgami yoki guruhgami?
+
+Ya'ni mehmon rejimi **gate'siz bepul yuklash** degani. U holda homiyga
+sotiladigan auditoriya kichrayadi: guruhda foydalanadigan odam shaxsiy
+chatga umuman kelmasligi mumkin.
+
+**Ko'rib chiqilgan variantlar.**
+
+1. **Guruhda gate'siz, bepul.** Tarqalish maksimal, homiy auditoriyasi
+   yo'qoladi. Faqat brend uchun ishlaydi.
+2. **Guruhda faqat PRO foydalanuvchilarga.** Gate saqlanadi, lekin
+   guruhda "sizda PRO yo'q" javobi shovqin bo'ladi.
+3. **Guruhda kesh hit'lar bepul, yangi yuklash shaxsiy chatda.** Kesh
+   arzon (1.2 ms, tarmoq yo'q), ya'ni bepul berish xarajat emas. Yangi
+   yuklash uchun bot shaxsiy chatga havola beradi — o'sha yerda gate
+   ishlaydi. Tarqalish ham, daromad ham saqlanadi.
+4. **Umuman yoqmaslik.**
+
+**Nima kerak qarorga.** Guruhdan kelgan foydalanuvchi shaxsiy chatga
+o'tish ehtimoli. Bu o'lchanmagan va taxmin qilib bo'lmaydi — sinov
+kerak: mehmon rejimini bitta sinov guruhida yoqib, konversiyani
+kuzatish.
+
+**Hozircha:** yoqilmaydi. `docs/08-technical-spec/bot-api-imkoniyatlari.md`
+da imkoniyat sifatida qayd etilgan.

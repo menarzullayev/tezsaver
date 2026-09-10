@@ -276,9 +276,27 @@ async def _working_indicator(
     """
     interval = await container.settings.get_int("ui.progress_interval_seconds")
     step = await container.settings.get_int("ui.progress_step_percent")
+    use_draft = await container.settings.get_bool("ui.progress_draft")
     if interval <= 0 or notice.bot is None:
         yield
         return
+
+    async def show(percent: int) -> None:
+        """Foizni ko'rsatadi — draft orqali yoki xabarni tahrirlab.
+
+        `sendMessageDraft` (Bot API 9.5) native "yozmoqda" pufagida
+        animatsiya beradi: chat tarixiga tushmaydi va `editMessageText`
+        chegarasiga urilmaydi. Draft yiqilsa (eski server, tarmoq) xabar
+        tahririga qaytiladi — foiz ko'rsatilmay qolgandan yaxshiroq.
+        """
+        text = t("download.working_percent", percent=percent)
+        if use_draft:
+            with suppress(TelegramAPIError):
+                await notice.bot.send_message_draft(  # type: ignore[union-attr]
+                    chat_id=notice.chat.id, draft_id=notice.message_id, text=text
+                )
+                return
+        await _set_notice(notice, text)
 
     async def pulse() -> None:
         shown = 0
@@ -291,7 +309,7 @@ async def _working_indicator(
                 current = int(progress.percent)
                 if current >= shown + step:
                     shown = current - current % step
-                    await _set_notice(notice, t("download.working_percent", percent=shown))
+                    await show(shown)
             await asyncio.sleep(interval)
 
     task = asyncio.create_task(pulse())

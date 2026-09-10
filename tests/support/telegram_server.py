@@ -373,6 +373,7 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
         case (
             "answerCallbackQuery"
             | "sendChatAction"
+            | "sendMessageDraft"
             | "deleteMessage"
             | "answerInlineQuery"
             | "setMyDefaultAdministratorRights"

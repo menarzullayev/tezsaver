@@ -10,7 +10,7 @@ yt-dlp[curl-cffi] + FFmpeg, pydantic-settings, loguru.
 ## Eng muhim tamoyil: sozlamalar kodda emas
 
 `.env` da **faqat** bazaga va Redis'ga yetib borish uchun kerak bo'lgan 17 ta
-qiymat bor. Qolgan **80 ta** tunable qiymat `app/config/registry.py` da
+qiymat bor. Qolgan **81 ta** tunable qiymat `app/config/registry.py` da
 e'lon qilinadi, `settings` jadvalida saqlanadi va admin panel orqali ish
 vaqtida o'zgartiriladi — botni qayta ishga tushirmasdan.
 
@@ -71,7 +71,7 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 
 | Tayyor                                                             | Hali yo'q                                     |
 | ------------------------------------------------------------------ | --------------------------------------------- |
-| Dinamik sozlamalar — 80 ta, admin panel bilan                      | Tashqi to'lov sahifasi (Click/Payme callback) |
+| Dinamik sozlamalar — 81 ta, admin panel bilan                      | Tashqi to'lov sahifasi (Click/Payme callback) |
 | 16 ta ORM jadvali + Alembic migratsiyalari                         | Mini App (v2 rejasida)                        |
 | `file_id` keshi, limitlar, homiy gate                              | Mijoz self-service kabineti (v2)              |
 | Havola tahlili (7 platforma), yt-dlp                               |                                               |
@@ -95,7 +95,7 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 | Panel raqamlari oldindan hisoblanadi (`stats_snapshot`)            |                                               |
 | Kampaniya sweep taymeri (rejalashtirilgan, takroriy, API, trigger) |                                               |
 | Sog'liq taymeri: Telegram/MySQL/Redis/disk, har 10 daqiqa          |                                               |
-| 16 toifadagi 1368 test (qamrov 85%)                                |                                               |
+| 16 toifadagi 1370 test (qamrov 85%)                                |                                               |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 
@@ -110,13 +110,18 @@ pytest -q --collect-only | tail -1                                           # t
 ## Rejalashtirish uchun manbalar
 
 - [`docs/`](docs/) — 11 bosqichli hujjatlar (`01-vision` … `11-launch`)
-- [`docs/07-adr/`](docs/07-adr/) — **21 ta qaror**, ularning beshtasida qayd
+- [`docs/07-adr/`](docs/07-adr/) — **22 ta qaror**, ularning beshtasida qayd
   etilgan risk bor. Yangi qatlam yozishdan oldin o'qing.
 - [`docs/10-operations/miqyos.md`](docs/10-operations/miqyos.md) — **10M
   foydalanuvchi va 30M yuklashda** o'lchangan raqamlar, topilgan
   cheklovlar va ochiq bandlar. Yangi og'ir so'rov yozishdan oldin o'qing:
   u yerda `EXISTS` nega yordam bermagani va indeks qachon zarar
   keltirgani yozilgan.
+- [`docs/08-technical-spec/bot-api-imkoniyatlari.md`](docs/08-technical-spec/bot-api-imkoniyatlari.md)
+  — Bot API tarixi (2015–2026), loyihada nima ishlatilgani va
+  ishlatilmagani. **Bot API haqidagi har qanday faktni xotiradan emas,
+  [changelog](https://core.telegram.org/bots/api-changelog) dan oling** —
+  model bilimi kesim sanasida qotib qoladi, API esa har oyda o'zgaradi.
 - [`docs/research/`](docs/research/) — 17 ta raqobatchi botning o'lchangan
   tahlili. Dizayn qarorlarining ko'pi shundan kelib chiqqan.
 

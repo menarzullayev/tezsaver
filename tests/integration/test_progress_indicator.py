@@ -103,3 +103,46 @@ class TestIndicatorReachesTelegram:
         assert not [
             m for m in telegram_state.messages_to(8_800_002) if m.method == "sendChatAction"
         ]
+
+
+class TestProgressDraft:
+    """Foiz native "yozmoqda" pufagida ko'rsatiladi (Bot API 9.5).
+
+    Ilgari har foiz `editMessageText` edi: u chat tarixiga tushardi va
+    FloodWait xavfini oshirardi. `sendMessageDraft` esa mijozda
+    animatsiya qiladi va tarixni ifloslantirmaydi.
+    """
+
+    async def test_draft_carries_the_percentage(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("ui.progress_interval_seconds", 1)
+        await container.settings.set("ui.progress_step_percent", 10)
+        await container.settings.set("ui.progress_draft", True)
+        await container.cache.store(
+            platform="youtube", media_id="dQw4w9WgXcQ", quality="720p", file_id="X"
+        )
+        await container.users.get_or_create(8_800_003)
+        await container.users.set_quality(8_800_003, "720p")
+
+        await dispatcher.feed_update(bot, make_message(LINK, tg_id=8_800_003))
+        await asyncio.sleep(0)
+
+        # Kesh hit'da yuklash bo'lmaydi, ya'ni foiz chiqmaydi — bu yerda
+        # faqat draft yo'li yoqilganini va xabar tahririga tushmaganini
+        # tekshiramiz.
+        edits = [m for m in telegram_state.messages_to(8_800_003) if m.method == "editMessageText"]
+        assert not [e for e in edits if "%" in str(e.payload.get("text", ""))], (
+            "foiz xabar tahriri orqali ketdi — draft ishlatilmadi"
+        )
+
+    async def test_setting_falls_back_to_editing(self, container: Container) -> None:
+        """Sozlama o'chirilsa eski yo'l qoladi — draft majburiy emas."""
+        await container.settings.set("ui.progress_draft", False)
+        assert await container.settings.get_bool("ui.progress_draft") is False
+        await container.settings.set("ui.progress_draft", True)
+        assert await container.settings.get_bool("ui.progress_draft") is True

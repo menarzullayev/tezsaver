@@ -863,6 +863,18 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         ),
     ),
     _spec(
+        key="ui.progress_draft",
+        type=SettingType.BOOL,
+        default=True,
+        category="ui",
+        description=(
+            'Yuklash foizi native "yozmoqda" pufagida ko\'rsatilsinmi '
+            "(Bot API 9.5 `sendMessageDraft`). O'chirilsa xabarning o'zi "
+            "tahrirlanadi — bu chat tarixiga tushadi va FloodWait xavfini "
+            "oshiradi."
+        ),
+    ),
+    _spec(
         key="ui.progress_interval_seconds",
         type=SettingType.INT,
         default=4,
