@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import csv
-import io
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from redis.asyncio import Redis
@@ -32,6 +32,9 @@ from app.services.settings_service import SettingsService
 
 #: Bitta tranzaksiyada o'chiriladigan qator soni (texnik parametr).
 _PURGE_BATCH = 10_000
+
+#: CSV eksportida bir sahifada o'qiladigan qator soni.
+_EXPORT_BATCH = 10_000
 
 
 class BroadcastCampaignService:
@@ -162,27 +165,50 @@ class BroadcastCampaignService:
                 stmt = stmt.where(BroadcastDraft.is_template.is_(True))
             return list((await session.execute(stmt)).scalars())
 
-    async def export_csv(self, campaign_id: int) -> str:
-        async with self._session_factory() as session:
-            stmt = (
-                select(
-                    BroadcastDelivery.tg_id,
-                    BroadcastDelivery.status,
-                    BroadcastDelivery.ab_variant,
-                    BroadcastDelivery.error,
-                    BroadcastDelivery.created_at,
-                )
-                .where(BroadcastDelivery.campaign_id == campaign_id)
-                .order_by(BroadcastDelivery.id)
-            )
-            rows = (await session.execute(stmt)).all()
+    async def export_csv(self, campaign_id: int, path: Path, *, batch: int = _EXPORT_BATCH) -> int:
+        """Yetkazish yozuvlarini CSV faylga yozadi va qator sonini qaytaradi.
 
-        buf = io.StringIO()
-        writer = csv.writer(buf)
-        writer.writerow(["tg_id", "status", "ab_variant", "error", "created_at"])
-        for row in rows:
-            writer.writerow(row)
-        return buf.getvalue()
+        **Faylga, xotiraga emas.** Ilgari butun tanlov `.all()` bilan ORM
+        qatorlariga o'qilar, keyin `io.StringIO` ga yig'ilar, keyin
+        handler `.encode()` qilardi — ya'ni bir xil ma'lumot xotirada uch
+        nusxada turardi. 2026-09-10 da o'lchandi: 1M yozuvda **+429 MB**,
+        ya'ni 10M qabul qiluvchili kampaniyada ~4.3 GB. Admin «CSV»
+        tugmasini bosishi botni o'ldirardi.
+
+        Keyset bo'yicha sahifalanadi (`id > last`), shuning uchun xotira
+        kampaniya hajmidan qat'i nazar doimiy qoladi.
+        """
+        written = 0
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(["tg_id", "status", "ab_variant", "error", "created_at"])
+            last = 0
+            while True:
+                async with self._session_factory() as session:
+                    rows = (
+                        await session.execute(
+                            select(
+                                BroadcastDelivery.id,
+                                BroadcastDelivery.tg_id,
+                                BroadcastDelivery.status,
+                                BroadcastDelivery.ab_variant,
+                                BroadcastDelivery.error,
+                                BroadcastDelivery.created_at,
+                            )
+                            .where(
+                                BroadcastDelivery.campaign_id == campaign_id,
+                                BroadcastDelivery.id > last,
+                            )
+                            .order_by(BroadcastDelivery.id)
+                            .limit(batch)
+                        )
+                    ).all()
+                if not rows:
+                    return written
+                for row in rows:
+                    writer.writerow(row[1:])
+                last = rows[-1][0]
+                written += len(rows)
 
     async def analytics_summary(self, campaign_id: int) -> dict[str, int | float]:
         async with self._session_factory() as session:

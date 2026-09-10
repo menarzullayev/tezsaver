@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import tempfile
 from datetime import UTC, datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandObject, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import BufferedInputFile, CallbackQuery, Message
+from aiogram.types import CallbackQuery, FSInputFile, Message
 from loguru import logger
 
 from app.core.container import Container
@@ -37,6 +39,25 @@ class BroadcastStates(StatesGroup):
 
     waiting_content = State()
     waiting_confirm = State()
+
+
+async def _send_export(
+    message: Message, container: Container, campaign_id: int, t: BoundTranslator
+) -> None:
+    """Kampaniya hisobotini CSV fayl sifatida yuboradi.
+
+    Fayl vaqtinchalik katalogga yoziladi va `FSInputFile` bilan diskdan
+    oqim orqali yuboriladi. Ilgari butun CSV xotirada qurilardi: 1M
+    yetkazish yozuvida +429 MB, 10M da ~4.3 GB (miqyos.md) — ya'ni katta
+    kampaniyada bu tugma botni o'ldirardi.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / f"broadcast_{campaign_id}.csv"
+        await container.broadcast.export_csv(campaign_id, path)
+        await message.answer_document(
+            FSInputFile(path, filename=path.name),
+            caption=t("admin.broadcast_export_done", id=campaign_id),
+        )
 
 
 def _parse_flags(args: str) -> tuple[dict[str, str], str]:
@@ -507,12 +528,8 @@ async def _handle_campaign_action(
         await container.broadcast.cancel(campaign_id)
         await callback.answer(t("admin.bc_stopped"))
     elif action == "x":
-        csv_data = await container.broadcast.export_csv(campaign_id)
-        if callback.message is not None and callback.message.bot is not None:
-            await callback.message.answer_document(
-                BufferedInputFile(csv_data.encode(), filename=f"broadcast_{campaign_id}.csv"),
-                caption=t("admin.broadcast_export_done", id=campaign_id),
-            )
+        if isinstance(callback.message, Message) and callback.message.bot is not None:
+            await _send_export(callback.message, container, campaign_id, t)
         await callback.answer()
         return
     else:
@@ -750,11 +767,7 @@ async def broadcast_export(
         await message.answer(t("admin.broadcast_export_usage"))
         return
     campaign_id = int(parts[1])
-    csv_data = await container.broadcast.export_csv(campaign_id)
-    await message.answer_document(
-        BufferedInputFile(csv_data.encode(), filename=f"broadcast_{campaign_id}.csv"),
-        caption=t("admin.broadcast_export_done", id=campaign_id),
-    )
+    await _send_export(message, container, campaign_id, t)
 
 
 async def broadcast_stat(

@@ -6,6 +6,7 @@ Eski `BroadcastService` nomi saqlangan; ichida `BroadcastEngine` ishlaydi.
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 
 from aiogram import Bot
 from redis.asyncio import Redis
@@ -100,8 +101,8 @@ class BroadcastService:
     async def opt_out(self, tg_id: int) -> bool:
         return await self._campaigns.opt_out(tg_id)
 
-    async def export_csv(self, campaign_id: int) -> str:
-        return await self._campaigns.export_csv(campaign_id)
+    async def export_csv(self, campaign_id: int, path: Path) -> int:
+        return await self._campaigns.export_csv(campaign_id, path)
 
     async def analytics(self, campaign_id: int) -> dict:
         return await self._campaigns.analytics_summary(campaign_id)

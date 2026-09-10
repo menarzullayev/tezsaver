@@ -8,6 +8,7 @@ logga tushadi. Shuning uchun har biri alohida tekshiriladi.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from redis.asyncio import Redis
@@ -103,13 +104,14 @@ class TestAnalytics:
         assert await broadcast_service.campaigns.analytics_summary(999_999) == {}
 
     async def test_export_has_a_header_even_when_empty(
-        self, broadcast_service: BroadcastService
+        self, broadcast_service: BroadcastService, tmp_path: Path
     ) -> None:
         campaign = await broadcast_service.campaigns.create(
             created_by_tg_id=1, content_text="eksport"
         )
-        csv_text = await broadcast_service.campaigns.export_csv(campaign.id)
-        assert csv_text.splitlines()[0] == "tg_id,status,ab_variant,error,created_at"
+        path = tmp_path / "export.csv"
+        assert await broadcast_service.campaigns.export_csv(campaign.id, path) == 0
+        assert path.read_text().splitlines()[0] == "tg_id,status,ab_variant,error,created_at"
 
 
 class TestOptOutAndUtm:

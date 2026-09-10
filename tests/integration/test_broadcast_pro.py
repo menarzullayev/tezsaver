@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from aiogram import Bot
 from sqlalchemy import select
@@ -108,12 +110,16 @@ class TestDraftAndExport:
         user_service: UserService,
         session_factory: async_sessionmaker[AsyncSession],
         bot: Bot,
+        tmp_path: Path,
     ) -> None:
         await _users(user_service, session_factory, 1)
         result = await broadcast_service.send(bot, text="Export test", admin_tg_id=1)
         assert result.campaign_id is not None
-        csv_data = await broadcast_service.export_csv(result.campaign_id)
-        assert "tg_id" in csv_data
+        path = tmp_path / "export.csv"
+        written = await broadcast_service.export_csv(result.campaign_id, path)
+        text = path.read_text()
+        assert "tg_id" in text
+        assert written == len(text.splitlines()) - 1, "sarlavhadan tashqari har qator sanalsin"
 
     async def test_draft_library(self, broadcast_service: BroadcastService) -> None:
         draft = await broadcast_service.campaigns.save_draft(
