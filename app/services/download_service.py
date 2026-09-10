@@ -64,6 +64,13 @@ class HistoryPage:
 #: ikkilantiriladi — ya'ni bu qiymat faqat odatdagi holatni tezlashtiradi.
 _HISTORY_OVERFETCH = 4
 
+#: Oyna shu qiymatdan oshmaydi. Chegarasiz ikkilantirish bitta videoni
+#: minglab marta yuklagan foydalanuvchida butun tarixni xotiraga tortardi:
+#: takror doim yig'ilib ketgani uchun sahifa to'lmaydi va oyna jadval
+#: hajmigacha o'sardi. Chegaraga yetganda sahifa qisqa chiqishi mumkin —
+#: bu xotirani portlatishdan yaxshiroq.
+_HISTORY_MAX_FETCH = 5_000
+
 
 class Outcome(StrEnum):
     """Tayyorgarlik bosqichining natijasi."""
@@ -601,10 +608,11 @@ class DownloadService:
                     picked.append(row)
                     if len(picked) >= need:
                         break
-                # Sahifa to'ldi, yoki bazada boshqa yozuv qolmadi.
-                if len(picked) >= need or len(rows) < fetch:
+                # Sahifa to'ldi, bazada boshqa yozuv qolmadi, yoki oyna
+                # chegarasiga yetdi.
+                if len(picked) >= need or len(rows) < fetch or fetch >= _HISTORY_MAX_FETCH:
                     break
-                fetch *= 2
+                fetch = min(fetch * 2, _HISTORY_MAX_FETCH)
         window = picked[max(0, offset) :]
         return HistoryPage(rows=window[:page_size], has_more=len(window) > page_size)
 

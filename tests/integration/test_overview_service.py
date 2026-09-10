@@ -331,3 +331,22 @@ class TestSnapshot:
             row = await session.get(StatsSnapshot, 1)
         assert row is not None
         assert row.compute_seconds > 0
+
+    async def test_stale_snapshot_shape_is_discarded(
+        self, service: OverviewService, session_factory: async_sessionmaker[AsyncSession]
+    ) -> None:
+        """Relizda yangi ko'rsatkich qo'shilsa eski nusxa panelni yiqitmasin."""
+        await service.refresh()
+        async with session_factory() as session:
+            row = await session.get(StatsSnapshot, 1)
+            assert row is not None
+            payload = dict(row.payload)
+            payload.pop("downloads_total")  # eski shakl: maydon hali yo'q edi
+            payload["ancient_metric"] = 1  # va endi olib tashlangan maydon
+            row.payload = payload
+            row.compute_seconds = 999.0  # nusxa o'qilsin, jonli hisoblanmasin
+            await session.commit()
+
+        overview, computed_at = await service.collect()
+        assert overview.downloads_total == 0, "nomuvofiq nusxa tashlanib qayta hisoblanishi kerak"
+        assert computed_at is None

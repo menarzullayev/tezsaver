@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from loguru import logger
 from sqlalchemy import extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -219,6 +220,12 @@ class OverviewService:
           yuklashda 133 soniya).
 
         `None` qaytgan sana "hozir hisoblandi" degani.
+
+        Saqlangan nusxa `AdminOverview` ning **eski** shakli bo'lishi
+        mumkin: relizda yangi ko'rsatkich qo'shilsa, taymer nusxani
+        yangilaguncha (kuniga bir marta) panel `TypeError` bilan
+        yiqilardi. Shu sababli nomuvofiq nusxa jimgina tashlanadi va
+        raqamlar qaytadan hisoblanadi.
         """
         limit = await self._settings.get_float("ui.stats_live_max_seconds")
         async with self._session_factory() as session:
@@ -227,5 +234,8 @@ class OverviewService:
                 stamp = row.computed_at
                 if stamp.tzinfo is None:
                     stamp = stamp.replace(tzinfo=UTC)
-                return AdminOverview(**row.payload), stamp
+                try:
+                    return AdminOverview(**row.payload), stamp
+                except TypeError:
+                    logger.info("Panel nusxasi eskirgan shaklda — qayta hisoblanadi")
         return await self.refresh(), None

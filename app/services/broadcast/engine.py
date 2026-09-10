@@ -84,6 +84,13 @@ class BroadcastEngine:
     async def audience(
         self, *, segment: Segment | None = None, include_pro: bool = False
     ) -> list[tuple[int, int]]:
+        """Butun auditoriyani ro'yxat sifatida qaytaradi — **faqat sinov uchun**.
+
+        Ishlab chiqarish yo'llarida ishlatilmaydi: son kerak bo'lsa
+        `audience_size()`, tarqatish uchun `audience_chunks()` bor.
+        2M lik segmentda bu 152 s va 6 GB oladi (miqyos.md), ya'ni
+        9.4M auditoriyada jarayonni o'ldiradi.
+        """
         seg = segment or Segment()
         async with self._session_factory() as session:
             rows = await audience_query(session, seg, include_pro=include_pro)

@@ -37,6 +37,7 @@ from app.config.settings import ConfigurationError, get_settings
 from app.core.db import make_engine, make_session_factory
 from app.services.broadcast.campaign import BroadcastCampaignService
 from app.services.cache_service import CacheService
+from app.services.extractor import Extractor
 from app.services.overview_service import OverviewService
 from app.services.payment_service import PaymentService
 from app.services.settings_service import SettingsService
@@ -71,6 +72,15 @@ async def run() -> None:
         campaigns = BroadcastCampaignService(session_factory, settings)
         deliveries = await campaigns.purge_old_deliveries()
         logger.info("Eskirgan yetkazish yozuvlari o'chirildi: {}", deliveries)
+
+        # Yarim qolgan yuklash fayllari. `Extractor.sweep_temp_files()` bot
+        # ishga tushganda ham chaqiriladi, lekin u faqat crash'dan keyingi
+        # holatni qoplaydi: yuklash `limits.job_timeout_seconds` bilan
+        # uzilsa yoki Telegram'ga yuborish yiqilsa, fayl qoladi va bot
+        # ishlashda davom etadi — restart bo'lmaguncha hech kim uni
+        # o'chirmasdi.
+        swept = await Extractor(settings, bootstrap.download_dir).sweep_temp_files()
+        logger.info("Vaqtinchalik fayllar supurildi: {}", swept)
 
         # Tozalashdan KEYIN: raqamlar allaqachon o'chirilgan qatorlarni
         # sanamasin.

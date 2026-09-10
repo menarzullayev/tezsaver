@@ -428,6 +428,49 @@ Haqiqiy Telegram serveri bilan **to'liq** broadcast oqimi (bir necha
 million xabar) o'tkazilmadi — auditoriya o'qish va yetkazish yozuvi
 alohida o'lchandi, tarmoq qismi esa taqlid qilindi.
 
+## Keyingi qidiruv: naqshni izlash (2026-09-10)
+
+`len(audience())` topilgach shu naqsh — **son kerak bo'lganda ro'yxat
+yuklash** — butun kodda qidirildi. Boshqa nusxasi topilmadi, lekin
+qidiruv uchta boshqa nuqsonni ochdi. Ikkitasi shu kunda yozilgan
+kodning o'zida edi.
+
+**`sweep_temp_files()` faqat ishga tushishda chaqirilardi.** Mantiq
+shunday edi: crash bo'lsa systemd botni qayta ko'taradi va supurish
+o'z-o'zidan bajariladi. Lekin u crash bo'lmagan holatni qoplamaydi —
+yuklash `limits.job_timeout_seconds` bilan uzilsa yoki Telegram'ga
+yuborish yiqilsa, yarim fayl qoladi va bot ishlashda davom etadi.
+`limits.temp_file_max_age_hours` sozlamasi bor edi, lekin u restart
+bo'lmaguncha hech qachon qo'llanmasdi. Endi kunlik tozalash taymeri ham
+chaqiradi.
+
+**`history()` oynasi chegarasiz ikkilanardi.** Takrorlarni Python'da
+yig'ish uchun kerakligidan ko'proq qator o'qiladi va sahifa to'lmasa
+oyna ikkilantiriladi. Bitta videoni minglab marta yuklagan
+foydalanuvchida sahifa hech qachon to'lmaydi — oyna butun tarix
+hajmigacha o'sardi, ya'ni tuzatilgan nuqsonning o'zi qaytib kelardi.
+`_HISTORY_MAX_FETCH = 5 000` qo'yildi: chegaraga yetganda sahifa qisqa
+chiqishi mumkin, bu xotirani portlatishdan yaxshiroq.
+
+**`collect()` eski nusxa shaklida yiqilardi.** Panel raqamlari
+`stats_snapshot` da JSON sifatida yotadi va `AdminOverview(**payload)`
+bilan qayta quriladi. Relizda yangi ko'rsatkich qo'shilsa, taymer
+nusxani yangilaguncha (kuniga bir marta) panel `TypeError` bilan
+ochilmasdi. Endi nomuvofiq nusxa tashlanadi va raqamlar qaytadan
+hisoblanadi.
+
+Bundan tashqari `audience()` ilova kodida umuman ishlatilmasligi
+aniqlandi — u faqat testlarda qoldi. Olib tashlanmadi (auditoriya
+tarkibini tekshiradigan testlar foydali), lekin docstring'iga
+o'lchangan narxi yozildi.
+
+Toza chiqqan yo'nalishlar: Redis'da `KEYS`/`SCAN` yo'q, `except: pass`
+faqat `CancelledError` da, vaqtinchalik fayllar `TemporaryDirectory`
+bilan, `asyncio.gather` chegarasiz ishlatilmaydi, `TelegramRetryAfter`
+qayta urinish bilan ishlanadi, foydalanuvchi kiritgan qiymat fayl
+nomiga tushmaydi.
+
+
 ## Ochiq bandlar
 
 - **Segment soni** `platforma` filtri bilan 10.8 s. Broadcast boshlanishida

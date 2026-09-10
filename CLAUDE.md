@@ -91,11 +91,11 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 | i18n: uz/ru/en/tg (245 kalit), buyruq menyusi, bot profili         |                                               |
 | Maxfiylik siyosati va foydalanish shartlari — `/help` da           |                                               |
 | Kunlik baza zaxirasi (butunlik tekshiruvi bilan)                   |                                               |
-| Kunlik tozalash: chek, kesh, yetkazish yozuvlari                   |                                               |
+| Kunlik tozalash: chek, kesh, yetkazish, vaqtinchalik fayl                   |                                               |
 | Panel raqamlari oldindan hisoblanadi (`stats_snapshot`)            |                                               |
 | Kampaniya sweep taymeri (rejalashtirilgan, takroriy, API, trigger) |                                               |
 | Sog'liq taymeri: Telegram/MySQL/Redis/disk, har 10 daqiqa          |                                               |
-| 16 toifadagi 1363 test (qamrov 85%)                                |                                               |
+| 16 toifadagi 1365 test (qamrov 85%)                                |                                               |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 

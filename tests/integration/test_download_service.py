@@ -246,6 +246,38 @@ class TestHistory:
             )
         assert len((await download_service.history(user.id)).rows) == 2
 
+    async def test_heavy_duplication_does_not_read_the_whole_history(
+        self,
+        download_service: DownloadService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """Bitta video minglab marta yuklansa oyna cheksiz o'smasin.
+
+        Takrorlar yig'ilib ketgani uchun sahifa hech qachon to'lmaydi;
+        chegarasiz ikkilantirish butun tarixni xotiraga tortardi.
+        """
+        from app.models.media import Download, DownloadStatus
+        from app.services.download_service import _HISTORY_MAX_FETCH
+
+        user = await create_user(session_factory, tg_id=TG_ID + 700)
+        async with session_factory() as session:
+            for _ in range(_HISTORY_MAX_FETCH + 500):
+                session.add(
+                    Download(
+                        user_id=user.id,
+                        platform="instagram",
+                        media_id="bitta",  # HAMMASI bir xil — dedup bittaga tushiradi
+                        source_url="https://www.instagram.com/reel/bitta/",
+                        quality="720p",
+                        status=DownloadStatus.DONE,
+                    )
+                )
+            await session.commit()
+
+        page = await download_service.history(user.id)
+        assert len(page.rows) == 1, "takrorlar bitta yozuvga yig'ilishi kerak"
+        assert page.has_more is False
+
     async def test_empty_for_new_user(
         self,
         download_service: DownloadService,
