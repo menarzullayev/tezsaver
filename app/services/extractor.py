@@ -369,6 +369,12 @@ class Extractor:
                 "subtitlesformat": "srt",
             }
 
+        if cookies := await self._cookie_file():
+            # `for_probe` da HAM kerak: YouTube "Sign in to confirm" ni
+            # metama'lumot so'ralganda ham qaytaradi, ya'ni cookiesiz
+            # sifat tanlash ekraniga umuman yetib bo'lmasdi.
+            options["cookiefile"] = str(cookies)
+
         if platform in IMPERSONATE_PLATFORMS and await self._settings.get_bool(
             "downloader.impersonate_required"
         ):
@@ -673,6 +679,23 @@ class Extractor:
         if name := raw.get("_filename"):
             return Path(str(name))
         return None
+
+    async def _cookie_file(self) -> Path | None:
+        """Sozlangan cookie fayli — faqat u haqiqatan mavjud bo'lsa.
+
+        Mavjud bo'lmagan yo'l yt-dlp'ni `ERROR: [Errno 2]` bilan uzadi va
+        BARCHA yuklash yiqiladi: bitta noto'g'ri yozilgan yo'l butun botni
+        o'chirib qo'yardi. Shuning uchun yo'q fayl jimgina o'tkazib
+        yuboriladi — ogohlantirish bilan.
+        """
+        raw = (await self._settings.get_str("downloader.cookies_file")).strip()
+        if not raw:
+            return None
+        path = Path(raw)
+        if not await asyncio.to_thread(path.is_file):
+            logger.warning("Cookie fayli topilmadi, cookiesiz davom etamiz: {}", path)
+            return None
+        return path
 
     @staticmethod
     def _resolve_subtitles(raw: dict[str, Any]) -> list[Path]:

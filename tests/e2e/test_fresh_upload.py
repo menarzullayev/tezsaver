@@ -160,3 +160,94 @@ class TestFreshCarousel:
         assert len(cached) == 2, f"har element keshlanmadi: {cached}"
         assert [row.item_index for row in cached] == [0, 1]
         assert not first.exists() and not second.exists(), "fayllar diskda qoldi"
+
+
+class TestPaidFromDisk:
+    """Stars evaziga sotish — DISKDAN yuborilganda.
+
+    Keshdagi `file_id` bilan sotish sinalgan edi, yangi yuklashni sotish
+    esa yo'q — holbuki har birinchi sotuv aynan shu yo'ldan o'tadi va
+    daromadning eng qimmat nuqtasi.
+    """
+
+    async def _sell(self, bot: Bot, container: Container, path: Path, *, stars: int = 15) -> None:
+        await send_batch(
+            bot=bot,
+            chat_id=USER,
+            notice_message_id=None,
+            container=container,
+            t=BoundTranslator(Translator(container.settings), "uz"),
+            batch=_batch(path, "video"),
+            parsed=parse(LINK),
+            quality="720p",
+            paid_stars=stars,
+        )
+
+    async def test_the_file_is_uploaded_and_the_price_is_carried(
+        self, bot: Bot, container: Container, telegram_state: TelegramState, tmp_path: Path
+    ) -> None:
+        video = tmp_path / "sotiladi.mp4"
+        video.write_bytes(b"video" * 60)
+
+        await self._sell(bot, container, video, stars=25)
+
+        paid = [m for m in telegram_state.sent if m.method == "sendPaidMedia"]
+        assert paid, [m.method for m in telegram_state.sent]
+        assert int(paid[0].payload["star_count"]) == 25
+        # Narx payload'da ham ketishi kerak: `PaidMediaPurchased` to'langan
+        # Stars sonini bermaydi, daromadni yozish uchun esa u kerak.
+        assert paid[0].payload["payload"].endswith(":25")
+
+    async def test_the_sold_copy_is_cached_as_paid(
+        self, bot: Bot, container: Container, telegram_state: TelegramState, tmp_path: Path
+    ) -> None:
+        """Aks holda har sotuv faylni qaytadan yuklardi."""
+        video = tmp_path / "sotiladi.mp4"
+        video.write_bytes(b"video" * 60)
+
+        await self._sell(bot, container, video)
+
+        paid_hit = await container.cache.lookup(
+            platform="youtube", media_id="FreshUpload1", quality="720p", is_paid=True
+        )
+        assert paid_hit is not None, "sotilgan nusxa keshlanmadi"
+        free_hit = await container.cache.lookup(
+            platform="youtube", media_id="FreshUpload1", quality="720p"
+        )
+        assert free_hit is None, "pullik nusxa bepul keshga tushdi"
+
+    async def test_the_temp_file_is_removed(
+        self, bot: Bot, container: Container, telegram_state: TelegramState, tmp_path: Path
+    ) -> None:
+        video = tmp_path / "sotiladi.mp4"
+        video.write_bytes(b"video" * 60)
+
+        await self._sell(bot, container, video)
+
+        assert not video.exists()
+
+    async def test_subtitles_are_dropped_behind_the_paywall(
+        self, bot: Bot, container: Container, telegram_state: TelegramState, tmp_path: Path
+    ) -> None:
+        """Subtitr hujjat sifatida ketsa to'lov devoridan tashqarida qolardi."""
+        video = tmp_path / "sotiladi.mp4"
+        video.write_bytes(b"video" * 60)
+        subtitle = tmp_path / "sotiladi.uz.srt"
+        subtitle.write_text("1\n00:00:00,000 --> 00:00:01,000\nsalom\n")
+
+        batch = _batch(video, "video")
+        batch.items[0].subtitle_paths.append(subtitle)
+        await send_batch(
+            bot=bot,
+            chat_id=USER,
+            notice_message_id=None,
+            container=container,
+            t=BoundTranslator(Translator(container.settings), "uz"),
+            batch=batch,
+            parsed=parse(LINK),
+            quality="720p",
+            paid_stars=15,
+        )
+
+        assert not [m for m in telegram_state.sent if m.method == "sendDocument"]
+        assert not subtitle.exists(), "subtitle diskda qoldi"

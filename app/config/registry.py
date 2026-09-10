@@ -583,6 +583,19 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         choices=QUALITY_CHOICES,
     ),
     _spec(
+        key="downloader.cookies_file",
+        type=SettingType.STR,
+        default="",
+        category="downloader",
+        description=(
+            "Netscape formatidagi cookie faylining to'liq yo'li. YouTube "
+            '"Sign in to confirm" va Instagram yopiq postlari uchun yagona '
+            "yechim. Bo'sh qoldirilsa cookie ishlatilmaydi. Fayl botdan "
+            "o'qiladigan bo'lishi va FAQAT bot foydalanuvchisiga ochiq "
+            "bo'lishi kerak (chmod 600) — ichida jonli sessiya bor."
+        ),
+    ),
+    _spec(
         key="downloader.subtitles",
         type=SettingType.BOOL,
         default=False,
@@ -688,6 +701,19 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         description="A/B testda variantlarga yuboriladigan ulush (foizda).",
         minimum=1,
         maximum=100,
+    ),
+    _spec(
+        key="ads.audience_count_ttl_seconds",
+        type=SettingType.INT,
+        default=300,
+        category="ads",
+        description=(
+            "Auditoriya sonini keshda ushlab turish muddati. Admin segment "
+            "tanlaganda son har bosishda qayta sanaladi; `platforma` filtri "
+            "bilan bu 30M yuklashda 10.8 soniya olardi. 0 = keshlamaslik."
+        ),
+        minimum=0,
+        maximum=86_400,
     ),
     _spec(
         key="ads.recent_campaigns",

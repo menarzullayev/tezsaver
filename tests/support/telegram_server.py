@@ -338,10 +338,16 @@ def _dispatch(state: TelegramState, method: str, payload: dict[str, Any]) -> Any
         case "sendPaidMedia":
             # Telegram pullik xabarni oddiy `Message` sifatida qaytaradi;
             # media to'lovgacha `paid_media` ichida yashiringan bo'ladi.
+            # `paid_media` ni qaytarish SHART: usiz `_remember_paid` erta
+            # chiqib ketardi va sotilgan nusxa hech qachon keshlanmasdi —
+            # sinovda ham, haqiqatda ham. 2026-09-10 da shu yo'l umuman
+            # sinalmagani aniqlandi.
             chat_id = int(payload["chat_id"])
             message_id = state.next_message_id()
             state.sent.append(SentMessage(method, chat_id, payload, message_id))
-            return _message_result(state, "sendMessage", chat_id, message_id, payload)
+            result = _message_result(state, "sendMessage", chat_id, message_id, payload)
+            result["paid_media"] = _paid_media_result(payload)
+            return result
 
         case (
             "sendMessage" | "sendVideo" | "sendAudio" | "sendPhoto" | "sendDocument" | "sendInvoice"
@@ -453,6 +459,33 @@ def _placeholder(annotation: Any) -> Any:
         if option is datetime:
             return 0  # Bot API sanalarni Unix vaqt sifatida yuboradi
     return None
+
+
+def _paid_media_result(payload: dict[str, Any]) -> dict[str, Any]:
+    """`PaidMediaInfo` — har yuborilgan element uchun bitta yozuv."""
+    raw = payload.get("media", "[]")
+    try:
+        items = json.loads(raw) if isinstance(raw, str) else raw
+    except (ValueError, TypeError):
+        items = []
+    if not isinstance(items, list):
+        items = []
+    return {
+        "star_count": int(payload.get("star_count", 0)),
+        "paid_media": [
+            {
+                "type": "video",
+                "video": {
+                    "file_id": f"paid-{secrets.token_hex(6)}",
+                    "file_unique_id": secrets.token_hex(6),
+                    "width": 480,
+                    "height": 480,
+                    "duration": 44,
+                },
+            }
+            for _ in items
+        ],
+    }
 
 
 def _media_group_result(

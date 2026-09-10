@@ -7,6 +7,7 @@ from contextlib import aclosing
 
 import pytest
 from aiogram import Bot
+from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.pool import QueuePool
@@ -14,10 +15,11 @@ from sqlalchemy.pool import QueuePool
 from app.config.registry import REGISTRY
 from app.core.container import Container
 from app.models.user import User
+from app.services.broadcast.segment import Segment
 from app.services.broadcast_service import BroadcastService
 from app.services.settings_service import SettingsService
 from app.services.user_service import UserService
-from tests.support.factories import grant_pro
+from tests.support.factories import create_user, grant_pro
 from tests.support.telegram_server import TelegramState
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
@@ -335,3 +337,75 @@ class TestAudienceIsStreamed:
             assert await audience_count(session, Segment()) == len(
                 await audience_query(session, Segment())
             )
+
+
+class TestAudienceCountCache:
+    """Auditoriya soni keshlanadi.
+
+    `platforma` filtri bilan sanoq 30M yuklashda 10.8 soniya oladi
+    (`docs/10-operations/miqyos.md`), admin esa segmentni tanlaguncha
+    ekranni bir necha marta ochadi — ya'ni o'sha 10.8 soniya har
+    bosishda takrorlanardi.
+    """
+
+    async def test_the_second_call_comes_from_redis(
+        self,
+        broadcast_service: BroadcastService,
+        settings_service: SettingsService,
+        session_factory: async_sessionmaker[AsyncSession],
+        redis_client: Redis,
+    ) -> None:
+        await settings_service.set("ads.audience_count_ttl_seconds", 300)
+        await create_user(session_factory, tg_id=880_001)
+        first = await broadcast_service.audience_size()
+        assert first == 1
+
+        # Yangi foydalanuvchi qo'shildi, lekin son keshda — o'zgarmasligi
+        # kerak. Aynan shu kesh ishlayotganining isboti.
+        await create_user(session_factory, tg_id=880_002)
+        assert await broadcast_service.audience_size() == 1
+
+    async def test_a_zero_ttl_turns_the_cache_off(
+        self,
+        broadcast_service: BroadcastService,
+        settings_service: SettingsService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """Aniq son kerak bo'lganda kesh butunlay o'chiriladi."""
+        await settings_service.set("ads.audience_count_ttl_seconds", 0)
+        await create_user(session_factory, tg_id=880_011)
+        assert await broadcast_service.audience_size() == 1
+
+        await create_user(session_factory, tg_id=880_012)
+        assert await broadcast_service.audience_size() == 2
+
+    async def test_each_segment_gets_its_own_entry(
+        self,
+        broadcast_service: BroadcastService,
+        settings_service: SettingsService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """Bitta segmentning soni boshqasiga qaytarilmasligi kerak."""
+        await settings_service.set("ads.audience_count_ttl_seconds", 300)
+        await create_user(session_factory, tg_id=880_021, language="uz")
+        await create_user(session_factory, tg_id=880_022, language="ru")
+
+        assert await broadcast_service.audience_size(segment=Segment(language="uz")) == 1
+        assert await broadcast_service.audience_size(segment=Segment(language="ru")) == 1
+        assert await broadcast_service.audience_size() == 2
+
+    async def test_pro_and_free_are_counted_separately(
+        self,
+        broadcast_service: BroadcastService,
+        settings_service: SettingsService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """`include_pro` kalitning bir qismi — aks holda birinchi javob ikkalasiga ketardi."""
+        await settings_service.set("ads.audience_count_ttl_seconds", 300)
+        await create_user(session_factory, tg_id=880_031)
+
+        free = await broadcast_service.audience_size(include_pro=False)
+        with_pro = await broadcast_service.audience_size(include_pro=True)
+
+        assert free == 1
+        assert with_pro >= free

@@ -63,6 +63,29 @@ else
     fi
 fi
 
+# --- Yuklash muvaffaqiyati ---
+# Bog'liqliklar tirik bo'lsa ham bot foydasiz bo'lishi mumkin: yt-dlp
+# ekstraktori buzilsa yoki platforma qarshi chora ko'rsa, har so'rov
+# `failed` bo'lib yozilaveradi va hech kim buni sezmaydi. 2026-09-10 da
+# jonli bazada muvaffaqiyat 64% edi va bu faqat qo'lda SQL yozilganda
+# ko'rindi.
+#
+# Oxirgi soat olinadi va kamida 10 ta urinish bo'lishi shart: uchta
+# so'rovdan bittasi yiqilsa "33%" chiqadi, bu esa shovqin.
+if [ -n "${DB_NAME:-}" ]; then
+    RATE="$(MYSQL_PWD="$DB_PASS" mysql -N -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" -e "
+        SELECT CASE WHEN COUNT(*) < 10 THEN -1
+                    ELSE ROUND(100 * SUM(status='done') / COUNT(*))
+               END
+        FROM downloads
+        WHERE created_at > NOW() - INTERVAL 1 HOUR
+          AND status IN ('done','failed');" 2>/dev/null)"
+    MIN_RATE=50
+    if [ -n "$RATE" ] && [ "$RATE" -ge 0 ] && [ "$RATE" -lt "$MIN_RATE" ]; then
+        FAILURES+=("Yuklash muvaffaqiyati ${RATE}% (chegara ${MIN_RATE}%) — oxirgi 1 soat")
+    fi
+fi
+
 # --- Diskda joy ---
 # Bot yuklashni diskka yozadi. Disk to'lsa yuklash ham, MySQL ham yiqiladi,
 # lekin jarayon tirik qolaveradi.

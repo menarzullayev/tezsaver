@@ -42,6 +42,11 @@ _JOB_STATE = "broadcast:job:{id}:state"
 #: aks holda Telegram 429 qaytaradi va botni bloklaydi.
 FREE_MESSAGES_PER_SECOND = 30
 
+#: Auditoriya sonining kesh kaliti. Segment JSON'i kalitning ichida:
+#: kombinatsiyalar cheksiz, lekin admin bitta segmentni bir necha marta
+#: ochadi va aynan shu takroriy ochish qimmat edi.
+_AUDIENCE_KEY = "tz:audience:"
+
 
 @dataclass(slots=True)
 class BroadcastResult:
@@ -128,10 +133,27 @@ class BroadcastEngine:
         Admin ekranlariga faqat shu son kerak edi, lekin ular
         `len(audience())` yozardi: butun auditoriya `User` obyektlari
         bilan xotiraga tortilardi. 2026-09-10 da o'lchandi (miqyos.md).
+
+        Natija Redis'da `ads.audience_count_ttl_seconds` davomida
+        saqlanadi. Sanoqning o'zi ham qimmat: `platforma` filtri bilan u
+        30M yuklashda 10.8 soniya olardi, admin esa segmentni tanlaguncha
+        ekranni bir necha marta ochadi. Son biroz eskirishi mumkin — u
+        auditoriyani TANLASH uchun, yetkazishni hisoblash uchun emas
+        (yetkazish `audience_chunks()` bilan jonli o'qiladi).
         """
         seg = segment or Segment()
+        ttl = await self._settings.get_int("ads.audience_count_ttl_seconds")
+        key = f"{_AUDIENCE_KEY}{'pro' if include_pro else 'free'}:{seg.to_json()}"
+
+        if ttl > 0 and (cached := await self._redis.get(key)) is not None:
+            return int(cached)
+
         async with self._session_factory() as session:
-            return await audience_count(session, seg, include_pro=include_pro)
+            total = await audience_count(session, seg, include_pro=include_pro)
+
+        if ttl > 0:
+            await self._redis.set(key, total, ex=ttl)
+        return total
 
     async def send(
         self,

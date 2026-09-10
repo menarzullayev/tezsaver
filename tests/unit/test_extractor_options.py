@@ -769,3 +769,66 @@ class TestSubtitles:
 
     def test_missing_key_is_not_an_error(self) -> None:
         assert Extractor._resolve_subtitles({}) == []
+
+
+class TestCookies:
+    """`downloader.cookies_file` — "Sign in to confirm" ning yagona yechimi.
+
+    2026-09-10 jonli bazada 20 ta nosozlikning 14 tasi `extract_failed`
+    edi. `extractor.py` "sign in to confirm" ni tanib `AuthRequiredError`
+    beradi, lekin uni HAL QILADIGAN vosita yo'q edi.
+    """
+
+    async def test_nothing_is_passed_when_unset(self, extractor: Extractor) -> None:
+        options = await extractor.build_options(platform="youtube", quality="720p")
+        assert "cookiefile" not in options
+
+    async def test_an_existing_file_is_passed(
+        self, settings_service: SettingsService, extractor: Extractor, tmp_path: Path
+    ) -> None:
+        jar = tmp_path / "cookies.txt"
+        jar.write_text("# Netscape HTTP Cookie File\n")
+        await settings_service.set("downloader.cookies_file", str(jar))
+
+        options = await extractor.build_options(platform="youtube", quality="720p")
+
+        assert options["cookiefile"] == str(jar)
+
+    async def test_the_probe_carries_cookies_too(
+        self, settings_service: SettingsService, extractor: Extractor, tmp_path: Path
+    ) -> None:
+        """Sifat tanlash ekraniga yetish uchun ham cookie kerak.
+
+        YouTube "Sign in to confirm" ni metama'lumot so'ralganda ham
+        qaytaradi — cookiesiz probe yiqilsa, foydalanuvchi tugmalarni
+        umuman ko'rmasdi.
+        """
+        jar = tmp_path / "cookies.txt"
+        jar.write_text("# Netscape HTTP Cookie File\n")
+        await settings_service.set("downloader.cookies_file", str(jar))
+
+        options = await extractor.build_options(platform="youtube", quality="720p", for_probe=True)
+
+        assert options["cookiefile"] == str(jar)
+
+    async def test_a_missing_file_never_breaks_downloads(
+        self, settings_service: SettingsService, extractor: Extractor, tmp_path: Path
+    ) -> None:
+        """Noto'g'ri yozilgan yo'l BARCHA yuklashni o'ldirardi.
+
+        yt-dlp mavjud bo'lmagan `cookiefile` da `[Errno 2]` bilan uziladi
+        — ya'ni admin panelda bitta harfni xato yozsa bot butunlay
+        ishlamay qolardi.
+        """
+        await settings_service.set("downloader.cookies_file", str(tmp_path / "yo-q.txt"))
+
+        options = await extractor.build_options(platform="youtube", quality="720p")
+
+        assert "cookiefile" not in options
+
+    async def test_a_directory_is_not_taken_for_a_file(
+        self, settings_service: SettingsService, extractor: Extractor, tmp_path: Path
+    ) -> None:
+        await settings_service.set("downloader.cookies_file", str(tmp_path))
+        options = await extractor.build_options(platform="youtube", quality="720p")
+        assert "cookiefile" not in options

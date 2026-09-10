@@ -147,6 +147,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
+      # yt-dlp qat'iy qadalgan, ya'ni o'z-o'zidan yangilanmaydi. Platformalar
+      # esa qarshi choralarni tez-tez o'zgartiradi va yt-dlp ularni deyarli
+      # har hafta quvib yetadi. Haftalik tekshiruv drift paydo bo'lganda
+      # aytadi — 30 kundan eski bo'lsa job yiqiladi.
+      - name: yt-dlp eskirmaganini tekshirish
+        run: python scripts/ytdlp_freshness.py --max-age 30
+
       - name: Load, stress, spike, soak va migratsiya testlari
         run: pytest -q -m "slow and not network" --override-ini="addopts="
 
