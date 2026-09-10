@@ -120,19 +120,19 @@ Quyida faqat **ishlatilmaganlari** baholanadi.
 
 ### Kuchli nomzodlar
 
-**`sendMessageDraft` (9.3/9.5) — yuklash jarayonini ko'rsatish.**
-Hozir bot progressni `edit_message_text` bilan yangilaydi: har yangilanish
-xabar tahriri, ya'ni chat tarixida qoladi va Telegram tahrir chegarasiga
-uriladi. `sendMessageDraft` esa "yozmoqda" pufagida native animatsiya
-beradi va tarixni ifloslantirmaydi; bir xil `draft_id` bilan
-chaqiriladi, oxirida `sendMessage` bilan yakunlanadi.
-
 **Shaxsiy chatda mavzular (9.3/9.4).** Bot foydalanuvchi chatida
 `createForumTopic` bilan mavzu ochadi. TezSaver'da hamma narsa bitta
 oqimda: yuklashlar, tarix, sozlamalar, PRO, reklama. Mavzular ularni
 ajratadi. Egasi mavzu yaratishni @BotFather orqali cheklashi mumkin.
 
 ### Allaqachon bor
+
+**`sendMessageDraft` (9.3/9.5)** — yuklash jarayoni endi shu orqali
+ko'rsatiladi (`app/handlers/download.py`, `ui.progress_draft` bilan
+o'chiriladi). Ilgari progress `edit_message_text` bilan yangilanardi: har
+yangilanish chat tarixida qolardi va Telegram tahrir chegarasiga urilardi.
+Draft esa "yozmoqda" pufagida native animatsiya beradi; server uni rad
+etsa oddiy xabarga qaytiladi.
 
 `CopyTextButton` (7.11) — taklif havolasi ekranida ishlatiladi
 (`invite_keyboard`). Yuklash natijasiga qo'shish ko'rib chiqildi va
