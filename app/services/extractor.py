@@ -11,12 +11,15 @@ uchun parametr qurish mantiqi tarmoqsiz to'liq sinovdan o'tkaziladi.
 from __future__ import annotations
 
 import asyncio
+import re
 import shutil
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 from loguru import logger
 
@@ -30,7 +33,7 @@ from app.core.errors import (
     NoDiskSpaceError,
     PlatformRateLimitError,
 )
-from app.services.media_tools import MediaToolError, make_compatible, probe_dimensions
+from app.services.media_tools import MediaToolError, make_compatible, probe_dimensions, to_jpeg
 from app.services.settings_service import SettingsService
 
 #: Sifat nomidan yt-dlp format selektoriga xarita. QAYSI format olinishini
@@ -430,6 +433,15 @@ class Extractor:
                 await self._settings.get_str("downloader.impersonate_target")
             )
 
+        if platform == "instagram":
+            # Rasm elementi yt-dlp'da format-siz keladi va u BIRINCHI rasmda
+            # `No video formats found!` bilan butun karuselni to'xtatardi —
+            # 2026-09-11 da 20 talik karuseldagi 13 video ham shu sabab
+            # yetib bormadi. Bayroq bilan elementlar qaytadi, rasmlarni
+            # `_image_item` o'zi oladi. Probe'da ham kerak: aks holda rasm
+            # posti sifat tanlash ekranidayoq yiqilardi.
+            options["ignore_no_formats_error"] = True
+
         if for_probe:
             options["skip_download"] = True
             return options
@@ -554,7 +566,10 @@ class Extractor:
             # yubormaydi — xabarni async tomondagi puls yangilaydi.
             options["progress_hooks"] = [_progress_hook(on_progress)]
         try:
-            raw = await asyncio.to_thread(self._extract_info, url, options, download=True)
+            if platform == "instagram":
+                raw = await asyncio.to_thread(self._extract_instagram, url, options)
+            else:
+                raw = await asyncio.to_thread(self._extract_info, url, options, download=True)
         except ExtractorError as exc:
             # "No video formats found" — pin yoki post videosiz. Rasmni
             # olishga urinamiz: Pinterest'da rasm pinlari videodan ko'p.
@@ -563,8 +578,11 @@ class Extractor:
             return [await self._download_photo(url, platform=platform)]
 
         max_bytes = await self._max_bytes()
-        paths = self._resolve_paths(raw)
-        if not paths:
+        results, skipped_big = await self._collect(raw, platform=platform, max_bytes=max_bytes)
+
+        if not results:
+            if skipped_big:
+                raise MediaTooLargeError("barcha fayllar juda katta", limit=max_bytes, url=url)
             # yt-dlp `max_filesize` dan oshgan faylni JIMGINA o'tkazib
             # yuboradi: xato ham bermaydi, fayl ham yozmaydi. Uni "fayl
             # topilmadi" deb umumiy xatoga aylantirish foydalanuvchiga
@@ -574,37 +592,6 @@ class Extractor:
             if estimate and estimate > max_bytes:
                 raise MediaTooLargeError("fayl juda katta", size=estimate, limit=max_bytes, url=url)
             raise ExtractorError("yuklangan fayl topilmadi", url=url)
-
-        metas = self._entry_meta(raw)
-
-        results: list[DownloadedFile] = []
-        for index, path in enumerate(paths):
-            if not path.exists():
-                continue
-            size = path.stat().st_size
-            if size > max_bytes:
-                # Bir element juda katta bo'lsa — o'shani tashlaymiz, qolganini
-                # yuboramiz. Butun karusel yiqilmasligi kerak.
-                path.unlink(missing_ok=True)
-                continue
-            meta = metas[index] if index < len(metas) else {}
-            merged = {**raw, **meta}
-            results.append(
-                DownloadedFile(
-                    subtitle_paths=self._resolve_subtitles(merged),
-                    path=path,
-                    size=size,
-                    ext=path.suffix.lstrip("."),
-                    title=str(meta.get("title") or raw.get("title") or path.stem),
-                    duration_s=_as_int(meta.get("duration") or raw.get("duration")),
-                    width=_as_int(meta.get("width") or raw.get("width")),
-                    height=_as_int(meta.get("height") or raw.get("height")),
-                    **_metadata_fields(merged),
-                )
-            )
-
-        if not results:
-            raise MediaTooLargeError("barcha fayllar juda katta", limit=max_bytes, url=url)
         ready = [self._with_cover(await self._with_dimensions(item)) for item in results]
         return [await self._compatible(item) for item in ready]
 
@@ -648,6 +635,124 @@ class Extractor:
             height=_as_int(raw.get("height")),
             **_metadata_fields(raw),
         )
+
+    async def _collect(
+        self, raw: dict[str, Any], *, platform: str, max_bytes: int
+    ) -> tuple[list[DownloadedFile], bool]:
+        """yt-dlp natijasidan elementlarni TARTIB bilan yig'adi.
+
+        Qaytaradi: (elementlar, chegaradan oshgani tashlanganmi).
+
+        Elementlar tartib bilan yuriladi: ilgari faqat fayli bor elementlar
+        yig'ilib, metama'lumot indeks bo'yicha olinardi — orada rasm bo'lsa
+        keyingi videoga boshqa elementning sarlavhasi tushardi.
+        """
+        results: list[DownloadedFile] = []
+        skipped_big = False
+        for entry in self._entry_meta(raw):
+            merged = raw if entry is raw else {**raw, **entry}
+            if platform == "instagram" and not entry.get("formats"):
+                # Rasm — `formats` YO'Qligi bilan aniqlanadi va fayl yo'lidan
+                # OLDIN tekshiriladi. Teskari tartibda yt-dlp yozgan
+                # thumbnail (`<id>.jpg`, 720x900) "video" deb olinardi —
+                # 2026-09-11 da `C55V-0Bt8WW` 1080x1350 o'rniga shuni berdi.
+                if image := await self._image_item(merged, max_bytes):
+                    results.append(image)
+                continue
+
+            path = self._resolve_path(entry)
+            if path is None or not await asyncio.to_thread(path.exists):
+                # Formatli, lekin faylsiz — max-filesize tashlagan video.
+                # Uni thumbnail'i bilan "rasm" qilib yuborish xato bo'lardi.
+                continue
+            size = (await asyncio.to_thread(path.stat)).st_size
+            if size > max_bytes:
+                # Bir element juda katta bo'lsa — o'shani tashlaymiz, qolganini
+                # yuboramiz. Butun karusel yiqilmasligi kerak.
+                await asyncio.to_thread(path.unlink, True)
+                skipped_big = True
+                continue
+            results.append(
+                DownloadedFile(
+                    subtitle_paths=self._resolve_subtitles(merged),
+                    path=path,
+                    size=size,
+                    ext=path.suffix.lstrip("."),
+                    title=str(entry.get("title") or raw.get("title") or path.stem),
+                    duration_s=_as_int(entry.get("duration") or raw.get("duration")),
+                    width=_as_int(entry.get("width") or raw.get("width")),
+                    height=_as_int(entry.get("height") or raw.get("height")),
+                    **_metadata_fields(merged),
+                )
+            )
+        return results, skipped_big
+
+    async def _image_item(self, entry: dict[str, Any], max_bytes: int) -> DownloadedFile | None:
+        """Instagram rasm elementini ASL o'lchamda olib, JPEG qiladi.
+
+        Yiqilsa `None` — karuselning qolgan elementlari baribir yuboriladi.
+        """
+        url = _image_url(entry)
+        if url is None:
+            return None
+        if urlparse(url).scheme != "https":
+            # Manzil Instagram javobidan keladi, ya'ni ishonchsiz.
+            logger.warning("Rasm manzili https emas, o'tkazib yuborildi: {}", url[:80])
+            return None
+
+        stem = re.sub(r"[^A-Za-z0-9_-]", "_", str(entry.get("id") or "rasm"))[:64]
+        source = self._download_dir / f"{stem}.photo.src"
+        target = self._download_dir / f"{stem}.photo.jpg"
+        options = await self.build_options(platform="instagram", quality="720p", for_probe=True)
+        try:
+            await asyncio.to_thread(self._http_get, url, options, source, max_bytes)
+            await to_jpeg(source, target)
+        except (ExtractorError, MediaToolError) as exc:
+            logger.warning("Instagram rasmi olinmadi: {}", exc)
+            return None
+        finally:
+            await asyncio.to_thread(source.unlink, True)
+
+        size = (await asyncio.to_thread(target.stat)).st_size
+        if size > max_bytes:
+            await asyncio.to_thread(target.unlink, True)
+            return None
+        dims = await probe_dimensions(target)
+        return DownloadedFile(
+            path=target,
+            size=size,
+            ext="jpg",
+            title=str(entry.get("title") or target.stem),
+            duration_s=None,
+            width=dims[0] if dims else None,
+            height=dims[1] if dims else None,
+            **_metadata_fields(entry),
+        )
+
+    @staticmethod
+    def _http_get(url: str, options: dict[str, Any], target: Path, max_bytes: int) -> None:
+        """URL'ni yt-dlp'ning HTTP qatlami bilan diskka yozadi.
+
+        yt-dlp'niki olinadi, `httpx` emas: impersonation va sarlavhalar
+        boshqa so'rovlar bilan bir xil bo'ladi, `file://` esa sukut bo'yicha
+        rad etiladi (`enable_file_urls` o'chiq).
+        """
+        from yt_dlp import YoutubeDL
+
+        try:
+            with YoutubeDL(options) as ydl, ydl.urlopen(url) as response:
+                data = response.read(max_bytes + 1)
+        except Exception as exc:  # yt-dlp tarmoq xatolari turli sinfda
+            raise ExtractorError(f"rasm yuklanmadi: {exc}", url=url) from exc
+        if len(data) > max_bytes:
+            raise MediaTooLargeError("rasm juda katta", size=len(data), limit=max_bytes, url=url)
+        try:
+            # Papka SHART: faqat rasmli postda uni hech narsa yaratmaydi —
+            # karuselda birinchi video yaratardi va nuqson yashirinib qolardi.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        except OSError as exc:
+            raise ExtractorError(f"rasm diskka yozilmadi: {exc}", url=url) from exc
 
     async def _compatible(self, item: DownloadedFile) -> DownloadedFile:
         """Telegram o'ynamaydigan kodekni moslashtiradi (VP9/AV1 -> H.264, Opus -> AAC).
@@ -716,6 +821,54 @@ class Extractor:
         return replace(item, width=size[0], height=size[1])
 
     # ------------------------------------------------------------------ ichki
+
+    @staticmethod
+    def _extract_instagram(url: str, options: dict[str, Any]) -> dict[str, Any]:
+        """Instagram: avval metama'lumot, so'ng FAQAT video elementlar yuklanadi.
+
+        `ignore_no_formats_error` faqat extraction'ni yumshatadi. Yuklash
+        rejimida yt-dlp rasm elementiga ham format tanlaydi va
+        `Requested format is not available` bilan butun karuselni to'xtatadi
+        — 2026-09-11 da jonli `DJ1Cd3voHl0` da ko'rildi.
+
+        Instagram API'ga baribir BITTA so'rov: ikkinchi bosqich allaqachon
+        olingan ma'lumotdan ishlaydi (yt-dlp'ning `--load-info-json` yo'li),
+        faqat CDN'dan fayllar tortiladi. Birinchi bosqich thumbnail ham
+        yozmaydi — rasmlarni `_image_item` asl o'lchamda oladi.
+        """
+        from yt_dlp import YoutubeDL
+        from yt_dlp.utils import DownloadError, UnsupportedError
+
+        try:
+            with YoutubeDL(options) as ydl:
+                info = ydl.extract_info(url, download=False)
+                if info is None:
+                    raise MediaNotFoundError("ma'lumot olinmadi", url=url)
+                entries = info.get("entries")
+                if isinstance(entries, list):
+                    videos = [e for e in entries if isinstance(e, dict) and e.get("formats")]
+                    if videos:
+                        done = ydl.process_ie_result({**info, "entries": videos}, download=True)
+                        by_id = {
+                            e.get("id"): e
+                            for e in (done or {}).get("entries") or []
+                            if isinstance(e, dict)
+                        }
+                        info["entries"] = [
+                            by_id.get(e.get("id"), e) if isinstance(e, dict) else e for e in entries
+                        ]
+                elif info.get("formats"):
+                    info = ydl.process_ie_result(info, download=True)
+        except UnsupportedError as exc:
+            raise MediaNotFoundError(str(exc), url=url) from exc
+        except DownloadError as exc:
+            raise _classify(str(exc), url) from exc
+        except ExtractorError:
+            raise
+        except Exception as exc:  # yt-dlp turli xil xatoliklar chiqaradi
+            logger.exception("yt-dlp kutilmagan xatolik berdi: {}", url)
+            raise ExtractorError(str(exc), url=url) from exc
+        return dict(info)
 
     @staticmethod
     def _extract_info(url: str, options: dict[str, Any], *, download: bool) -> dict[str, Any]:
@@ -789,20 +942,6 @@ class Extractor:
                 if path.exists():
                     found.append(path)
         return found
-
-    @classmethod
-    def _resolve_paths(cls, raw: dict[str, Any]) -> list[Path]:
-        """Barcha yuklangan fayllarni topadi (karusel uchun bir nechta)."""
-        entries = raw.get("entries")
-        if isinstance(entries, list) and entries:
-            paths: list[Path] = []
-            for entry in entries:
-                if isinstance(entry, dict) and (path := cls._resolve_path(entry)):
-                    paths.append(path)
-            if paths:
-                return paths
-        single = cls._resolve_path(raw)
-        return [single] if single is not None else []
 
     @staticmethod
     def _entry_meta(raw: dict[str, Any]) -> list[dict[str, Any]]:
@@ -1013,6 +1152,45 @@ def estimate_quality_sizes(info: MediaInfo, offered: list[str]) -> dict[str, str
             chosen = ([f for f in at_best if _is_h264(f.vcodec)] or at_best)[-1]
             sizes[quality] = _format_size((chosen.filesize or 0) + paired_audio)
     return sizes
+
+
+#: Instagram CDN URL'idagi `stp` belgilari. O'lchamlar JSON'da BERILMAYDI
+#: (anonim javobda nomzodda faqat `url` bor), lekin URL o'zi aytadi:
+#: `c0.179.1440.1440a_` — kvadrat KESIM, `_p1080x1080` — nisbat saqlangan
+#: holda sig'dirilgan, `_s1080x1080` — kesimning o'lchami.
+_IG_CROP = re.compile(r"(?:^|_)c\d+\.\d+\.\d+\.\d+a(?:_|$)")
+_IG_SIZE = re.compile(r"(?:^|_)[ps](\d+)x(\d+)(?:_|$)")
+
+
+def _image_url(entry: dict[str, Any]) -> str | None:
+    """Elementning eng katta, KESILMAGAN rasmi.
+
+    O'lcham berilgan bo'lsa — eng kattasi. Berilmasa (Instagram) — URL'dagi
+    `stp` belgisi bo'yicha: kesimlar tashlanadi, o'lcham belgisi umuman
+    yo'q nomzod — asl rasm. 2026-09-11 RAW: `C55V-0Bt8WW` da asl (1080x1350)
+    ro'yxatning BOSHIDA, collab `Db3A9Woi3Vu` da esa (1440x1799) OXIRIDA edi,
+    birinchi o'rinda esa 1080x1080 kvadrat kesim turardi. yt-dlp'ning o'z
+    "eng yaxshi" tanlovi ikkalasida ham 720x900 edi.
+    """
+    thumbs = [t for t in entry.get("thumbnails") or [] if isinstance(t, dict) and t.get("url")]
+    if not thumbs:
+        return None
+    sized = [t for t in thumbs if t.get("width") and t.get("height")]
+    if sized:
+        return str(max(sized, key=lambda t: int(t["width"]) * int(t["height"]))["url"])
+
+    best: str | None = None
+    best_rank = -1
+    for thumb in thumbs:
+        stp = (parse_qs(urlparse(str(thumb["url"])).query).get("stp") or [""])[0]
+        if _IG_CROP.search(stp):
+            continue
+        size = _IG_SIZE.search(stp)
+        # O'lcham belgisi yo'q — cheklanmagan, ya'ni asl rasm.
+        rank = int(size.group(1)) * int(size.group(2)) if size else sys.maxsize
+        if rank > best_rank:
+            best, best_rank = str(thumb["url"]), rank
+    return best or str(thumbs[0]["url"])
 
 
 def _is_h264(codec: str | None) -> bool:

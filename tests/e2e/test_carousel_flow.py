@@ -78,25 +78,35 @@ class TestCarouselFromCache:
         assert not [m for m in telegram_state.sent if m.method == "sendMediaGroup"]
         assert [m for m in telegram_state.sent if m.method == "sendVideo"]
 
-    async def test_group_respects_ten_item_limit(
+    @pytest.mark.parametrize(("count", "sizes"), [(11, [6, 5]), (15, [8, 7]), (20, [10, 10])])
+    async def test_large_carousel_is_split_into_balanced_groups(
         self,
         dispatcher: Dispatcher,
         bot: Bot,
         container: Container,
         telegram_state: TelegramState,
+        count: int,
+        sizes: list[int],
     ) -> None:
-        """Telegram bitta guruhda 10 tagacha ruxsat beradi."""
+        """Telegram guruhda 2-10 ta qabul qiladi; 20 talik karusel to'liq ketsin.
+
+        Ilgari `[:10]` bilan kesilardi. Oddiy bo'lish 11 ni [10, 1] qilardi —
+        bitta elementli guruhni Telegram rad etadi.
+        """
         import json
 
         await _prefer(container, USER)
-        await _cache_carousel(container, 15)
+        await _cache_carousel(container, count)
 
         await dispatcher.feed_update(bot, make_message(POST, tg_id=USER))
 
         groups = [m for m in telegram_state.sent if m.method == "sendMediaGroup"]
-        assert groups
-        media = json.loads(groups[-1].payload["media"])
-        assert len(media) <= 10
+        got = [len(json.loads(g.payload["media"])) for g in groups]
+        assert got == sizes
+        captions = [
+            any(item.get("caption") for item in json.loads(g.payload["media"])) for g in groups
+        ]
+        assert captions == [True] + [False] * (len(groups) - 1), "caption takrorlandi"
 
     async def test_caption_on_first_item_only(
         self,

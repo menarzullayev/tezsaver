@@ -620,15 +620,16 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
     _spec(
         key="downloader.playlist_max_items",
         type=SettingType.INT,
-        default=10,
+        default=20,
         category="downloader",
         description=(
-            "Playlistdan nechta element yuklanadi. Telegram bitta "
-            "media_group'da 10 tagacha qabul qiladi, ya'ni undan ortig'i "
-            "yuklanib, yuborilmasdan qolardi — disk va vaqt isrofi."
+            "Playlist, karusel yoki highlight'dan nechta element yuklanadi. "
+            "Instagram karuseli 2024 dan 20 tagacha bo'ladi. Telegram bitta "
+            "media_group'da 10 tagacha qabul qiladi — elementlar guruhlarga "
+            "bo'linadi. Chegara yuklashni manbadayoq to'xtatadi."
         ),
         minimum=1,
-        maximum=10,
+        maximum=50,
     ),
     _spec(
         key="downloader.socket_timeout",

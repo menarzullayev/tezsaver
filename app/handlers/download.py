@@ -27,6 +27,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     InputMediaAudio,
     InputMediaVideo,
+    InputPaidMediaPhoto,
     InputPaidMediaVideo,
     Message,
     PaidMediaPurchased,
@@ -973,13 +974,12 @@ async def send_batch(
     if batch.is_group and sponsor_line:
         caption = f"{caption}\n\n{sponsor_line}"
 
-    # Chegara urilgan bo'lsa aytiladi. Ilgari ortiqchasi jimgina kesilardi:
-    # 100 videolik playlist yuborganda foydalanuvchi 10 tasini olar va nima
-    # uchun ekanini bilmasdi. `playlistend` endi manbadayoq to'xtatadi
-    # (`downloader.playlist_max_items`), ya'ni bu yerga aynan chegara
-    # miqdoricha element keladi.
-    if len(batch.items) >= MAX_MEDIA_GROUP:
-        caption = f"{caption}\n\n{t('download.playlist_capped', count=MAX_MEDIA_GROUP)}"
+    # Chegara urilgan bo'lsa aytiladi — jimgina kesilmaydi. `playlistend`
+    # yuklashni manbadayoq to'xtatadi (`downloader.playlist_max_items`), ya'ni
+    # element soni chegaraga teng bo'lsa, ehtimol ortig'i qolgan.
+    cap = await container.settings.get_int("downloader.playlist_max_items")
+    if len(batch.items) >= cap:
+        caption = f"{caption}\n\n{t('download.playlist_capped', count=cap)}"
 
     async def drop_notice() -> None:
         if notice_message_id is None:
@@ -1541,7 +1541,7 @@ async def _send_paid(
     Natija alohida, pullik keshga yoziladi — bepul so'rov uni ko'rmaydi,
     lekin ikkinchi xaridor uchun fayl qaytadan yuklanmaydi.
     """
-    media: list[InputPaidMediaVideo] = []
+    media: list[InputPaidMediaVideo | InputPaidMediaPhoto] = []
     temp_paths: list[Path] = []
     for item in batch.items[:MAX_MEDIA_GROUP]:
         source: str | FSInputFile
@@ -1553,8 +1553,11 @@ async def _send_paid(
             source = FSInputFile(path, filename=path.name)
         else:  # pragma: no cover — mantiqan yetib bo'lmaydi
             continue
+        # Karuselda rasm ham bo'ladi: uni video sifatida yuborish xato.
         media.append(
-            InputPaidMediaVideo(
+            InputPaidMediaPhoto(media=source)
+            if item.media_type == "photo"
+            else InputPaidMediaVideo(
                 media=source, width=item.width, height=item.height, cover=_cover(item)
             )
         )
@@ -1599,16 +1602,17 @@ async def _remember_paid(
     if not paid_media:
         return
     for item, entry in zip(batch.items, paid_media, strict=False):
-        video = getattr(entry, "video", None)
-        if video is None:
+        photos = getattr(entry, "photo", None)
+        media = getattr(entry, "video", None) or (photos[-1] if photos else None)
+        if media is None:
             continue
         await container.downloads.remember_file_id(
             download_id=item.download_id,
             parsed=parsed,
             quality=quality,
-            file_id=video.file_id,
-            file_unique_id=video.file_unique_id,
-            file_size=getattr(video, "file_size", None),
+            file_id=media.file_id,
+            file_unique_id=media.file_unique_id,
+            file_size=getattr(media, "file_size", None),
             media_type=item.media_type,
             title=item.title,
             duration_s=item.duration_s,
@@ -1629,58 +1633,77 @@ async def _send_group(
     caption: str,
     attempts: int,
 ) -> None:
-    """Karusel elementlarini media_group sifatida yuboradi (10 tagacha)."""
-    items = batch.items[:MAX_MEDIA_GROUP]
+    """Karusel elementlarini media_group'lar bilan yuboradi.
 
-    builder = MediaGroupBuilder(caption=caption)
+    Telegram bitta guruhda 2 dan 10 tagacha qabul qiladi, Instagram karuseli
+    esa 2024 dan 20 tagacha. Ilgari ortig'i jimgina kesilardi (`[:10]`).
+    Guruhlar MUVOZANATLI bo'linadi: 11 ta [10, 1] emas, [6, 5] — bitta
+    elementli guruhni Telegram rad etadi. Caption faqat birinchi guruhda.
+    """
     temp_paths: list[Path] = []
-    for item in items:
-        if item.file_id is not None:
-            _attach(builder, item.media_type, item.file_id)
-        elif item.file_path is not None:
-            path = Path(item.file_path)
-            temp_paths.append(path)
-            _attach(
-                builder,
-                item.media_type,
-                FSInputFile(path, filename=path.name),
-                width=item.width,
-                height=item.height,
-                cover=_cover(item),
-            )
+    for chunk_no, chunk in enumerate(_balanced_chunks(batch.items, MAX_MEDIA_GROUP)):
+        builder = MediaGroupBuilder(caption=caption if chunk_no == 0 else None)
+        for item in chunk:
+            if item.file_id is not None:
+                _attach(builder, item.media_type, item.file_id)
+            elif item.file_path is not None:
+                path = Path(item.file_path)
+                temp_paths.append(path)
+                _attach(
+                    builder,
+                    item.media_type,
+                    FSInputFile(path, filename=path.name),
+                    width=item.width,
+                    height=item.height,
+                    cover=_cover(item),
+                )
 
-    sent = await _send_with_retry(
-        lambda: bot.send_media_group(
-            chat_id=chat_id,
-            media=builder.build(),  # type: ignore[arg-type]  # builder faqat photo/video
-        ),
-        attempts=attempts,
-    )
+        sent = await _send_with_retry(
+            partial(
+                bot.send_media_group,
+                chat_id=chat_id,
+                media=builder.build(),  # type: ignore[arg-type]  # builder faqat photo/video
+            ),
+            attempts=attempts,
+        )
 
-    if not batch.from_cache:
-        for item, message in zip(items, sent, strict=False):
-            media = message.video or (message.photo[-1] if message.photo else None)
-            if media is None:
-                continue
-            await container.downloads.remember_file_id(
-                download_id=item.download_id,
-                parsed=parsed,
-                quality=quality,
-                file_id=media.file_id,
-                file_unique_id=media.file_unique_id,
-                file_size=getattr(media, "file_size", None),
-                media_type=item.media_type,
-                title=item.title,
-                duration_s=item.duration_s,
-                item_index=item.item_index,
-                **_cache_meta(item),
-            )
+        if not batch.from_cache:
+            for item, message in zip(chunk, sent, strict=False):
+                media = message.video or (message.photo[-1] if message.photo else None)
+                if media is None:
+                    continue
+                await container.downloads.remember_file_id(
+                    download_id=item.download_id,
+                    parsed=parsed,
+                    quality=quality,
+                    file_id=media.file_id,
+                    file_unique_id=media.file_unique_id,
+                    file_size=getattr(media, "file_size", None),
+                    media_type=item.media_type,
+                    title=item.title,
+                    duration_s=item.duration_s,
+                    item_index=item.item_index,
+                    **_cache_meta(item),
+                )
 
     for path in temp_paths:
         await asyncio.to_thread(path.unlink, True)
-    for item in items:
+    for item in batch.items:
         if item.cover_path is not None:
             await asyncio.to_thread(item.cover_path.unlink, True)
+
+
+def _balanced_chunks(items: list[_T], limit: int) -> list[list[_T]]:
+    """Ro'yxatni `limit` dan oshmaydigan, deyarli teng bo'laklarga bo'ladi.
+
+    11 -> [6, 5], 15 -> [8, 7], 20 -> [10, 10]. Oddiy `[:10]` bo'lish 11 ni
+    [10, 1] qilardi, bitta elementli media_group esa Telegram'da xato.
+    """
+    if not items:
+        return []
+    count = -(-len(items) // limit)  # yuqoriga yaxlitlangan bo'lish
+    size = -(-len(items) // count)
+    return [items[i : i + size] for i in range(0, len(items), size)]
 
 
 def _cover(item: DownloadResult) -> FSInputFile | None:

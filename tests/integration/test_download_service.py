@@ -20,7 +20,6 @@ from app.core.errors import (
     RateLimitedError,
     UnsupportedUrlError,
 )
-from app.handlers.download import MAX_MEDIA_GROUP
 from app.models.media import Download, DownloadStatus
 from app.services.cache_service import CacheService
 from app.services.download_service import DownloadService, Outcome, _error_detail
@@ -350,11 +349,15 @@ class TestPlaylistCap:
         )
         assert opts["playlistend"] == 4, "chegara yt-dlp sozlamasiga yetmadi"
 
-    async def test_cap_is_bounded_by_what_telegram_accepts(self) -> None:
-        """10 dan ortig'i yuborilmaydi, ya'ni yuklash ham shart emas."""
+    async def test_default_covers_a_full_instagram_carousel(self) -> None:
+        """Instagram karuseli 2024 dan 20 tagacha — standart uni to'liq olsin.
+
+        10 edi (bitta media_group) va 2026-09-11 dagi 20 talik karuselning
+        yarmi yo'qolardi. Endi elementlar guruhlarga bo'linadi.
+        """
         spec = REGISTRY["downloader.playlist_max_items"]
-        assert spec.default == 10
-        assert spec.maximum == MAX_MEDIA_GROUP
+        assert spec.default == 20
+        assert spec.maximum is not None and spec.maximum >= spec.default
 
 
 class TestFailureDetail:

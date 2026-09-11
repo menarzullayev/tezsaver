@@ -256,6 +256,46 @@ async def make_compatible(source: Path, destination: Path, *, preset: str, crf: 
     return destination
 
 
+async def to_jpeg(source: Path, destination: Path) -> Path:
+    """Istalgan rasmni (WebP, PNG, HEIC...) JPEG ga o'giradi.
+
+    Instagram rasmlarni WebP da beradi. `sendPhoto` uchun JPEG — eng
+    ishonchli shakl; mavjud Pinterest yo'li ham shunday qiladi.
+
+    Manba FAQAT mahalliy fayl: masofaviy URL ffmpeg'ga berilmaydi, chunki
+    ffmpeg `file:`, `concat:` kabi protokollarni ham o'qiydi — Instagram
+    javobidagi soxta manzil mahalliy faylni foydalanuvchiga yuborishi mumkin.
+
+    Raises:
+        FfmpegNotAvailableError: ffmpeg o'rnatilmagan.
+        MediaToolError: rasm o'girilmadi.
+    """
+    binary = ffmpeg_path()
+    if binary is None:
+        raise FfmpegNotAvailableError("ffmpeg topilmadi")
+    command = [
+        binary,
+        "-y",
+        "-loglevel",
+        "error",
+        "-i",
+        str(source),
+        "-frames:v",
+        "1",
+        # 2 — JPEG'ning eng yuqori amaliy sifati; asl o'lcham saqlanadi.
+        "-q:v",
+        "2",
+        str(destination),
+    ]
+    code, _, stderr = await _run(command)
+    if code != 0 or not await asyncio.to_thread(_has_content, destination):
+        await asyncio.to_thread(destination.unlink, True)
+        raise MediaToolError(
+            f"rasm JPEG ga o'girilmadi: {stderr.strip()[:300]}", source=str(source)
+        )
+    return destination
+
+
 async def trim(request: TrimRequest, *, accurate: bool = True, preset: str = "veryfast") -> Path:
     """Videoni kesadi va yangi fayl yo'lini qaytaradi.
 

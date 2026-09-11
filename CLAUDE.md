@@ -76,7 +76,7 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 | `file_id` keshi, limitlar, homiy gate                              | Mijoz self-service kabineti (v2)              |
 | Havola tahlili (7 platforma), yt-dlp                               |                                               |
 | Kesish: havola yoniga `1:30-2:00` yoziladi                         |                                               |
-| Instagram karusel — barcha elementlar `media_group`                |                                               |
+| Instagram: rasm va karusel (20 gacha) — asl o'lchamda              |                                               |
 | Lokal Bot API serveri — 2000 MB (o'lchandi: 206 MB)                |                                               |
 | Stars evaziga sotish (`sendPaidMedia`, 3 kirish nuqtasi)           |                                               |
 | Join-request gate, chiqish kuzatuvi, bloklash kuzatuvi             |                                               |
@@ -98,7 +98,7 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 | Panel raqamlari oldindan hisoblanadi (`stats_snapshot`)            |                                               |
 | Kampaniya sweep taymeri (rejalashtirilgan, takroriy, API, trigger) |                                               |
 | Sog'liq taymeri: Telegram/MySQL/Redis/disk, har 10 daqiqa          |                                               |
-| 16 toifadagi 1483 test (qamrov 85.8%)                                |                                               |
+| 16 toifadagi 1499 test (qamrov 85.5%)                              |                                               |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 
