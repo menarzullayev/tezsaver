@@ -83,7 +83,7 @@ minversion = "8.0"
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
-addopts = "-ra --strict-markers --strict-config -m 'not slow and not network'"
+addopts = "-ra --strict-markers --strict-config -m 'not slow and not network and not instagram'"
 # Osilgan test ABADIY osiladi va u bilan birga butun mashinani bloklaydi:
 # `conftest.py` Redis bazasi uchun mashina bo'ylab `flock` oladi, ya'ni
 # qulfni ushlab qotgan jarayon boshqa har qanday `pytest` ni — CI
@@ -111,6 +111,7 @@ markers = [
     "chaos: kutilmagan uzilishlarga javob",
     "compatibility: turli muhit va mijozlarda ishlash",
     "network: haqiqiy tashqi tarmoq (yt-dlp bilan haqiqiy yuklash) talab qiladi",
+    "instagram: jonli Instagram havolalari — faqat qo'lda (pytest -m instagram), botning Instagram kvotasini yeydi",
     "slow: sekin test (standart ishga tushirishda o'tkazib yuboriladi)",
     "requires_redis: haqiqiy Redis serveri talab qilinadi",
 ]

@@ -84,6 +84,50 @@ if [ -n "${DB_NAME:-}" ]; then
     if [ -n "$RATE" ] && [ "$RATE" -ge 0 ] && [ "$RATE" -lt "$MIN_RATE" ]; then
         FAILURES+=("Yuklash muvaffaqiyati ${RATE}% (chegara ${MIN_RATE}%) — oxirgi 1 soat")
     fi
+
+    # Platforma bo'yicha ham: Instagram yiqilsa YouTube uni umumiy foizda
+    # "yashiradi" (2026-09-11, 18-qaror). Chegara o'sha — 10 urinish.
+    while IFS=$'\t' read -r PLATFORM TOTAL PRATE; do
+        [ -n "$PLATFORM" ] || continue
+        if [ "$PRATE" -lt "$MIN_RATE" ]; then
+            FAILURES+=("${PLATFORM}: muvaffaqiyat ${PRATE}% (${TOTAL} urinish, oxirgi 1 soat)")
+        fi
+    done < <(MYSQL_PWD="$DB_PASS" mysql -N -B -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" -e "
+        SELECT platform, COUNT(*), ROUND(100 * SUM(status='done') / COUNT(*))
+        FROM downloads
+        WHERE created_at > NOW() - INTERVAL 1 HOUR
+          AND status IN ('done','failed')
+        GROUP BY platform
+        HAVING COUNT(*) >= 10;" 2>/dev/null)
+fi
+
+# --- Instagram burner ---
+# Instagram avval anonim so'raladi, rad etilsa burner cookie bilan
+# (`Extractor._anonymous_first`). Hodisalar soatlik Redis kalitlarida:
+# `ig:<hodisa>:<YYYYMMDDHH>` (UTC). Burner rad etilsa yoki cookie'si
+# eskirsa story, yosh cheklovi va limit ortidagi hamma narsa JIMGINA
+# yopiladi — foydalanuvchi faqat "kirish kerak" ko'radi.
+if [ -n "${REDIS_HOST:-}" ]; then
+    REDIS_DB="${REDIS_URL##*/}"
+    [[ "$REDIS_DB" =~ ^[0-9]+$ ]] || REDIS_DB=0
+    ig_events() {  # oxirgi 2 soat yig'indisi
+        local total=0 hour value
+        for hour in "$(date -u +%Y%m%d%H)" "$(date -u -d '-1 hour' +%Y%m%d%H)"; do
+            value="$(redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" -n "$REDIS_DB" \
+                GET "ig:$1:$hour" 2>/dev/null)"
+            [[ "$value" =~ ^[0-9]+$ ]] || value=0
+            total=$((total + value))
+        done
+        echo "$total"
+    }
+    EXPIRED="$(ig_events cookie_expired)"
+    REFUSED="$(ig_events burner_refused)"
+    if [ "$EXPIRED" -gt 0 ]; then
+        FAILURES+=("Instagram burner cookie'si eskirgan (${EXPIRED} marta, 2 soat) — yangi cookie kerak")
+    fi
+    if [ "$REFUSED" -ge 3 ]; then
+        FAILURES+=("Instagram burner ${REFUSED} marta rad etildi (2 soat). Anonim: limit $(ig_events anon_rate_limit), kirish kerak $(ig_events anon_auth)")
+    fi
 fi
 
 # --- Diskda joy ---

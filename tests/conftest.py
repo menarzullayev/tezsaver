@@ -76,7 +76,7 @@ def no_outbound_network(request: pytest.FixtureRequest, monkeypatch: pytest.Monk
     beriladi va so'rov darhol yiqiladi. `localhost` chetlab o'tiladi, ya'ni
     Redis, MySQL va soxta Telegram serveri ta'sirlanmaydi.
     """
-    if request.node.get_closest_marker("network"):
+    if request.node.get_closest_marker("network") or request.node.get_closest_marker("instagram"):
         return
     monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:1")
     monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:1")

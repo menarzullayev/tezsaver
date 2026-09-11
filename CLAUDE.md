@@ -98,7 +98,7 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 | Panel raqamlari oldindan hisoblanadi (`stats_snapshot`)            |                                               |
 | Kampaniya sweep taymeri (rejalashtirilgan, takroriy, API, trigger) |                                               |
 | Sog'liq taymeri: Telegram/MySQL/Redis/disk, har 10 daqiqa          |                                               |
-| 16 toifadagi 1547 test (qamrov 85.98%)                             |                                               |
+| 16 toifadagi 1571 test (qamrov 85.71%)                             |                                               |
 
 **Mavjud bo'lmagan modullarni mavjud deb hisoblamang.**
 
@@ -181,7 +181,16 @@ tekshiradi — kunlik smoke-test shu):
 pytest -m network --override-ini="addopts="
 ```
 
-`slow` va `network` standart ishga tushirishda o'tkazib yuboriladi.
+Jonli Instagram — 2026-09-11 dagi haqiqiy havolalar botning o'z yo'li bilan.
+FAQAT QO'LDA: CI runner shu mashinada va har yugurish botning Instagram
+kvotasidan ~15 so'rov yeydi. `IG_BURNER_COOKIES` burner cookie fayliga
+ko'rsatsa, cookie talab qiladigan holatlar ham sinaladi:
+
+```bash
+pytest -m instagram tests/network/test_instagram_live.py
+```
+
+`slow`, `network` va `instagram` standart ishga tushirishda o'tkazib yuboriladi.
 Bitta toifa: `pytest -m security -q`
 
 ## Testlar haqida — muhim qoida
