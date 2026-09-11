@@ -11,6 +11,7 @@ buyruqqa aylanib ketolmaydi.
 from __future__ import annotations
 
 import asyncio
+import json
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -140,6 +141,121 @@ async def probe_dimensions(path: Path) -> tuple[int, int] | None:
     return (width, height) if width > 0 and height > 0 else None
 
 
+#: Telegram'ning HAMMA mijozlari o'ynaydigan kodeklar.
+#:
+#: 2026-09-11 da o'lchandi va manba bilan tasdiqlandi: Instagram DASH'ni
+#: faqat VP9 da beradi, YouTube esa standart saralashda AV1 ni tanlaydi.
+#: iPhone'dagi Telegram ikkalasini ham o'ynamaydi — VP9 mp4 "ovoz bor,
+#: video xira" bo'lib qoladi (Telegram-iOS #811), AV1 va Opus esa umuman
+#: qo'llab-quvvatlanmaydi (Telegram-iOS #2127).
+COMPATIBLE_VIDEO = frozenset({"h264"})
+COMPATIBLE_AUDIO = frozenset({"aac", "mp3"})
+
+
+async def probe_codecs(path: Path) -> tuple[str | None, str | None]:
+    """Birinchi video va audio oqimining kodek nomi: `("vp9", "opus")`.
+
+    Ilova qilingan muqova (MP3 ichidagi rasm) video oqim hisoblanmaydi —
+    aks holda muqovali qo'shiq "video" deb qayta kodlanardi.
+    """
+    binary = ffprobe_path()
+    if binary is None:
+        return None, None
+
+    code, stdout, _ = await _run(
+        [
+            binary,
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_type,codec_name:stream_disposition=attached_pic",
+            "-of",
+            "json",
+            str(path),
+        ]
+    )
+    if code != 0:
+        return None, None
+    try:
+        streams = json.loads(stdout or "{}").get("streams", [])
+    except json.JSONDecodeError:
+        return None, None
+
+    def first(kind: str) -> str | None:
+        for stream in streams:
+            if stream.get("codec_type") != kind:
+                continue
+            if (stream.get("disposition") or {}).get("attached_pic"):
+                continue
+            return str(stream.get("codec_name") or "") or None
+        return None
+
+    return first("video"), first("audio")
+
+
+async def make_compatible(source: Path, destination: Path, *, preset: str, crf: int) -> Path | None:
+    """Telegram o'ynamaydigan kodeklarni moslashtiradi; kerak bo'lmasa `None`.
+
+    Faqat mos KELMAGAN oqim qayta kodlanadi, qolgani nusxalanadi: H.264
+    videoli, lekin Opus audioli fayl uchun videoga tegilmaydi. O'lchandi:
+    18 soniyalik 720x1280 VP9 klip `veryfast` bilan 0.94 s da o'tadi.
+
+    Raises:
+        FfmpegNotAvailableError: ffmpeg o'rnatilmagan.
+        MediaToolError: ffmpeg natija bermadi.
+    """
+    video, audio = await probe_codecs(source)
+    if video is None:
+        return None  # audio yoki rasm — video oqimi yo'q
+
+    video_ok = video in COMPATIBLE_VIDEO
+    audio_ok = audio is None or audio in COMPATIBLE_AUDIO
+    if video_ok and audio_ok:
+        return None
+
+    binary = ffmpeg_path()
+    if binary is None:
+        raise FfmpegNotAvailableError("ffmpeg topilmadi")
+
+    video_args = (
+        ["-c:v", "copy"]
+        if video_ok
+        # `yuv420p` SHART: 10-bitli yoki 4:4:4 H.264 ni ham iOS o'ynamaydi.
+        else ["-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p"]
+    )
+    audio_args = ["-c:a", "copy"] if audio_ok else ["-c:a", "aac", "-b:a", "160k"]
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    command = [
+        binary,
+        "-y",
+        "-loglevel",
+        "error",
+        "-i",
+        str(source),
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a:0?",
+        *video_args,
+        *audio_args,
+        # Moov atomi boshga: Telegram pleyeri faylni to'liq yuklamasdan o'ynatadi.
+        "-movflags",
+        "+faststart",
+        str(destination),
+    ]
+    code, _, stderr = await _run(command)
+    if code != 0 or not await asyncio.to_thread(_has_content, destination):
+        await asyncio.to_thread(destination.unlink, True)
+        raise MediaToolError(
+            f"ffmpeg kodekni moslay olmadi: {stderr.strip()[:300]}",
+            source=str(source),
+            video=video,
+            audio=audio,
+        )
+    logger.info("Kodek moslandi: {} ({}+{}) -> h264+aac", source.name, video, audio)
+    return destination
+
+
 async def trim(request: TrimRequest, *, accurate: bool = True, preset: str = "veryfast") -> Path:
     """Videoni kesadi va yangi fayl yo'lini qaytaradi.
 
@@ -229,6 +345,11 @@ async def trim(request: TrimRequest, *, accurate: bool = True, preset: str = "ve
         request.duration_s,
     )
     return request.destination
+
+
+def _has_content(path: Path) -> bool:
+    """Fayl bor va bo'sh emas — ffmpeg ba'zan 0 kodi bilan bo'sh fayl qoldiradi."""
+    return path.exists() and path.stat().st_size > 0
 
 
 async def _run(command: list[str]) -> tuple[int, str, str]:

@@ -16,6 +16,7 @@ from app.core.container import Container
 from app.core.errors import NoDiskSpaceError
 from app.services.extractor import (
     QUALITY_FORMATS,
+    QUALITY_SORT,
     DownloadedFile,
     Extractor,
     MediaInfo,
@@ -431,24 +432,28 @@ class TestFormatFallback:
     """
 
     @staticmethod
-    def _resolve(selector: str, formats: list[dict[str, Any]]) -> list[str]:
-        """yt-dlp selektorini sun'iy format ro'yxatiga qo'llaydi."""
+    def _resolve(quality: str, formats: list[dict[str, Any]]) -> list[str]:
+        """Sifatning selektori VA saralashini sun'iy format ro'yxatiga qo'llaydi.
+
+        Saralashsiz sinash yolg'on natija beradi: 2026-09-11 dan tanlovni
+        `QUALITY_SORT` hal qiladi, selektorning o'zi `bestvideo*+bestaudio`.
+        """
         from yt_dlp import YoutubeDL
 
-        with YoutubeDL({"quiet": True, "no_warnings": True}) as ydl:
-            chosen = ydl.build_format_selector(selector)(
-                {
-                    "formats": formats,
-                    "incomplete_formats": True,
-                }
-            )
+        params: dict[str, Any] = {"quiet": True, "no_warnings": True}
+        if sort := QUALITY_SORT.get(quality):
+            params["format_sort"] = list(sort)
+        with YoutubeDL(params) as ydl:
+            info: dict[str, Any] = {"formats": formats, "incomplete_formats": True}
+            ydl.sort_formats(info)
+            chosen = ydl.build_format_selector(QUALITY_FORMATS[quality])(info)
             return [f["format_id"] for f in chosen]
 
     def test_height_less_format_still_resolves(self) -> None:
         """Facebook naqshi: bitta format, `height` yo'q."""
         formats: list[dict[str, Any]] = [{"format_id": "sd", "url": "http://x/1", "ext": "mp4"}]
         for quality in ("240p", "360p", "480p", "720p", "1080p"):
-            picked = self._resolve(QUALITY_FORMATS[quality], formats)
+            picked = self._resolve(quality, formats)
             assert picked == ["sd"], f"{quality} zaxiraga tushmadi: {picked}"
 
     def test_height_aware_choice_is_unchanged(self) -> None:
@@ -458,8 +463,92 @@ class TestFormatFallback:
             {"format_id": "mid", "url": "http://x/2", "ext": "mp4", "height": 720},
             {"format_id": "high", "url": "http://x/3", "ext": "mp4", "height": 1080},
         ]
-        assert self._resolve(QUALITY_FORMATS["720p"], formats) == ["mid"]
-        assert self._resolve(QUALITY_FORMATS["360p"], formats) == ["low"]
+        assert self._resolve("720p", formats) == ["mid"]
+        assert self._resolve("360p", formats) == ["low"]
+
+    def test_vertical_video_is_judged_by_its_short_side(self) -> None:
+        """720x1280 reel — 720p. Ilgari `height<=720` uni chiqarib tashlardi.
+
+        2026-09-11 RAW: Instagram reel `CVOKMVNARZX` 720p so'rovda 312x554
+        berardi, holbuki 720x1280 avc1 mavjud edi.
+        """
+        formats: list[dict[str, Any]] = [
+            {
+                "format_id": "small",
+                "url": "http://x/1",
+                "ext": "mp4",
+                "width": 312,
+                "height": 554,
+                "vcodec": "avc1.4d401e",
+                "acodec": "mp4a.40.2",
+            },
+            {
+                "format_id": "hd",
+                "url": "http://x/2",
+                "ext": "mp4",
+                "width": 720,
+                "height": 1280,
+                "vcodec": "avc1.4d401f",
+                "acodec": "mp4a.40.2",
+            },
+            {
+                "format_id": "fhd",
+                "url": "http://x/3",
+                "ext": "mp4",
+                "width": 1080,
+                "height": 1920,
+                "vcodec": "avc1.640028",
+                "acodec": "mp4a.40.2",
+            },
+        ]
+        assert self._resolve("720p", formats) == ["hd"]
+
+    def test_same_size_prefers_h264_over_av1(self) -> None:
+        """iPhone'dagi Telegram AV1 ni o'ynamaydi (Telegram-iOS #2127).
+
+        YouTube standart saralashda AV1 ni oladi — 2026-09-11 da jonli
+        `dQw4w9WgXcQ` 720p so'rovda aynan AV1+Opus berdi.
+        """
+        formats: list[dict[str, Any]] = [
+            {
+                "format_id": "h264",
+                "url": "http://x/1",
+                "ext": "mp4",
+                "width": 1280,
+                "height": 720,
+                "vcodec": "avc1.4d401f",
+                "acodec": "none",
+                "tbr": 900,
+            },
+            {
+                "format_id": "av1",
+                "url": "http://x/2",
+                "ext": "mp4",
+                "width": 1280,
+                "height": 720,
+                "vcodec": "av01.0.05M.08",
+                "acodec": "none",
+                "tbr": 600,
+            },
+            {
+                "format_id": "opus",
+                "url": "http://x/3",
+                "ext": "webm",
+                "vcodec": "none",
+                "acodec": "opus",
+                "abr": 130,
+            },
+            {
+                "format_id": "aac",
+                "url": "http://x/4",
+                "ext": "m4a",
+                "vcodec": "none",
+                "acodec": "mp4a.40.2",
+                "abr": 128,
+            },
+        ]
+        # yt-dlp birlashgan tanlovni bitta `video+audio` ID bilan qaytaradi.
+        assert self._resolve("720p", formats) == ["h264+aac"]
 
     def test_every_video_quality_has_a_total_fallback(self) -> None:
         """Hech bir sifat zanjiri shartsiz zaxirasiz qolmasin."""

@@ -660,6 +660,40 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         ),
     ),
     _spec(
+        key="downloader.h264_compat",
+        type=SettingType.BOOL,
+        default=True,
+        category="downloader",
+        description=(
+            "Telegram o'ynamaydigan kodekni moslashtirish: VP9/AV1/HEVC -> H.264, "
+            "Opus -> AAC. iPhone'dagi Telegram VP9 va AV1 ni o'ynamaydi, Opus'ni "
+            "eshittirmaydi (Telegram-iOS #811, #2127). O'chirilsa fayl manbadagidek ketadi."
+        ),
+    ),
+    _spec(
+        key="downloader.h264_preset",
+        type=SettingType.STR,
+        default="veryfast",
+        category="downloader",
+        description=(
+            "Kodek moslashda x264 preseti. veryfast: 18 soniyalik 720p klip ~1 s "
+            "(24 yadroda o'lchangan)."
+        ),
+        choices=("ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow"),
+    ),
+    _spec(
+        key="downloader.h264_crf",
+        type=SettingType.INT,
+        default=23,
+        category="downloader",
+        description=(
+            "Kodek moslashda x264 sifati (CRF): kichigi sifatliroq va kattaroq. "
+            "23 — x264 standarti."
+        ),
+        minimum=16,
+        maximum=32,
+    ),
+    _spec(
         key="downloader.trim_preset",
         type=SettingType.STR,
         default="veryfast",

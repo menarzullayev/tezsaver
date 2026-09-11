@@ -30,28 +30,45 @@ from app.core.errors import (
     NoDiskSpaceError,
     PlatformRateLimitError,
 )
-from app.services.media_tools import probe_dimensions
+from app.services.media_tools import MediaToolError, make_compatible, probe_dimensions
 from app.services.settings_service import SettingsService
 
-#: Sifat nomidan yt-dlp format ifodasiga xarita.
+#: Sifat nomidan yt-dlp format selektoriga xarita. QAYSI format olinishini
+#: esa `QUALITY_SORT` hal qiladi.
 #:
-#: `bestvideo[height<=N]+bestaudio` juftligi video va audioni alohida oladi
-#: va ffmpeg bilan birlashtiradi — YouTube DASH formatlari aynan shunday
-#: tarqatiladi (raqobatchilar tahlilida ko'rilgan itag 134/135/136/137 + 140).
-#: Har bir zanjir `/best` bilan tugaydi — bu zaxira shart emasdek ko'rinadi,
-#: lekin ba'zi platformalar (masalan Facebook) formatni `height` ma'lumotisiz
-#: qaytaradi. Unda `height<=720` shartiga hech narsa mos kelmaydi va yt-dlp
-#: "Requested format is not available" bilan yiqiladi — foydalanuvchi esa
-#: mavjud videoni ololmaydi. Hajm chegarasi `max_filesize` orqali baribir
-#: qo'llaniladi, shuning uchun zaxira xavfsiz.
+#: `bestvideo*+bestaudio` video va audioni alohida olib ffmpeg bilan
+#: birlashtiradi (YouTube DASH shunday tarqatiladi). `/best` — zaxira: ba'zi
+#: platformalar (masalan Facebook) formatni hech qanday o'lchamsiz qaytaradi
+#: va unda ham yuklash bo'lishi kerak. Hajm chegarasi `max_filesize` orqali
+#: baribir qo'llanadi, ya'ni zaxira xavfsiz.
 QUALITY_FORMATS: dict[str, str] = {
-    "144p": "bestvideo[height<=144]+bestaudio/best[height<=144]/worst",
-    "240p": "bestvideo[height<=240]+bestaudio/best[height<=240]/best",
-    "360p": "bestvideo[height<=360]+bestaudio/best[height<=360]/best",
-    "480p": "bestvideo[height<=480]+bestaudio/best[height<=480]/best",
-    "720p": "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
-    "1080p": "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
+    "144p": "bestvideo*+bestaudio/best",
+    "240p": "bestvideo*+bestaudio/best",
+    "360p": "bestvideo*+bestaudio/best",
+    "480p": "bestvideo*+bestaudio/best",
+    "720p": "bestvideo*+bestaudio/best",
+    "1080p": "bestvideo*+bestaudio/best",
     "audio": "bestaudio/best",
+}
+
+#: Har video sifati uchun yt-dlp `format_sort`. Tartib — ustuvorlik:
+#:
+#: 1. `res:N` — o'lcham KICHIK tomon bo'yicha (yt-dlp'da `min(height, width)`).
+#:    Ilgari `bestvideo[height<=N]` edi: vertikal 720x1280 reel'ning balandligi
+#:    1280, ya'ni u "720p" ga sig'masdi va 2026-09-11 dagi RAW o'lchovda
+#:    Instagram 720p so'ragan foydalanuvchiga 312x554 berardi.
+#: 2. `vcodec:h264` — bir xil o'lchamda H.264. YouTube standart saralashda AV1
+#:    ni, Instagram DASH esa VP9 ni beradi — iPhone'dagi Telegram ikkalasini
+#:    ham o'ynamaydi (Telegram-iOS #811, #2127). VK'da `res` yolg'iz kodeki
+#:    noma'lum formatni tanlardi — bu maydon uni ham to'g'rilaydi.
+#: 3. `acodec:aac` — YouTube `bestaudio` si Opus, u ham iPhone'da eshitilmaydi.
+#:
+#: Narxi o'lchangan: YouTube 720p AV1+Opus 21.0 MB -> H.264+AAC 29.9 MB.
+#: H.264 umuman bo'lmasa (Instagram'ning ba'zi postlari) fayl yuklangach
+#: `media_tools.make_compatible` bilan o'giriladi.
+QUALITY_SORT: dict[str, tuple[str, ...]] = {
+    quality: (f"res:{quality[:-1]}", "vcodec:h264", "acodec:aac")
+    for quality in ("144p", "240p", "360p", "480p", "720p", "1080p")
 }
 
 #: Impersonation talab qiladigan platformalar (curl-cffi kerak).
@@ -68,6 +85,21 @@ class MediaFormat:
     filesize: int | None
     height: int | None
     is_audio_only: bool
+    width: int | None = None
+    vcodec: str | None = None
+    acodec: str | None = None
+
+    @property
+    def res(self) -> int | None:
+        """Kichik tomon — "720p" aslida shu ma'noni anglatadi.
+
+        Vertikal videoda balandlik UZUN tomon: 720x1280 reel "1280p" emas,
+        720p. `height` bo'yicha taqqoslash 2026-09-11 da Instagram'da
+        720p so'ragan foydalanuvchiga 360x640 berardi. yt-dlp'ning `res`
+        saralash maydoni ham aynan `min(height, width)` (utils/_utils.py).
+        """
+        dims = [d for d in (self.width, self.height) if d]
+        return min(dims) if dims else None
 
     @property
     def filesize_mb(self) -> float | None:
@@ -355,6 +387,10 @@ class Extractor:
             "outtmpl": outtmpl or str(self._download_dir / "%(id)s.%(ext)s"),
         }
 
+        # Audio sifati mp3 ga o'giriladi — manba kodeki ahamiyatsiz, saralash yo'q.
+        if sort := QUALITY_SORT.get(quality if quality in QUALITY_FORMATS else "720p"):
+            options["format_sort"] = list(sort)
+
         # Subtitle alohida `.srt` fayl bo'lib tushadi va video bilan birga
         # yuboriladi. `for_probe` da kerak emas: u faqat metama'lumot
         # o'qiydi va hech narsa yuklamaydi.
@@ -569,7 +605,8 @@ class Extractor:
 
         if not results:
             raise MediaTooLargeError("barcha fayllar juda katta", limit=max_bytes, url=url)
-        return [self._with_cover(await self._with_dimensions(item)) for item in results]
+        ready = [self._with_cover(await self._with_dimensions(item)) for item in results]
+        return [await self._compatible(item) for item in ready]
 
     async def _download_photo(self, url: str, *, platform: str) -> DownloadedFile:
         """Videosiz postdan rasmni oladi.
@@ -611,6 +648,41 @@ class Extractor:
             height=_as_int(raw.get("height")),
             **_metadata_fields(raw),
         )
+
+    async def _compatible(self, item: DownloadedFile) -> DownloadedFile:
+        """Telegram o'ynamaydigan kodekni moslashtiradi (VP9/AV1 -> H.264, Opus -> AAC).
+
+        Moslash yiqilsa yoki natija chegaradan oshsa ASL fayl yuboriladi:
+        iPhone'da xira bo'lsa ham Android va kompyuterda o'ynaydi, ya'ni
+        yuklashni butunlay yo'qotishdan yaxshi. H.264 ~40% kattaroq, shuning
+        uchun 2 GB ga yaqin VP9 moslangandan keyin sig'masligi mumkin.
+        """
+        if item.is_audio or item.is_photo:
+            return item
+        if not await self._settings.get_bool("downloader.h264_compat"):
+            return item
+
+        target = item.path.with_name(f"{item.path.stem}-h264.mp4")
+        try:
+            converted = await make_compatible(
+                item.path,
+                target,
+                preset=await self._settings.get_str("downloader.h264_preset"),
+                crf=await self._settings.get_int("downloader.h264_crf"),
+            )
+        except MediaToolError as exc:
+            logger.warning("Kodek moslanmadi, asl fayl yuboriladi: {}", exc)
+            return item
+        if converted is None:
+            return item
+
+        size = (await asyncio.to_thread(converted.stat)).st_size
+        if size > await self._max_bytes():
+            logger.warning("Moslangan fayl chegaradan katta ({} bayt), asli ketadi", size)
+            await asyncio.to_thread(converted.unlink, True)
+            return item
+        await asyncio.to_thread(item.path.unlink, True)
+        return replace(item, path=converted, size=size, ext="mp4")
 
     @staticmethod
     def _with_cover(item: DownloadedFile) -> DownloadedFile:
@@ -751,16 +823,19 @@ class Extractor:
             if not isinstance(item, dict):
                 continue
             height = _as_int(item.get("height"))
-            formats.append(
-                MediaFormat(
-                    format_id=str(item.get("format_id", "")),
-                    quality=f"{height}p" if height else "audio",
-                    ext=str(item.get("ext", "")),
-                    filesize=_as_int(item.get("filesize") or item.get("filesize_approx")),
-                    height=height,
-                    is_audio_only=item.get("vcodec") in (None, "none"),
-                )
+            width = _as_int(item.get("width"))
+            fmt = MediaFormat(
+                format_id=str(item.get("format_id", "")),
+                quality="audio",
+                ext=str(item.get("ext", "")),
+                filesize=_as_int(item.get("filesize") or item.get("filesize_approx")),
+                height=height,
+                is_audio_only=item.get("vcodec") in (None, "none"),
+                width=width,
+                vcodec=str(item.get("vcodec") or "") or None,
+                acodec=str(item.get("acodec") or "") or None,
             )
+            formats.append(replace(fmt, quality=f"{fmt.res}p") if fmt.res else fmt)
 
         return MediaInfo(
             media_id=str(raw.get("id", "")),
@@ -861,7 +936,7 @@ def available_qualities(info: MediaInfo, offered: list[str]) -> list[str]:
     ro'yxat qaytariladi — chaqiruvchi bundan "tanlov yo'q" degan xulosa
     chiqaradi.
     """
-    heights = [f.height for f in info.formats if not f.is_audio_only and f.height]
+    heights = [f.res for f in info.formats if not f.is_audio_only and f.res]
     if not heights:
         return []
 
@@ -901,31 +976,57 @@ def estimate_quality_sizes(info: MediaInfo, offered: list[str]) -> dict[str, str
     va u H.264 nusxasini olardi, holbuki yt-dlp samaraliroq VP9/AV1 ni yuklaydi
     — natijada 1080p uchun 80.5 MB ko'rsatilib, haqiqatda 32.3 MB tushardi.
 
+    2026-09-11 dan saralash H.264 va AAC ni afzal ko'radi (`QUALITY_SORT`) —
+    ya'ni YouTube'da hajm VP9/AV1 emas, H.264 nusxasi bo'yicha hisoblanadi:
+    kattaroq, lekin iPhone'da o'ynaydigani shu.
+
     Hajmi noma'lum sifatlar natijaga kiritilmaydi — tugmada hajm ko'rsatilmaydi.
     """
     audio_formats = [f for f in info.formats if f.is_audio_only and f.filesize]
-    audio_size = audio_formats[-1].filesize or 0 if audio_formats else 0
+    # "audio" sifati saralashsiz `bestaudio` — ro'yxatdagi oxirgisi.
+    plain_audio = audio_formats[-1].filesize or 0 if audio_formats else 0
+    # Video bilan birga esa `acodec:aac`: AAC bo'lsa o'sha olinadi.
+    aac = [f for f in audio_formats if _is_aac(f.acodec)]
+    paired_audio = (aac[-1].filesize or 0) if aac else plain_audio
 
     sizes: dict[str, str] = {}
     for quality in offered:
         if quality == "audio":
-            if audio_size:
-                sizes[quality] = _format_size(audio_size)
+            if plain_audio:
+                sizes[quality] = _format_size(plain_audio)
             continue
 
         try:
-            height = int(quality.rstrip("p"))
+            target = int(quality.rstrip("p"))
         except ValueError:
             continue
 
         candidates = [
             f
             for f in info.formats
-            if not f.is_audio_only and f.height and f.height <= height and f.filesize
+            if not f.is_audio_only and f.res and f.res <= target and f.filesize
         ]
         if candidates:
-            sizes[quality] = _format_size((candidates[-1].filesize or 0) + audio_size)
+            # `QUALITY_SORT` ning o'zi: avval eng katta mos o'lcham, so'ng H.264.
+            best = max(f.res or 0 for f in candidates)
+            at_best = [f for f in candidates if f.res == best]
+            chosen = ([f for f in at_best if _is_h264(f.vcodec)] or at_best)[-1]
+            sizes[quality] = _format_size((chosen.filesize or 0) + paired_audio)
     return sizes
+
+
+def _is_h264(codec: str | None) -> bool:
+    """yt-dlp kodek satri H.264 mi (`avc1.4d401f`, `h264`)."""
+    if not codec:
+        return False
+    return codec.startswith("avc1") or codec in ("h264", "avc")
+
+
+def _is_aac(codec: str | None) -> bool:
+    """yt-dlp kodek satri AAC mi (`mp4a.40.2`, `aac`)."""
+    if not codec:
+        return False
+    return codec.startswith("mp4a") or codec == "aac"
 
 
 def _format_size(size_bytes: int) -> str:
