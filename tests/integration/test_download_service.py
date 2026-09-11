@@ -167,6 +167,46 @@ class TestCacheHitPath:
         assert item.file_path is None
         assert item.title == "Keshlangan"
 
+    async def test_cache_hit_keeps_the_caption_fields(
+        self,
+        download_service: DownloadService,
+        cache_service: CacheService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        """Ikkinchi so'rovchi ham post matni, hisoblagichlar va handle'ni oladi.
+
+        `uploader_id` kesh qatlamida saqlanardi, lekin kesh hit natijasiga
+        `None` bo'lib tushardi — keshdan kelgan video `@handle` o'rniga
+        ko'rinadigan ismni ko'rsatardi.
+        """
+        parsed = parse(URL)
+        await cache_service.store(
+            platform=parsed.platform,
+            media_id=parsed.media_id,
+            quality="720p",
+            file_id="CACHED-FILE-ID",
+            title="Video by uniep_rasmiy",
+            uploader="UNIEP",
+            uploader_id="uniep_rasmiy",
+            description="Guruhdoshlaringizni topdingizmi?",
+            like_count=584,
+            comment_count=64,
+            authors=("uniep_rasmiy", "hamkor.uz"),
+        )
+        user = await create_user(session_factory, tg_id=TG_ID)
+
+        batch = await download_service.execute(
+            user_db_id=user.id, tg_id=TG_ID, parsed=parsed, quality="720p", is_pro=False
+        )
+        item = batch.items[0]
+        assert item.uploader_id == "uniep_rasmiy"
+        assert (item.description, item.like_count, item.comment_count) == (
+            "Guruhdoshlaringizni topdingizmi?",
+            584,
+            64,
+        )
+        assert item.authors == ("uniep_rasmiy", "hamkor.uz")
+
     async def test_cache_hit_still_consumes_daily_quota(
         self,
         download_service: DownloadService,
@@ -330,6 +370,52 @@ class TestFileIdMemory:
 
         cached = await cache_service.lookup(parsed.platform, parsed.media_id, "720p")
         assert cached is not None and cached.file_id == "NEW-FILE-ID"
+
+    async def test_post_fields_are_remembered(
+        self,
+        download_service: DownloadService,
+        cache_service: CacheService,
+        session_factory: async_sessionmaker[AsyncSession],
+    ) -> None:
+        parsed = parse(URL)
+        user = await create_user(session_factory, tg_id=TG_ID)
+        async with session_factory() as session:
+            row = Download(
+                user_id=user.id,
+                platform=parsed.platform,
+                media_id=parsed.media_id,
+                source_url=URL,
+                quality="720p",
+                status=DownloadStatus.DONE,
+            )
+            session.add(row)
+            await session.commit()
+            download_id = row.id
+
+        await download_service.remember_file_id(
+            download_id=download_id,
+            parsed=parsed,
+            quality="720p",
+            file_id="NEW-FILE-ID",
+            file_unique_id="uniq",
+            file_size=123,
+            media_type="video",
+            title="Video by collabwithcreator.in",
+            duration_s=44,
+            description="A new collaboration.",
+            like_count=25,
+            comment_count=7,
+            authors=("collabwithcreator.in", "apeitnow.official"),
+        )
+
+        cached = await cache_service.lookup(parsed.platform, parsed.media_id, "720p")
+        assert cached is not None
+        assert (cached.description, cached.like_count, cached.comment_count) == (
+            "A new collaboration.",
+            25,
+            7,
+        )
+        assert cached.authors == ("collabwithcreator.in", "apeitnow.official")
 
 
 class TestPlaylistCap:

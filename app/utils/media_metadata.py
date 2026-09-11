@@ -42,18 +42,41 @@ def format_channel_label(uploader: str | None, uploader_id: str | None) -> str |
     return None
 
 
+#: Collab mualliflari orasidagi belgi — Instagram o'zi shunday ko'rsatadi.
+_AUTHOR_JOIN = " \u00d7 "
+
+
 def format_caption_meta(
     *,
     uploader: str | None,
     uploader_id: str | None,
     view_count: int | None,
+    like_count: int | None = None,
+    comment_count: int | None = None,
+    authors: tuple[str, ...] = (),
 ) -> str | None:
-    """Caption ostidagi meta qator: 👁 1.8B · @kanal."""
+    """Caption ostidagi meta qator: 👁 1.8B · @kanal.
+
+    Instagram ko'rishlar sonini bermaydi, layk va izohni beradi:
+    ❤️ 584 · 💬 64 · @muallif. Collab postda mualliflar hammasi sanaladi —
+    `authors` bo'lsa, `uploader` o'rniga o'sha ishlatiladi (Instagram'da
+    `uploader_id` raqam, `uploader` esa ko'rinadigan ism, handle emas).
+
+    Nol ko'rsatilmaydi: "💬 0" ma'lumot emas, shovqin.
+    """
     parts: list[str] = []
     views = format_view_count(view_count)
     if views:
         parts.append(f"👁 {views}")
-    channel = format_channel_label(uploader, uploader_id)
+    if like_count:
+        parts.append(f"❤️ {format_view_count(like_count)}")
+    if comment_count:
+        parts.append(f"💬 {format_view_count(comment_count)}")
+    channel = (
+        _AUTHOR_JOIN.join(html.escape(f"@{name}", quote=False) for name in authors)
+        if authors
+        else format_channel_label(uploader, uploader_id)
+    )
     if channel:
         parts.append(channel)
     if not parts:
@@ -84,5 +107,27 @@ def truncate_description(text: str | None, *, max_len: int = 250) -> str | None:
         return None
     if len(clean) > max_len:
         clean = clean[: max_len - 1].rstrip() + "…"
-    escaped = html.escape(clean, quote=False)
+    return _unlink(html.escape(clean, quote=False))
+
+
+def quote_text(text: str, *, max_len: int) -> str:
+    """Post matnini caption iqtibosi uchun tayyorlaydi.
+
+    `truncate_description` dan farqi — qator ko'chishlari SAQLANADI:
+    Instagram matnida ular ma'noli (ro'yxat, bo'lim, she'r). Havolalar
+    o'sha sababdan so'ndiriladi.
+
+    `max_len` ko'rinadigan belgilarda, ekranlashdan OLDIN o'lchanadi:
+    Telegram `&amp;` ni bitta belgi deb sanaydi.
+
+    Chaqiruvchi matnni `parse_mode="HTML"` bilan yuborishi SHART.
+    """
+    clean = text.strip()
+    if len(clean) > max_len:
+        clean = clean[: max(max_len - 1, 0)].rstrip() + "…"
+    return _unlink(html.escape(clean, quote=False))
+
+
+def _unlink(escaped: str) -> str:
+    """Ochiq URL'ni `<code>` ga o'raydi: ko'rinadi, nusxalanadi, bosilmaydi."""
     return _URL_IN_TEXT.sub(lambda m: f"<code>{m.group(0)}</code>", escaped)

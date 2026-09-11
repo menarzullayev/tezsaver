@@ -144,3 +144,66 @@ class TestCarouselFromCache:
         types = {m.get("type") for m in media}
         assert "video" in types
         assert "photo" in types
+
+
+class TestInstagramCaption:
+    """Post matni to'liq, yig'iladigan iqtibos ichida — "Video by ..." emas."""
+
+    @staticmethod
+    async def _cache_post(container: Container, count: int, media_type: str) -> None:
+        parsed = parse(POST)
+        for index in range(count):
+            await container.cache.store(
+                platform=parsed.platform,
+                media_id=parsed.media_id,
+                quality="720p",
+                item_index=index,
+                file_id=f"POST-{index}",
+                media_type=media_type,
+                title="Post by ragsanajamalova",
+                uploader="Ragsana Jamalova | Healthcare Manager",
+                uploader_id="69904327913",
+                description="A day in zoo park with family\n\n#zoopark #animal",
+                like_count=71,
+                comment_count=4,
+                authors=("ragsanajamalova",),
+            )
+
+    async def test_album_caption_is_the_post_text(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        import json
+
+        await _prefer(container, USER)
+        await self._cache_post(container, 3, "photo")
+
+        await dispatcher.feed_update(bot, make_message(POST, tg_id=USER))
+        groups = [m for m in telegram_state.sent if m.method == "sendMediaGroup"]
+        caption = json.loads(groups[-1].payload["media"])[0]["caption"]
+        assert caption.startswith(
+            "<blockquote expandable>A day in zoo park with family\n\n#zoopark #animal</blockquote>"
+        )
+        assert "71" in caption and "@ragsanajamalova" in caption
+        assert "Post by" not in caption
+        assert "Healthcare Manager" not in caption
+
+    async def test_single_video_caption_is_the_post_text(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await _prefer(container, USER)
+        await self._cache_post(container, 1, "video")
+
+        await dispatcher.feed_update(bot, make_message(POST, tg_id=USER))
+        [sent] = [m for m in telegram_state.sent if m.method == "sendVideo"]
+        caption = str(sent.payload["caption"])
+        assert caption.startswith("<blockquote expandable>A day in zoo park")
+        assert "@ragsanajamalova" in caption
+        assert "Post by" not in caption

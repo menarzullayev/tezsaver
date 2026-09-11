@@ -127,6 +127,14 @@ class MediaCache(Base, TimestampMixin):
     uploader_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     thumbnail_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     view_count: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    #: Instagram posti: to'liq matn, layk va izohlar, mualliflar. Kesh hit'da
+    #: ham caption birinchi yuklashdagidek chiqishi uchun — `uploader_id` dagi
+    #: saboq: kesh saqlamagan maydon ikkinchi so'rovchida yo'qolardi.
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    like_count: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    comment_count: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    #: Vergul bilan: Instagram username'ida vergul bo'lmaydi.
+    authors: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     hits: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

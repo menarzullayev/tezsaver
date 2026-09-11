@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import re
 import string
 from typing import ClassVar
@@ -10,8 +11,9 @@ import pytest
 from loguru import logger
 
 from app.config.registry import get_spec
-from app.handlers.download import _titled_caption
+from app.handlers.download import _quoted_caption, _titled_caption
 from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
+from app.i18n.custom_emoji import decorate
 from app.i18n.translator import BoundTranslator, Translator
 from app.services.settings_service import SettingsService
 
@@ -324,7 +326,7 @@ class TestSponsorLineInCaption:
 
     def _caption(self, translator: Translator, title: str, *, sponsor: str = "") -> str:
         bound = BoundTranslator(translator, "uz")
-        return _titled_caption(bound, title, "TezSaver_Bot", self.BRAND, sponsor=sponsor)
+        return _titled_caption(bound, title, "TezSaver_Bot", self.BRAND, tail=sponsor)
 
     def test_sponsor_goes_after_the_brand_line(self, settings_service: SettingsService) -> None:
         caption = self._caption(Translator(settings_service), "Kino", sponsor=self.SPONSOR)
@@ -348,3 +350,76 @@ class TestSponsorLineInCaption:
     def test_absent_sponsor_changes_nothing(self, settings_service: SettingsService) -> None:
         translator = Translator(settings_service)
         assert self._caption(translator, "Kino") == self._caption(translator, "Kino", sponsor="")
+
+
+def _shown(caption: str) -> int:
+    """Telegram sanaydigan uzunlik: teglarsiz, HTML belgilari ochilgan holda."""
+    return len(html.unescape(re.sub(r"<[^>]+>", "", caption)))
+
+
+class TestQuotedCaption:
+    """Instagram posti: to'liq matn yig'iladigan iqtibos ichida (2026-09-11 qarori).
+
+    Post matni caption'ni 1024 belgigacha to'ldiradi, shuning uchun chegara
+    Telegram sanaganidek o'lchanadi — tdlib `utf8_length`: teglarsiz, kod
+    nuqtalarida. Bir belgi ortiqcha bo'lsa butun yuborish yiqiladi.
+    """
+
+    BRAND = "📥 @TezSaver_Bot orqali yuklandi"
+    META = "❤️ 25 · 💬 7 · @collabwithcreator.in \u00d7 @apeitnow.official"
+    TAIL = '🏷 Homiy: <a href="https://t.me/+abc">Kanal</a>\n\n⚠️ Birinchi 20 tasi olindi'
+
+    def _caption(
+        self,
+        settings_service: SettingsService,
+        text: str,
+        *,
+        meta: str | None = META,
+        tail: str = "",
+    ) -> str:
+        bound = BoundTranslator(Translator(settings_service), "uz")
+        return _quoted_caption(bound, text, "TezSaver_Bot", self.BRAND, meta=meta, tail=tail)
+
+    def test_full_text_goes_into_an_expandable_quote(
+        self, settings_service: SettingsService
+    ) -> None:
+        text = "A new collaboration. A bigger impact. 🚀\n\nWe're excited to welcome Apelabs"
+        caption = self._caption(settings_service, text)
+        assert caption == (
+            f"<blockquote expandable>{html.escape(text, quote=False)}</blockquote>"
+            f"\n{self.META}\n\n{self.BRAND}"
+        )
+
+    def test_a_long_post_fills_the_limit_exactly(self, settings_service: SettingsService) -> None:
+        """Teglar sanalmaydi, `&amp;` bitta belgi — joy behuda yo'qolmaydi."""
+        caption = self._caption(settings_service, "Salom & xayr <b> " * 200, tail=self.TAIL)
+        assert 1020 <= _shown(caption) <= 1024, _shown(caption)
+        assert "…</blockquote>" in caption
+        assert caption.endswith(self.TAIL)
+
+    def test_emoji_decoration_cannot_push_it_over(self, settings_service: SettingsService) -> None:
+        """`→` bezalganda `➡️` (ikki belgi) bo'lardi — iqtibos bezalmaydi."""
+        caption = self._caption(settings_service, "💡 → ✓ " * 400, tail=self.TAIL)
+        decorated = decorate(caption)
+        assert _shown(decorated) <= 1024, _shown(decorated)
+        quote = caption.split("</blockquote>")[0]
+        assert decorated.startswith(quote), "muallif matni o'zgarib qoldi"
+
+    def test_links_in_the_post_are_not_clickable(self, settings_service: SettingsService) -> None:
+        caption = self._caption(settings_service, "Buyurtma: https://evil.example/pay")
+        assert "<code>https://evil.example/pay</code>" in caption
+        assert "<a " not in caption
+
+    def test_html_from_the_post_is_escaped(self, settings_service: SettingsService) -> None:
+        caption = self._caption(settings_service, "<script>alert(1)</script> & co")
+        assert "&lt;script&gt;alert(1)&lt;/script&gt; &amp; co" in caption
+        assert "<script>" not in caption
+
+    def test_a_post_without_text_has_no_empty_quote(
+        self, settings_service: SettingsService
+    ) -> None:
+        for text in ("", "   \n  "):
+            caption = self._caption(settings_service, text)
+            assert "blockquote" not in caption
+            assert self.META in caption
+            assert caption.endswith(self.BRAND)

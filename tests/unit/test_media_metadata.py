@@ -6,6 +6,7 @@ from app.utils.media_metadata import (
     format_caption_meta,
     format_channel_label,
     format_view_count,
+    quote_text,
     truncate_description,
 )
 
@@ -75,3 +76,45 @@ def test_a_numeric_id_is_not_a_handle() -> None:
     assert format_channel_label("Meta", "100064860875397") == "Meta"
     assert format_channel_label("jawed", "@jawed") == "@jawed"
     assert format_channel_label("Nom", "handle_uz") == "@handle_uz"
+
+
+def test_instagram_meta_names_likes_comments_and_every_author() -> None:
+    """Collab post `Db3A9Woi3Vu` ning 2026-09-11 dagi xom qiymatlari.
+
+    Instagram `view_count` bermaydi; `uploader_id` raqam, `uploader` esa
+    ko'rinadigan ism — shuning uchun mualliflar `authors` dan olinadi.
+    """
+    text = format_caption_meta(
+        uploader="Collab With Creators",
+        uploader_id="14140909057",
+        view_count=None,
+        like_count=25,
+        comment_count=7,
+        authors=("collabwithcreator.in", "apeitnow.official"),
+    )
+    assert text == "❤️ 25 · 💬 7 · @collabwithcreator.in \u00d7 @apeitnow.official"
+
+
+def test_zero_counts_are_not_shown() -> None:
+    """`DamkG_nscBO`: 8 layk, 0 izoh — "💬 0" ma'lumot emas."""
+    text = format_caption_meta(
+        uploader="luckymotion",
+        uploader_id="76837241586",
+        view_count=None,
+        like_count=8,
+        comment_count=0,
+        authors=("luckymotion8",),
+    )
+    assert text == "❤️ 8 · @luckymotion8"
+
+
+def test_quote_text_keeps_line_breaks_and_unlinks() -> None:
+    """Instagram matnida qator ko'chishi ma'noli — `truncate_description` uni yo'qotardi."""
+    out = quote_text("1-qator\n\n2-qator https://evil.example/x", max_len=100)
+    assert out == "1-qator\n\n2-qator <code>https://evil.example/x</code>"
+
+
+def test_quote_text_counts_what_telegram_counts() -> None:
+    """`&` Telegram'da bitta belgi — ekranlangan `&amp;` beshta emas."""
+    assert quote_text("&" * 10, max_len=10) == "&amp;" * 10
+    assert quote_text("&" * 11, max_len=10) == "&amp;" * 9 + "…"

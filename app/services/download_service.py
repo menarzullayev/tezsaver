@@ -120,6 +120,12 @@ class DownloadResult:
     uploader_id: str | None = None
     view_count: int | None = None
     thumbnail_url: str | None = None
+    #: Instagram posti: to'liq matn, layk va izohlar, mualliflar — caption
+    #: uchun. Boshqa platformalarda bo'sh.
+    description: str | None = None
+    like_count: int | None = None
+    comment_count: int | None = None
+    authors: tuple[str, ...] = ()
     #: Subtitle fayllari (.srt). Faqat yangi yuklashda bo'ladi: `media_cache`
     #: video `file_id` sini saqlaydi, subtitle esa keshlanmaydi — kesh hit'ida
     #: video bir zumda keladi, subtitlesiz.
@@ -347,9 +353,13 @@ class DownloadService:
                         media_type=item.media_type,
                         item_index=item.item_index,
                         uploader=item.uploader,
-                        uploader_id=None,
+                        uploader_id=item.uploader_id,
                         view_count=item.view_count,
                         thumbnail_url=item.thumbnail_url,
+                        description=item.description,
+                        like_count=item.like_count,
+                        comment_count=item.comment_count,
+                        authors=item.authors,
                     )
                     for item in cached
                 ],
@@ -434,6 +444,10 @@ class DownloadService:
                     uploader_id=item.uploader_id,
                     view_count=item.view_count,
                     thumbnail_url=item.thumbnail_url,
+                    description=item.description,
+                    like_count=item.like_count,
+                    comment_count=item.comment_count,
+                    authors=item.authors,
                     subtitle_paths=item.subtitle_paths,
                     cacheable=trim is None and parsed.cacheable,
                 )
@@ -535,6 +549,10 @@ class DownloadService:
         uploader_id: str | None = None,
         thumbnail_url: str | None = None,
         view_count: int | None = None,
+        description: str | None = None,
+        like_count: int | None = None,
+        comment_count: int | None = None,
+        authors: tuple[str, ...] = (),
     ) -> None:
         """Telegram bergan `file_id` ni keshga yozadi.
 
@@ -557,6 +575,10 @@ class DownloadService:
             uploader_id=uploader_id,
             thumbnail_url=thumbnail_url,
             view_count=view_count,
+            description=description,
+            like_count=like_count,
+            comment_count=comment_count,
+            authors=authors,
         )
         if item_index == 0:
             async with session_scope(self._session_factory) as session:

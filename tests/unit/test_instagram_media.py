@@ -11,13 +11,14 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
 from app.core.errors import MediaTooLargeError
-from app.services.extractor import Extractor, _image_url
+from app.services.extractor import Extractor, _image_url, _instagram_ie
 from app.services.media_tools import ffmpeg_path, probe_dimensions, to_jpeg
 from app.services.settings_service import SettingsService
 
@@ -200,3 +201,118 @@ class TestCollectOrder:
             raw, platform="instagram", max_bytes=10_000_000
         )
         assert items == []
+
+
+def _product(**extra: object) -> dict[str, object]:
+    """`Db3A9Woi3Vu` xom javobining (2026-09-11) caption uchun kerakli qismi."""
+    return {
+        "pk": "3610010000000000001",
+        "user": {
+            "username": "collabwithcreator.in",
+            "pk": "14140909057",
+            "full_name": "Collab With Creators",
+        },
+        "coauthor_producers": [{"username": "apeitnow.official", "pk": "79990789449"}],
+        "caption": {"text": "A new collaboration. A bigger impact."},
+        "like_count": 25,
+        "comment_count": 7,
+        "like_and_view_counts_disabled": False,
+        "video_versions": [
+            {"url": "https://cdn.example/v.mp4", "width": 720, "height": 1280, "type": 101}
+        ],
+        **extra,
+    }
+
+
+class TestPostMetadata:
+    """yt-dlp `coauthor_producers` ni o'qimaydi — collab'da faqat asosiy muallif qolardi."""
+
+    @staticmethod
+    def _extract(product: dict[str, object]) -> dict[str, Any]:
+        info: dict[str, Any] = _instagram_ie()()._extract_product(
+            product, video_id="Db3A9Woi3Vu", get_comments=False
+        )
+        return info
+
+    def test_collab_names_every_author(self) -> None:
+        info = self._extract(_product())
+        assert info["post_authors"] == ["collabwithcreator.in", "apeitnow.official"]
+        assert (info["like_count"], info["comment_count"]) == (25, 7)
+
+    def test_the_main_author_is_not_repeated(self) -> None:
+        info = self._extract(_product(coauthor_producers=[{"username": "collabwithcreator.in"}]))
+        assert info["post_authors"] == ["collabwithcreator.in"]
+
+    def test_hidden_likes_stay_hidden(self) -> None:
+        """Muallif yashirgan hisoblagich bizda ham ko'rinmaydi."""
+        info = self._extract(_product(like_and_view_counts_disabled=True))
+        assert info["like_count"] is None
+
+    def test_every_carousel_item_carries_the_authors(self) -> None:
+        """`_collect` elementni post bilan birlashtiradi, lekin element ustun."""
+        media = [
+            {"pk": "1", "image_versions2": {"candidates": [{"url": "https://cdn.example/a.jpg"}]}},
+            {"pk": "2", "video_versions": [{"url": "https://cdn.example/b.mp4", "type": 101}]},
+        ]
+        info = self._extract(_product(carousel_media=media, like_and_view_counts_disabled=True))
+        assert info["_type"] == "playlist"
+        for entry in info["entries"]:
+            assert entry["post_authors"] == ["collabwithcreator.in", "apeitnow.official"]
+            assert entry["like_count"] is None
+
+    def test_yt_dlp_extractor_is_replaced_in_place(self) -> None:
+        """Ro'yxat oxiriga qo'shilsa, yt-dlp havolaga baribir o'zinikini topardi."""
+        from yt_dlp import YoutubeDL
+
+        with YoutubeDL({"quiet": True}) as ydl:
+            order = list(ydl._ies)
+            ydl.add_info_extractor(_instagram_ie()())
+            assert list(ydl._ies) == order
+            assert isinstance(ydl.get_info_extractor("Instagram"), _instagram_ie())
+
+    async def test_post_fields_reach_every_item(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        video = tmp_path / "v.mp4"
+        video.write_bytes(b"video")
+        raw = _raw_post(video)
+        items, _ = await Extractor(settings_service, tmp_path)._collect(
+            raw, platform="instagram", max_bytes=10_000_000
+        )
+        item = items[0]
+        assert (item.description, item.like_count, item.comment_count, item.authors) == (
+            "A day in zoo park",
+            71,
+            4,
+            ("ragsanajamalova",),
+        )
+
+    async def test_other_platforms_keep_the_title_caption(
+        self, settings_service: SettingsService, tmp_path: Path
+    ) -> None:
+        """YouTube ham `description` va `like_count` beradi — u yerda tavsif reklama."""
+        video = tmp_path / "v.mp4"
+        video.write_bytes(b"video")
+        items, _ = await Extractor(settings_service, tmp_path)._collect(
+            _raw_post(video), platform="youtube", max_bytes=10_000_000
+        )
+        item = items[0]
+        assert (item.description, item.like_count, item.authors) == (None, None, ())
+
+
+def _raw_post(video: Path) -> dict[str, Any]:
+    """`DQWsJ55jTD-` ko'rinishidagi post: matn, hisoblagichlar va bitta video."""
+    return {
+        "id": "post",
+        "description": "A day in zoo park",
+        "like_count": 71,
+        "comment_count": 4,
+        "post_authors": ["ragsanajamalova"],
+        "entries": [
+            {
+                "id": "v",
+                "formats": [{"format_id": "1"}],
+                "requested_downloads": [{"filepath": str(video)}],
+            }
+        ],
+    }

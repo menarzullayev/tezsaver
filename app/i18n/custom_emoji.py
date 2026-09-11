@@ -100,8 +100,18 @@ _PATTERN = re.compile(
 _TAGGED = r"<tg-emoji\b[^>]*>.*?</tg-emoji>"
 
 
-#: Bezash uchun: avval teglangan bo'lak, keyin yakka emoji.
-_DECORATE = re.compile(f"{_TAGGED}|{_PATTERN.pattern}", re.DOTALL)
+#: Iqtibos — manbadan kelgan BEGONA matn: Instagram posti, YouTube tavsifi.
+#:
+#: Bezalmaydi. `_SUBSTITUTES` bizning interfeys uchun tanlangan: muallifning
+#: `💡` si `🪄` ga, `⏹` i `🚫` ga aylanib, matnning ma'nosi o'zgarardi.
+#: Qolaversa almashtirish uzunlikni oshiradi (`→` bir belgi, `➡️` ikki), post
+#: matni esa caption'ni 1024 belgigacha to'ldiradi — ortiqcha bitta belgi
+#: butun yuborishni `message caption is too long` bilan yiqitardi.
+_QUOTED = r"<blockquote\b[^>]*>.*?</blockquote>"
+
+
+#: Bezash uchun: avval teglangan bo'lak va iqtibos, keyin yakka emoji.
+_DECORATE = re.compile(f"{_TAGGED}|{_QUOTED}|{_PATTERN.pattern}", re.DOTALL)
 
 
 @lru_cache(maxsize=1)
@@ -145,6 +155,7 @@ def decorate(text: str) -> str:
     emoji o'z holicha qoladi — ya'ni eng yomon holat hozirgi ko'rinish.
 
     Matnda allaqachon teglangan bo'lak bo'lsa, u tegilmay o'tkaziladi.
+    Iqtibos (`<blockquote>`) ichi ham tegilmaydi — u begona matn.
     """
 
     def _wrap(match: re.Match[str]) -> str:

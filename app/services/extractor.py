@@ -17,6 +17,7 @@ import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from functools import cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -152,6 +153,13 @@ class DownloadedFile:
     #: Subtitle fayllari (.srt), har til uchun bittadan. `downloader.subtitles`
     #: o'chiq bo'lsa yoki manbada subtitle bo'lmasa — bo'sh.
     subtitle_paths: list[Path] = field(default_factory=list)
+    #: Instagram posti: to'liq matn, layk va izohlar, mualliflar (collab'da
+    #: bir nechta). Boshqa platformalarda bo'sh — caption ular uchun
+    #: sarlavha bilan qoladi.
+    description: str | None = None
+    like_count: int | None = None
+    comment_count: int | None = None
+    authors: tuple[str, ...] = ()
 
     @property
     def is_audio(self) -> bool:
@@ -744,6 +752,7 @@ class Extractor:
                     width=_as_int(entry.get("width") or raw.get("width")),
                     height=_as_int(entry.get("height") or raw.get("height")),
                     **_metadata_fields(merged),
+                    **(_post_fields(merged) if platform == "instagram" else {}),
                 )
             )
         return results, skipped_big
@@ -788,6 +797,7 @@ class Extractor:
             width=dims[0] if dims else None,
             height=dims[1] if dims else None,
             **_metadata_fields(entry),
+            **_post_fields(entry),
         )
 
     @staticmethod
@@ -904,6 +914,7 @@ class Extractor:
         options = {**options, "logger": log}
         try:
             with YoutubeDL(options) as ydl:
+                ydl.add_info_extractor(_instagram_ie()())
                 info = ydl.extract_info(url, download=False)
                 if info is None:
                     raise MediaNotFoundError("ma'lumot olinmadi", url=url)
@@ -1074,6 +1085,73 @@ def _metadata_fields(raw: dict[str, Any]) -> dict[str, Any]:
         "view_count": _as_int(raw.get("view_count")),
         "thumbnail_url": str(thumbnail) if thumbnail else None,
     }
+
+
+def _post_fields(raw: dict[str, Any]) -> dict[str, Any]:
+    """Instagram posti caption'i uchun: matn, layk, izoh, mualliflar.
+
+    Faqat Instagram uchun chaqiriladi (2026-09-11 qarori, 6-8-savollar).
+    YouTube ham `description` va `like_count` beradi, lekin u yerda tavsif
+    havola va reklamaga to'la — caption sarlavha bilan qoladi.
+    """
+    description = raw.get("description")
+    authors = raw.get("post_authors")
+    return {
+        "description": description if isinstance(description, str) else None,
+        "like_count": _as_int(raw.get("like_count")),
+        "comment_count": _as_int(raw.get("comment_count")),
+        "authors": tuple(authors) if isinstance(authors, list) else (),
+    }
+
+
+def _post_authors(product: dict[str, Any]) -> list[str]:
+    """Post mualliflari: asosiy muallif, keyin hammualliflar — takrorsiz."""
+    user = product.get("user")
+    names = [user.get("username") if isinstance(user, dict) else None]
+    names += [
+        p.get("username") for p in product.get("coauthor_producers") or () if isinstance(p, dict)
+    ]
+    return list(dict.fromkeys(n for n in names if isinstance(n, str) and n))
+
+
+@cache
+def _instagram_ie() -> type[Any]:
+    """yt-dlp'ning Instagram ekstraktori + mualliflar va yashirilgan layklar.
+
+    yt-dlp `coauthor_producers` ni o'qimaydi — collab postda faqat asosiy
+    muallif qolardi. Javobning o'zida hammasi bor (2026-09-11 RAW,
+    `Db3A9Woi3Vu`: `user` = collabwithcreator.in, `coauthor_producers` =
+    apeitnow.official), ya'ni qo'shimcha so'rov kerak emas.
+
+    `ie_key` o'zgarmaydi: `add_info_extractor` shu kalit bo'yicha yt-dlp'ning
+    o'z ekstraktorini JOYIDA almashtiradi, ro'yxat oxiriga qo'shmaydi.
+    """
+    from yt_dlp.extractor.instagram import InstagramIE
+
+    class _InstagramIE(InstagramIE):
+        IE_NAME = InstagramIE.IE_NAME
+
+        @classmethod
+        def ie_key(cls) -> str:
+            return str(InstagramIE.ie_key())
+
+        def _extract_product(
+            self, product_info: Any, video_id: str | None = None, get_comments: bool = True
+        ) -> Any:
+            info = super()._extract_product(product_info, video_id, get_comments)
+            product = product_info[0] if isinstance(product_info, list) else product_info
+            if not isinstance(info, dict) or not isinstance(product, dict):
+                return info
+            extra: dict[str, Any] = {"post_authors": _post_authors(product)}
+            if product.get("like_and_view_counts_disabled"):
+                # Muallif hisoblagichlarni yashirgan — biz ham ko'rsatmaymiz.
+                extra |= {"like_count": None, "view_count": None}
+            for target in (info, *(info.get("entries") or ())):
+                if isinstance(target, dict):
+                    target.update(extra)
+            return info
+
+    return _InstagramIE
 
 
 def _as_int(value: Any) -> int | None:

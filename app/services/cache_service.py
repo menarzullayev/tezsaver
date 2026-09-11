@@ -48,6 +48,15 @@ class CachedMedia:
     uploader_id: str | None = None
     thumbnail_url: str | None = None
     view_count: int | None = None
+    description: str | None = None
+    like_count: int | None = None
+    comment_count: int | None = None
+    authors: tuple[str, ...] = ()
+
+
+def _split_authors(value: str | None) -> tuple[str, ...]:
+    """`media_cache.authors` ustunidagi (vergul bilan) mualliflar."""
+    return tuple(value.split(",")) if value else ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +137,10 @@ class CacheService:
             uploader_id=row.uploader_id,
             thumbnail_url=row.thumbnail_url,
             view_count=row.view_count,
+            description=row.description,
+            like_count=row.like_count,
+            comment_count=row.comment_count,
+            authors=_split_authors(row.authors),
             hits=row.hits + 1,
             item_index=row.item_index,
         )
@@ -171,6 +184,10 @@ class CacheService:
             uploader_id=row.uploader_id,
             thumbnail_url=row.thumbnail_url,
             view_count=row.view_count,
+            description=row.description,
+            like_count=row.like_count,
+            comment_count=row.comment_count,
+            authors=_split_authors(row.authors),
             hits=row.hits,
             item_index=row.item_index,
         )
@@ -233,6 +250,10 @@ class CacheService:
                 uploader_id=row.uploader_id,
                 thumbnail_url=row.thumbnail_url,
                 view_count=row.view_count,
+                description=row.description,
+                like_count=row.like_count,
+                comment_count=row.comment_count,
+                authors=_split_authors(row.authors),
                 hits=row.hits,
                 item_index=row.item_index,
             )
@@ -257,11 +278,16 @@ class CacheService:
         uploader_id: str | None = None,
         thumbnail_url: str | None = None,
         view_count: int | None = None,
+        description: str | None = None,
+        like_count: int | None = None,
+        comment_count: int | None = None,
+        authors: tuple[str, ...] = (),
     ) -> None:
         """Keshga yozadi. Mavjud yozuv ustiga yoziladi (upsert)."""
         if not await self._settings.get_bool("cache.enabled"):
             return
 
+        joined_authors = ",".join(authors) or None
         async with session_scope(self._session_factory) as session:
             existing = await self._select(session, platform, media_id, quality, item_index, is_paid)
             if existing is None:
@@ -282,6 +308,10 @@ class CacheService:
                         uploader_id=uploader_id,
                         thumbnail_url=thumbnail_url,
                         view_count=view_count,
+                        description=description,
+                        like_count=like_count,
+                        comment_count=comment_count,
+                        authors=joined_authors,
                         last_used_at=datetime.now(UTC),
                     )
                 )
@@ -296,6 +326,10 @@ class CacheService:
                 existing.uploader_id = uploader_id
                 existing.thumbnail_url = thumbnail_url
                 existing.view_count = view_count
+                existing.description = description
+                existing.like_count = like_count
+                existing.comment_count = comment_count
+                existing.authors = joined_authors
                 existing.last_used_at = datetime.now(UTC)
 
     async def invalidate(self, platform: str, media_id: str, quality: str | None = None) -> int:

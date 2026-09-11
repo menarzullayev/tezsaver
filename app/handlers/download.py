@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import html
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
@@ -50,6 +51,7 @@ from app.core.errors import (
     TezSaverError,
 )
 from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
+from app.i18n.custom_emoji import decorate
 from app.i18n.translator import BoundTranslator
 from app.keyboards.common import gate_keyboard, quality_keyboard
 from app.models.user import User
@@ -60,7 +62,7 @@ from app.services.pending_store import PendingRequest, PendingStore
 from app.services.start_screen import platform_labels
 from app.services.time_range import TimeRange
 from app.services.url_parser import ParsedUrl
-from app.utils.media_metadata import format_caption_meta, truncate_description
+from app.utils.media_metadata import format_caption_meta, quote_text, truncate_description
 
 #: Telegram tomonidan qaytarilgan natija turi (`_send_with_retry` uchun).
 _T = TypeVar("_T")
@@ -982,33 +984,38 @@ async def send_batch(
     """
     attempts = await container.settings.get_int("service.send_attempts")
     effect_id = "" if chat_id < 0 else await container.settings.get_str("ui.send_effect_id")
-    plain = t("download.caption", bot_username=container.bootstrap.BOT_USERNAME)
-    # Karuselda sarlavha ma'nosiz: elementlar bitta postning bo'laklari va
-    # `show_caption_above_media` media_group'da qo'llanmaydi.
-    sponsor_line = await _sponsor_line(container, t)
-    caption = (
-        plain
-        if batch.is_group
-        else _titled_caption(
-            t,
-            batch.items[0].title,
-            container.bootstrap.BOT_USERNAME,
-            plain,
-            uploader=batch.items[0].uploader,
-            uploader_id=batch.items[0].uploader_id,
-            view_count=batch.items[0].view_count,
-            sponsor=sponsor_line,
-        )
-    )
-    if batch.is_group and sponsor_line:
-        caption = f"{caption}\n\n{sponsor_line}"
-
+    bot_username = container.bootstrap.BOT_USERNAME
+    plain = t("download.caption", bot_username=bot_username)
     # Chegara urilgan bo'lsa aytiladi — jimgina kesilmaydi. `playlistend`
     # yuklashni manbadayoq to'xtatadi (`downloader.playlist_max_items`), ya'ni
     # element soni chegaraga teng bo'lsa, ehtimol ortig'i qolgan.
     cap = await container.settings.get_int("downloader.playlist_max_items")
-    if len(batch.items) >= cap:
-        caption = f"{caption}\n\n{t('download.playlist_capped', count=cap)}"
+    capped = t("download.playlist_capped", count=cap) if len(batch.items) >= cap else ""
+    # Oxirgi qatorlar caption chegarasiga matndan OLDIN kiradi: post matni
+    # 1024 belgigacha to'ldiriladi, keyin qo'shilgan qator esa uni oshirib
+    # butun yuborishni yiqitardi.
+    tail = "\n\n".join(line for line in (await _sponsor_line(container, t), capped) if line)
+    first = batch.items[0]
+    meta = format_caption_meta(
+        uploader=first.uploader,
+        uploader_id=first.uploader_id,
+        view_count=first.view_count,
+        like_count=first.like_count,
+        comment_count=first.comment_count,
+        authors=first.authors,
+    )
+    if first.authors:
+        # Instagram posti: yt-dlp sarlavhasi ("Video by ...") hech narsa
+        # aytmaydi, post matni esa to'liq, yig'iladigan iqtibosda — karuselda ham.
+        caption = _quoted_caption(
+            t, first.description or "", bot_username, plain, meta=meta, tail=tail
+        )
+    elif batch.is_group:
+        # Karuselda sarlavha ma'nosiz: elementlar bitta postning bo'laklari va
+        # `show_caption_above_media` media_group'da qo'llanmaydi.
+        caption = f"{plain}\n\n{tail}" if tail else plain
+    else:
+        caption = _titled_caption(t, first.title, bot_username, plain, meta=meta, tail=tail)
 
     async def drop_notice() -> None:
         if notice_message_id is None:
@@ -1136,6 +1143,9 @@ async def _send_with_effect(
 #: Telegram caption chegarasi. Sarlavha shundan oshsa qisqartiriladi.
 _CAPTION_LIMIT = 1024
 
+#: HTML teg — Telegram uni sanamaydi (`_visible_len`).
+_TAG = re.compile(r"<[^>]+>")
+
 
 async def _sponsor_line(container: Container, t: BoundTranslator) -> str:
     """Media caption'iga qo'shiladigan homiy qatori (`ads.attach_to_media`).
@@ -1167,10 +1177,8 @@ def _titled_caption(
     bot_username: str,
     fallback: str,
     *,
-    uploader: str | None = None,
-    uploader_id: str | None = None,
-    view_count: int | None = None,
-    sponsor: str = "",
+    meta: str | None = None,
+    tail: str = "",
 ) -> str:
     """Sarlavhani brend qatori bilan birlashtiradi.
 
@@ -1178,16 +1186,15 @@ def _titled_caption(
     yuborilishidan oldin ekranlanadi. Sarlavha yo'q bo'lsa (yoki caption
     chegarasiga sig'masa) faqat brend qatori qoladi.
     """
-    meta = format_caption_meta(uploader=uploader, uploader_id=uploader_id, view_count=view_count)
     meta_suffix = f"\n{meta}" if meta else ""
-    # Homiy qatori sarlavhadan OLDIN hisoblanadi: u qat'iy uzunlik, sarlavha
-    # esa qisqartirilishi mumkin. Teskarisi bo'lsa homiy qatori kesilib,
-    # to'lagan odam yarim havola olardi.
-    sponsor_suffix = f"\n\n{sponsor}" if sponsor else ""
+    # Oxirgi qatorlar (homiy, chegara xabari) sarlavhadan OLDIN hisoblanadi:
+    # ular qat'iy uzunlik, sarlavha esa qisqartirilishi mumkin. Teskarisi
+    # bo'lsa homiy qatori kesilib, to'lagan odam yarim havola olardi.
+    tail_suffix = f"\n\n{tail}" if tail else ""
 
     clean = (title or "").strip()
     if not clean and not meta:
-        return f"{fallback}{sponsor_suffix}" if sponsor else fallback
+        return f"{fallback}{tail_suffix}"
 
     overhead = len(
         t(
@@ -1196,10 +1203,10 @@ def _titled_caption(
             meta=meta_suffix,
             bot_username=bot_username,
         )
-    ) + len(sponsor_suffix)
+    ) + len(tail_suffix)
     room = _CAPTION_LIMIT - overhead
     if room < 1 and clean:
-        return f"{fallback}{sponsor_suffix}" if sponsor else fallback
+        return f"{fallback}{tail_suffix}"
 
     if clean:
         if len(clean) > room:
@@ -1215,8 +1222,46 @@ def _titled_caption(
             meta=meta_suffix,
             bot_username=bot_username,
         )
-        + sponsor_suffix
+        + tail_suffix
     )
+
+
+def _quoted_caption(
+    t: BoundTranslator,
+    text: str,
+    bot_username: str,
+    fallback: str,
+    *,
+    meta: str | None = None,
+    tail: str = "",
+) -> str:
+    """Post matni to'liq, yig'iladigan iqtibos ichida; ostida meta va brend.
+
+    Matnsiz post (faqat rasm yoki video) sarlavhasiz caption oladi: meta va
+    brend qatori.
+
+    Joy ANIQ hisoblanadi, chunki matn chegaragacha to'ldiriladi: Telegram
+    entity'lar ajratilgandan keyingi matnning kod nuqtalarini sanaydi (tdlib
+    `utf8_length`), teglarni emas. Qobiq bezalgan holda o'lchanadi —
+    `RichEmojiMiddleware` uni yuborishda bezaydi; iqtibos ichi bezalmaydi.
+    """
+    clean = text.strip()
+    meta_suffix = f"\n{meta}" if meta else ""
+    tail_suffix = f"\n\n{tail}" if tail else ""
+    shell = t("download.caption_quoted", text="", meta=meta_suffix, bot_username=bot_username)
+    room = _CAPTION_LIMIT - _visible_len(decorate(shell + tail_suffix))
+    if not clean or room < 2:
+        return _titled_caption(t, "", bot_username, fallback, meta=meta, tail=tail)
+    body = quote_text(clean, max_len=room)
+    return (
+        t("download.caption_quoted", text=body, meta=meta_suffix, bot_username=bot_username)
+        + tail_suffix
+    )
+
+
+def _visible_len(text: str) -> int:
+    """Telegram sanaydigan uzunlik: teglarsiz, HTML belgilari ochilgan holda."""
+    return len(html.unescape(_TAG.sub("", text)))
 
 
 class _CacheMeta(TypedDict):
@@ -1231,6 +1276,10 @@ class _CacheMeta(TypedDict):
     uploader_id: str | None
     thumbnail_url: str | None
     view_count: int | None
+    description: str | None
+    like_count: int | None
+    comment_count: int | None
+    authors: tuple[str, ...]
 
 
 def _cache_meta(item: DownloadResult) -> _CacheMeta:
@@ -1240,6 +1289,10 @@ def _cache_meta(item: DownloadResult) -> _CacheMeta:
         "uploader_id": item.uploader_id,
         "thumbnail_url": item.thumbnail_url,
         "view_count": item.view_count,
+        "description": item.description,
+        "like_count": item.like_count,
+        "comment_count": item.comment_count,
+        "authors": item.authors,
     }
 
 

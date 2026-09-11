@@ -65,6 +65,19 @@ class TestLookup:
         assert out.startswith(tagged), out
         assert out.count("<tg-emoji") == 1, out
 
+    def test_a_quote_is_left_as_the_author_wrote_it(self) -> None:
+        """Iqtibos — begona matn: Instagram posti, YouTube tavsifi.
+
+        `_SUBSTITUTES` bizning interfeys uchun tanlangan: muallifning `💡` si
+        `🪄` bo'lib qolardi, `→` esa bitta belgidan ikkitaga o'sib, 1024
+        belgigacha to'ldirilgan caption'ni Telegram chegarasidan oshirardi.
+        """
+        quote = "<blockquote expandable>💡 → ⭐</blockquote>"
+        out = decorate(f"{quote}\n⭐")
+
+        assert out.startswith(quote), out
+        assert out.count("<tg-emoji") == 1, out
+
     def test_a_loose_emoji_beside_a_tag_is_still_decorated(self) -> None:
         """Teg bo'lgani boshqa emojilarni bezashni to'xtatmasligi kerak."""
         out = decorate('<tg-emoji emoji-id="1">▶️</tg-emoji> ⭐')
