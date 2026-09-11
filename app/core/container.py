@@ -98,6 +98,7 @@ def build_container(
         settings,
         download_dir or bootstrap.download_dir,
         local_api=bool(bootstrap.BOT_API_URL),
+        redis=redis_client,
     )
     downloads = DownloadService(
         session_factory=session_factory,

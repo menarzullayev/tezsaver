@@ -900,6 +900,24 @@ class TestCookies:
 
         assert options["cookiefile"] == str(jar)
 
+    async def test_instagram_goes_anonymous_first(
+        self, settings_service: SettingsService, extractor: Extractor, tmp_path: Path
+    ) -> None:
+        """Burner bitta — u faqat anonim so'rov rad etilganda ishlatiladi.
+
+        2026-09-11 qarori (17): kesh hit'da Instagram'ga so'rov umuman ketmaydi,
+        kesh miss'da avval anonim. Cookie `_anonymous_first` da qo'shiladi.
+        """
+        jar = tmp_path / "cookies.txt"
+        jar.write_text("# Netscape HTTP Cookie File\n")
+        await settings_service.set("downloader.cookies_file", str(jar))
+
+        for probe in (False, True):
+            options = await extractor.build_options(
+                platform="instagram", quality="720p", for_probe=probe
+            )
+            assert "cookiefile" not in options
+
     async def test_a_missing_file_never_breaks_downloads(
         self, settings_service: SettingsService, extractor: Extractor, tmp_path: Path
     ) -> None:

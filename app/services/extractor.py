@@ -11,18 +11,25 @@ uchun parametr qurish mantiqi tarmoqsiz to'liq sinovdan o'tkaziladi.
 from __future__ import annotations
 
 import asyncio
+import json
+import os
 import re
 import shutil
 import sys
+import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from functools import cache
+from datetime import UTC, datetime
+from functools import cache, partial
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from loguru import logger
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from app.core.errors import (
     AuthRequiredError,
@@ -36,6 +43,7 @@ from app.core.errors import (
 )
 from app.services.media_tools import MediaToolError, make_compatible, probe_dimensions, to_jpeg
 from app.services.settings_service import SettingsService
+from app.services.url_parser import instagram_profile
 
 #: Sifat nomidan yt-dlp format selektoriga xarita. QAYSI format olinishini
 #: esa `QUALITY_SORT` hal qiladi.
@@ -184,6 +192,13 @@ OFFICIAL_UPLOAD_LIMIT_MB = 50
 #: yt-dlp xatosidagi so'zlardan sababni aniqlash. Tartib muhim: "private
 #: video" ham "sign in" ni eslatishi mumkin, shuning uchun aniqroq sabab
 #: oldin tekshiriladi.
+#: Instagram profil ma'lumoti — HD rasm manzili shu yerda.
+_IG_PROFILE_API = "https://www.instagram.com/api/v1/users/web_profile_info/?username={}"
+#: Instagram veb-ilovasining ochiq identifikatori — yt-dlp ham shuni yuboradi.
+_IG_APP_ID = "936619743392459"
+#: Instagram hodisalari (`ig:<hodisa>:<soat>`) qancha saqlanadi.
+_IG_EVENT_TTL = 48 * 3600
+
 _ERROR_SIGNS: tuple[tuple[tuple[str, ...], type[ExtractorError]], ...] = (
     (
         # Instagram anonim limiti. Xabarning oxirida "--cookies" maslahati
@@ -264,7 +279,7 @@ _ERROR_SIGNS: tuple[tuple[tuple[str, ...], type[ExtractorError]], ...] = (
 
 
 class _YtdlpLog:
-    """yt-dlp jurnali — faqat hajm chegarasi haqidagi satr ushlanadi.
+    """yt-dlp jurnali — faqat hajm chegarasi va eskirgan cookie satrlari ushlanadi.
 
     yt-dlp `max_filesize` dan oshgan faylni XATOSIZ tashlaydi: na fayl, na
     xato. Haqiqiy hajm faqat shu satrda bor: `File is larger than
@@ -275,28 +290,96 @@ class _YtdlpLog:
     """
 
     _TOO_BIG = re.compile(r"larger than max-filesize \((\d+) bytes > (\d+) bytes\)")
+    #: Burner sessiyasi o'lganda yt-dlp faqat shunday ogohlantiradi va jimgina
+    #: anonim so'rovga o'tadi — cookie eskirgani boshqa hech qayerda ko'rinmaydi.
+    _COOKIES_EXPIRED = "cookies are no longer valid"
 
     def __init__(self) -> None:
         self.too_big: tuple[int, int] | None = None
+        self.cookies_expired = False
 
     def debug(self, message: str) -> None:
         if match := self._TOO_BIG.search(message):
             self.too_big = (int(match.group(1)), int(match.group(2)))
+        if self._COOKIES_EXPIRED in message:
+            self.cookies_expired = True
 
     info = warning = error = debug
 
 
-def _classify(message: str, url: str) -> ExtractorError:
+def _classify(message: str, url: str, *, cookies_expired: bool = False) -> ExtractorError:
     """yt-dlp xabaridan sababni aniqlaydi.
 
     Sabab aniqlanmasa `ExtractorError` qoladi — u qayta urinishga ruxsat
     beradi, chunki tarmoq uzilishi ham shu yerga tushadi.
+
+    `cookies_expired` xato bilan birga ketadi: burner sessiyasi o'lgani
+    yt-dlp jurnalida qoladi, xato matnida esa yo'q.
     """
     lowered = message.lower()
+    extra = {"cookies_expired": True} if cookies_expired else {}
     for tokens, error in _ERROR_SIGNS:
         if any(token in lowered for token in tokens):
-            return error(message, url=url)
-    return ExtractorError(message, url=url)
+            return error(message, url=url, **extra)
+    return ExtractorError(message, url=url, **extra)
+
+
+def _flags(info: dict[str, Any], log: _YtdlpLog) -> dict[str, Any]:
+    """yt-dlp jurnalidan ushlangan belgilarni natijaga qo'shadi."""
+    out = dict(info)
+    if log.too_big:
+        out["_too_big"] = log.too_big
+    if log.cookies_expired:
+        out["_cookies_expired"] = True
+    return out
+
+
+def _refusal_kind(exc: ExtractorError) -> str:
+    """Anonim rad etish turi — hisoblagich nomi uchun."""
+    if isinstance(exc, PlatformRateLimitError):
+        return "rate_limit"
+    if isinstance(exc, AuthRequiredError):
+        return "auth"
+    return "not_found"
+
+
+@contextmanager
+def _private_copy(source: Path, directory: Path) -> Iterator[Path]:
+    """Cookie faylining shu ish uchun nusxasi (0600); ishdan keyin o'chiriladi.
+
+    yt-dlp `cookiefile` ni ish oxirida QAYTA YOZADI (`YoutubeDL.close` ->
+    `save_cookies`) va atomik emas — `open(fayl, 'w')`. Parallel ikki
+    yuklash bitta faylni yozsa u buziladi va keyingi hamma burner so'rovi
+    yiqiladi. Asl fayl faqat o'qiladi.
+    """
+    directory.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=".cookies-", suffix=".txt", dir=directory)
+    copy = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as out:
+            out.write(source.read_bytes())
+        yield copy
+    finally:
+        copy.unlink(missing_ok=True)
+
+
+def _error_body(exc: Any) -> str:
+    """HTTP xato javobining boshi — Instagram sababni JSON ichida yozadi."""
+    try:
+        return str(exc.response.read(500).decode("utf-8", "replace"))
+    except Exception:  # javob allaqachon yopilgan bo'lishi mumkin
+        return ""
+
+
+def _avatar_url(user: Any) -> str | None:
+    """HD profil rasmi manzili. Manzil javobdan keladi, ya'ni faqat https."""
+    if not isinstance(user, dict):
+        return None
+    for key in ("profile_pic_url_hd", "profile_pic_url"):
+        value = user.get(key)
+        if isinstance(value, str) and urlparse(value).scheme == "https":
+            return value
+    return None
 
 
 def _progress_hook(report: Callable[[float], None]) -> Callable[[dict[str, Any]], None]:
@@ -323,11 +406,19 @@ class Extractor:
     """yt-dlp bilan ishlaydi. Parametrlar sozlamalardan olinadi."""
 
     def __init__(
-        self, settings: SettingsService, download_dir: Path, *, local_api: bool = False
+        self,
+        settings: SettingsService,
+        download_dir: Path,
+        *,
+        local_api: bool = False,
+        redis: Redis | None = None,
     ) -> None:
         self._settings = settings
         self._download_dir = download_dir
         self._local_api = local_api
+        # Instagram anonim/burner hodisalari uchun (`_count`). Bo'lmasa —
+        # hisoblanmaydi, yuklash baribir ishlaydi.
+        self._redis = redis
 
     async def sweep_temp_files(self) -> int:
         """Eskirgan vaqtinchalik fayllarni o'chiradi va sonini qaytaradi.
@@ -469,10 +560,13 @@ class Extractor:
                 "subtitlesformat": "srt",
             }
 
-        if cookies := await self._cookie_file():
+        if platform != "instagram" and (cookies := await self._cookie_file()):
             # `for_probe` da HAM kerak: YouTube "Sign in to confirm" ni
             # metama'lumot so'ralganda ham qaytaradi, ya'ni cookiesiz
             # sifat tanlash ekraniga umuman yetib bo'lmasdi.
+            #
+            # Instagram bundan mustasno: u avval anonim so'raladi, cookie
+            # faqat rad etilganda qo'shiladi (`_anonymous_first`).
             options["cookiefile"] = str(cookies)
 
         if platform in IMPERSONATE_PLATFORMS and await self._settings.get_bool(
@@ -554,7 +648,11 @@ class Extractor:
             ExtractorError: boshqa har qanday ajratish xatosi.
         """
         options = await self.build_options(platform=platform, quality="720p", for_probe=True)
-        raw = await asyncio.to_thread(self._extract_info, url, options, download=False)
+        run = partial(self._extract_info, url, download=False)
+        if platform == "instagram":
+            raw = await self._anonymous_first(run, options, url=url)
+        else:
+            raw = await asyncio.to_thread(run, options)
         return self._to_media_info(raw)
 
     async def download(self, url: str, *, platform: str, quality: str) -> DownloadedFile:
@@ -620,6 +718,8 @@ class Extractor:
             ExtractorError: boshqa xatolik.
         """
         await self._ensure_disk_space()
+        if platform == "instagram" and (username := instagram_profile(url)):
+            return [await self._download_avatar(username, url)]
         options = await self.build_options(platform=platform, quality=quality)
         if on_progress is not None:
             # Hook yt-dlp oqimidan, ya'ni boshqa thread'dan chaqiriladi.
@@ -628,7 +728,9 @@ class Extractor:
             options["progress_hooks"] = [_progress_hook(on_progress)]
         try:
             if platform == "instagram":
-                raw = await asyncio.to_thread(self._extract_instagram, url, options)
+                raw = await self._anonymous_first(
+                    partial(self._extract_instagram, url), options, url=url
+                )
             else:
                 raw = await asyncio.to_thread(self._extract_info, url, options, download=True)
         except ExtractorError as exc:
@@ -771,17 +873,11 @@ class Extractor:
             return None
 
         stem = re.sub(r"[^A-Za-z0-9_-]", "_", str(entry.get("id") or "rasm"))[:64]
-        source = self._download_dir / f"{stem}.photo.src"
-        target = self._download_dir / f"{stem}.photo.jpg"
-        options = await self.build_options(platform="instagram", quality="720p", for_probe=True)
         try:
-            await asyncio.to_thread(self._http_get, url, options, source, max_bytes)
-            await to_jpeg(source, target)
+            target = await self._jpeg_from(url, stem, max_bytes)
         except (ExtractorError, MediaToolError) as exc:
             logger.warning("Instagram rasmi olinmadi: {}", exc)
             return None
-        finally:
-            await asyncio.to_thread(source.unlink, True)
 
         size = (await asyncio.to_thread(target.stat)).st_size
         if size > max_bytes:
@@ -799,6 +895,96 @@ class Extractor:
             **_metadata_fields(entry),
             **_post_fields(entry),
         )
+
+    async def _download_avatar(self, username: str, url: str) -> DownloadedFile:
+        """Instagram profil rasmi, HD (2026-09-11, 14-qaror).
+
+        `web_profile_info` — Instagram eng qattiq cheklaydigan endpoint
+        (2026-09-11 RAW: ~45 anonim so'rovdan keyin 401 "Please wait a few
+        minutes"). Qolganlari kabi avval anonim, rad etilsa burner.
+        """
+        options = await self.build_options(platform="instagram", quality="720p", for_probe=True)
+        options["http_headers"] = {
+            "X-IG-App-ID": _IG_APP_ID,
+            "Referer": "https://www.instagram.com/",
+        }
+        payload = await self._anonymous_first(
+            partial(self._fetch_json, _IG_PROFILE_API.format(username)), options, url=url
+        )
+        data = payload.get("data")
+        user = data.get("user") if isinstance(data, dict) else None
+        picture = _avatar_url(user)
+        if picture is None:
+            raise MediaNotFoundError("profil topilmadi", url=url)
+
+        stem = "avatar_" + re.sub(r"[^A-Za-z0-9_-]", "_", username)
+        try:
+            target = await self._jpeg_from(picture, stem, await self._max_bytes())
+        except MediaToolError as exc:
+            raise ExtractorError(f"profil rasmi o'girilmadi: {exc}", url=url) from exc
+        size = (await asyncio.to_thread(target.stat)).st_size
+        dims = await probe_dimensions(target)
+        full_name = user.get("full_name") if isinstance(user, dict) else None
+        return DownloadedFile(
+            path=target,
+            size=size,
+            ext="jpg",
+            title=f"@{username}",
+            duration_s=None,
+            width=dims[0] if dims else None,
+            height=dims[1] if dims else None,
+            uploader=full_name if isinstance(full_name, str) and full_name else None,
+            authors=(username,),
+        )
+
+    async def _jpeg_from(self, url: str, stem: str, max_bytes: int) -> Path:
+        """Rasmni asl o'lchamda olib JPEG qiladi; manba fayl har holda o'chiriladi.
+
+        CDN'ga cookie yuborilmaydi: manzil imzolangan, burner kerak emas.
+        """
+        source = self._download_dir / f"{stem}.photo.src"
+        target = self._download_dir / f"{stem}.photo.jpg"
+        options = await self.build_options(platform="instagram", quality="720p", for_probe=True)
+        try:
+            await asyncio.to_thread(self._http_get, url, options, source, max_bytes)
+            await to_jpeg(source, target)
+        finally:
+            await asyncio.to_thread(source.unlink, True)
+        return target
+
+    @staticmethod
+    def _fetch_json(url: str, options: dict[str, Any]) -> dict[str, Any]:
+        """JSON so'rov yt-dlp HTTP qatlami bilan — taqlid, cookie, sarlavhalar bir xil.
+
+        HTTP holati xato turiga aylanadi: 404 — topilmadi, 429 yoki "please
+        wait" — limit, 401/403 — kirish kerak. Oxirgi uchtasi
+        `_anonymous_first` ni burner'ga o'tkazadi.
+        """
+        from yt_dlp import YoutubeDL
+        from yt_dlp.networking.exceptions import HTTPError
+
+        try:
+            with YoutubeDL(options) as ydl, ydl.urlopen(url) as response:
+                body = response.read()
+        except HTTPError as exc:
+            text = _error_body(exc)
+            detail = f"HTTP {exc.status}: {text}"
+            if exc.status == 404:
+                raise MediaNotFoundError(detail, url=url) from exc
+            if exc.status == 429 or "please wait" in text.lower():
+                raise PlatformRateLimitError(detail, url=url) from exc
+            if exc.status in (401, 403):
+                raise AuthRequiredError(detail, url=url) from exc
+            raise ExtractorError(detail, url=url) from exc
+        except Exception as exc:  # yt-dlp tarmoq xatolari turli sinfda
+            raise ExtractorError(f"so'rov yiqildi: {exc}", url=url) from exc
+        try:
+            payload = json.loads(body)
+        except ValueError as exc:
+            raise ExtractorError("javob JSON emas", url=url) from exc
+        if not isinstance(payload, dict):
+            raise ExtractorError("javob JSON obyekt emas", url=url)
+        return payload
 
     @staticmethod
     def _http_get(url: str, options: dict[str, Any], target: Path, max_bytes: int) -> None:
@@ -914,7 +1100,8 @@ class Extractor:
         options = {**options, "logger": log}
         try:
             with YoutubeDL(options) as ydl:
-                ydl.add_info_extractor(_instagram_ie()())
+                for patched in _instagram_ies():
+                    ydl.add_info_extractor(patched())
                 info = ydl.extract_info(url, download=False)
                 if info is None:
                     raise MediaNotFoundError("ma'lumot olinmadi", url=url)
@@ -936,13 +1123,13 @@ class Extractor:
         except UnsupportedError as exc:
             raise MediaNotFoundError(str(exc), url=url) from exc
         except DownloadError as exc:
-            raise _classify(str(exc), url) from exc
+            raise _classify(str(exc), url, cookies_expired=log.cookies_expired) from exc
         except ExtractorError:
             raise
         except Exception as exc:  # yt-dlp turli xil xatoliklar chiqaradi
             logger.exception("yt-dlp kutilmagan xatolik berdi: {}", url)
             raise ExtractorError(str(exc), url=url) from exc
-        return {**info, "_too_big": log.too_big} if log.too_big else dict(info)
+        return _flags(info, log)
 
     @staticmethod
     def _extract_info(url: str, options: dict[str, Any], *, download: bool) -> dict[str, Any]:
@@ -958,14 +1145,14 @@ class Extractor:
         except UnsupportedError as exc:
             raise MediaNotFoundError(str(exc), url=url) from exc
         except DownloadError as exc:
-            raise _classify(str(exc), url) from exc
+            raise _classify(str(exc), url, cookies_expired=log.cookies_expired) from exc
         except Exception as exc:  # yt-dlp turli xil xatoliklar chiqaradi
             logger.exception("yt-dlp kutilmagan xatolik berdi: {}", url)
             raise ExtractorError(str(exc), url=url) from exc
 
         if info is None:
             raise MediaNotFoundError("ma'lumot olinmadi", url=url)
-        return {**info, "_too_big": log.too_big} if log.too_big else dict(info)
+        return _flags(info, log)
 
     @staticmethod
     def _resolve_path(raw: dict[str, Any]) -> Path | None:
@@ -997,6 +1184,55 @@ class Extractor:
             logger.warning("Cookie fayli topilmadi, cookiesiz davom etamiz: {}", path)
             return None
         return path
+
+    async def _anonymous_first(
+        self,
+        run: Callable[[dict[str, Any]], dict[str, Any]],
+        options: dict[str, Any],
+        *,
+        url: str,
+    ) -> dict[str, Any]:
+        """Instagram: avval anonim, rad etilsa burner cookie bilan (2026-09-11, 17-qaror).
+
+        Burner bitta: u bloklansa story, yosh cheklovi va limit ortidagi hamma
+        narsa yopiladi. Shuning uchun u faqat anonim so'rov rad etilganda
+        ishlatiladi — kirish kerak, limit yoki bo'sh javob.
+
+        Har natija hisoblanadi (`ig:*` Redis kalitlari): `deploy/health.sh`
+        burner rad etilsa yoki cookie eskirsa ogohlantiradi.
+        """
+        try:
+            return await asyncio.to_thread(run, options)
+        except (AuthRequiredError, PlatformRateLimitError, MediaNotFoundError) as refused:
+            await self._count(f"anon_{_refusal_kind(refused)}")
+            source = await self._cookie_file()
+            if source is None:
+                raise
+            logger.info(
+                "Instagram anonim rad etdi ({}), burner bilan: {}", refused.message_key, url
+            )
+
+        with _private_copy(source, self._download_dir) as jar:
+            try:
+                raw = await asyncio.to_thread(run, {**options, "cookiefile": str(jar)})
+            except ExtractorError as exc:
+                expired = bool(exc.context.get("cookies_expired"))
+                await self._count("cookie_expired" if expired else "burner_refused")
+                logger.warning("Instagram burner ham rad etdi ({}): {}", exc.message_key, url)
+                raise
+        await self._count("cookie_expired" if raw.get("_cookies_expired") else "burner_ok")
+        return raw
+
+    async def _count(self, event: str) -> None:
+        """Instagram hodisasini soatlik hisoblagichga qo'shadi (48 soat saqlanadi)."""
+        if self._redis is None:
+            return
+        key = f"ig:{event}:{datetime.now(UTC):%Y%m%d%H}"
+        try:
+            await self._redis.incr(key)
+            await self._redis.expire(key, _IG_EVENT_TTL)
+        except RedisError as exc:
+            logger.debug("Instagram hisoblagichi yozilmadi: {}", exc)
 
     @staticmethod
     def _resolve_subtitles(raw: dict[str, Any]) -> list[Path]:
@@ -1115,43 +1351,47 @@ def _post_authors(product: dict[str, Any]) -> list[str]:
 
 
 @cache
-def _instagram_ie() -> type[Any]:
-    """yt-dlp'ning Instagram ekstraktori + mualliflar va yashirilgan layklar.
+def _instagram_ies() -> tuple[type[Any], ...]:
+    """yt-dlp'ning Instagram post va story ekstraktorlari + mualliflar, yashirilgan layklar.
 
     yt-dlp `coauthor_producers` ni o'qimaydi — collab postda faqat asosiy
     muallif qolardi. Javobning o'zida hammasi bor (2026-09-11 RAW,
     `Db3A9Woi3Vu`: `user` = collabwithcreator.in, `coauthor_producers` =
-    apeitnow.official), ya'ni qo'shimcha so'rov kerak emas.
+    apeitnow.official), ya'ni qo'shimcha so'rov kerak emas. Story ham shu
+    yo'ldan o'tadi: "Video by ..." sarlavhasi o'rniga `@muallif` chiqadi.
 
     `ie_key` o'zgarmaydi: `add_info_extractor` shu kalit bo'yicha yt-dlp'ning
     o'z ekstraktorini JOYIDA almashtiradi, ro'yxat oxiriga qo'shmaydi.
     """
-    from yt_dlp.extractor.instagram import InstagramIE
+    from yt_dlp.extractor.instagram import InstagramIE, InstagramStoryIE
 
-    class _InstagramIE(InstagramIE):
-        IE_NAME = InstagramIE.IE_NAME
+    def patched(base: Any) -> type[Any]:
+        class _Patched(base):
+            IE_NAME = base.IE_NAME
 
-        @classmethod
-        def ie_key(cls) -> str:
-            return str(InstagramIE.ie_key())
+            @classmethod
+            def ie_key(cls) -> str:
+                return str(base.ie_key())
 
-        def _extract_product(
-            self, product_info: Any, video_id: str | None = None, get_comments: bool = True
-        ) -> Any:
-            info = super()._extract_product(product_info, video_id, get_comments)
-            product = product_info[0] if isinstance(product_info, list) else product_info
-            if not isinstance(info, dict) or not isinstance(product, dict):
+            def _extract_product(
+                self, product_info: Any, video_id: str | None = None, get_comments: bool = True
+            ) -> Any:
+                info = super()._extract_product(product_info, video_id, get_comments)
+                product = product_info[0] if isinstance(product_info, list) else product_info
+                if not isinstance(info, dict) or not isinstance(product, dict):
+                    return info
+                extra: dict[str, Any] = {"post_authors": _post_authors(product)}
+                if product.get("like_and_view_counts_disabled"):
+                    # Muallif hisoblagichlarni yashirgan — biz ham ko'rsatmaymiz.
+                    extra |= {"like_count": None, "view_count": None}
+                for target in (info, *(info.get("entries") or ())):
+                    if isinstance(target, dict):
+                        target.update(extra)
                 return info
-            extra: dict[str, Any] = {"post_authors": _post_authors(product)}
-            if product.get("like_and_view_counts_disabled"):
-                # Muallif hisoblagichlarni yashirgan — biz ham ko'rsatmaymiz.
-                extra |= {"like_count": None, "view_count": None}
-            for target in (info, *(info.get("entries") or ())):
-                if isinstance(target, dict):
-                    target.update(extra)
-            return info
 
-    return _InstagramIE
+        return _Patched
+
+    return (patched(InstagramIE), patched(InstagramStoryIE))
 
 
 def _as_int(value: Any) -> int | None:

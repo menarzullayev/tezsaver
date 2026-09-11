@@ -77,3 +77,30 @@ class TestSizeLog:
         log.warning("some warning")
         log.error("ERROR: something")
         assert log.too_big is None
+
+
+class TestCookieLog:
+    """Burner sessiyasi o'lganda yt-dlp faqat ogohlantiradi va anonim davom etadi.
+
+    Cookie eskirgani xato matnida yo'q — faqat jurnalda. Ushlanmasa admin
+    burner'ni yangilash kerakligini bilmasdi (18-qaror).
+    """
+
+    def test_expired_cookies_are_noticed(self) -> None:
+        log = _YtdlpLog()
+        log.warning("The provided Instagram account cookies are no longer valid")
+        assert log.cookies_expired is True
+
+    def test_ordinary_warnings_are_not(self) -> None:
+        log = _YtdlpLog()
+        log.warning("No CSRF token set by Instagram API")
+        assert log.cookies_expired is False
+
+    def test_the_flag_travels_with_the_error(self) -> None:
+        error = _classify(
+            "ERROR: [Instagram] x: You need to log in to access this content",
+            "https://www.instagram.com/stories/a/1/",
+            cookies_expired=True,
+        )
+        assert isinstance(error, AuthRequiredError)
+        assert error.context["cookies_expired"] is True

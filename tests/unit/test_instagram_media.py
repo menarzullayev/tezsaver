@@ -18,7 +18,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 
 from app.core.errors import MediaTooLargeError
-from app.services.extractor import Extractor, _image_url, _instagram_ie
+from app.services.extractor import Extractor, _image_url, _instagram_ies
 from app.services.media_tools import ffmpeg_path, probe_dimensions, to_jpeg
 from app.services.settings_service import SettingsService
 
@@ -229,7 +229,7 @@ class TestPostMetadata:
 
     @staticmethod
     def _extract(product: dict[str, object]) -> dict[str, Any]:
-        info: dict[str, Any] = _instagram_ie()()._extract_product(
+        info: dict[str, Any] = _instagram_ies()[0]()._extract_product(
             product, video_id="Db3A9Woi3Vu", get_comments=False
         )
         return info
@@ -264,11 +264,14 @@ class TestPostMetadata:
         """Ro'yxat oxiriga qo'shilsa, yt-dlp havolaga baribir o'zinikini topardi."""
         from yt_dlp import YoutubeDL
 
+        post, story = _instagram_ies()
         with YoutubeDL({"quiet": True}) as ydl:
             order = list(ydl._ies)
-            ydl.add_info_extractor(_instagram_ie()())
+            for patched in (post, story):
+                ydl.add_info_extractor(patched())
             assert list(ydl._ies) == order
-            assert isinstance(ydl.get_info_extractor("Instagram"), _instagram_ie())
+            assert isinstance(ydl.get_info_extractor("Instagram"), post)
+            assert isinstance(ydl.get_info_extractor("InstagramStory"), story)
 
     async def test_post_fields_reach_every_item(
         self, settings_service: SettingsService, tmp_path: Path

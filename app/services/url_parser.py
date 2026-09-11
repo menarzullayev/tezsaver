@@ -29,6 +29,9 @@ class ParsedUrl:
     #: unga yangi story qo'shib boradi, ya'ni ID bir xil qolib tarkib
     #: o'zgaradi va kesh eskirgan to'plamni qaytarardi.
     cacheable: bool = True
+    #: `media` — post, video, story. `avatar` — Instagram profil havolasi:
+    #: profil rasmi yuboriladi, sifat tanlovi yo'q.
+    kind: str = "media"
 
 
 #: Har bir platforma uchun: (host qismlari, media_id ni ajratuvchi naqshlar).
@@ -210,6 +213,13 @@ def parse(url: str) -> ParsedUrl:
             cacheable = not (platform == "instagram" and path.startswith("/stories/highlights/"))
             return _build(platform, media_id, url, start_s, cacheable=cacheable)
 
+        if platform == "instagram" and (username := _ig_profile(path)):
+            # Profil havolasi — HD profil rasmi (2026-09-11, 14-qaror).
+            # Keshlanmaydi: rasm almashadi, havola esa o'sha qoladi. `.`
+            # ID'da ruxsat etilmagan, Instagram username'ida esa `-` bo'lmaydi
+            # — almashtirish ikki tomonga ham aniq.
+            return _build(platform, username.replace(".", "-"), url, cacheable=False, kind="avatar")
+
         raise UnsupportedUrlError(f"{platform} havolasidan media aniqlanmadi", url=url)
 
     raise UnsupportedUrlError(f"tanilmagan platforma: {host}", url=url)
@@ -217,6 +227,57 @@ def parse(url: str) -> ParsedUrl:
 
 #: Instagram musiqa sahifasi — media emas (`InstagramAudioPageError`).
 _IG_AUDIO = re.compile(r"^/reels?/audio/")
+
+#: Instagram profil havolasi: `/<username>`. Username — harf, raqam, `.` va
+#: `_`, 30 belgigacha.
+_IG_PROFILE = re.compile(r"^/(?P<user>[A-Za-z0-9._]{1,30})$")
+
+#: Instagram'ning o'z sahifalari — ular username emas.
+_IG_RESERVED = frozenset(
+    {
+        "p",
+        "reel",
+        "reels",
+        "tv",
+        "stories",
+        "explore",
+        "accounts",
+        "direct",
+        "about",
+        "legal",
+        "developer",
+        "web",
+        "api",
+        "challenge",
+        "emails",
+        "privacy",
+        "terms",
+        "session",
+        "graphql",
+        "static",
+        "help",
+        "archive",
+        "directory",
+    }
+)
+
+
+def _ig_profile(path: str) -> str | None:
+    """Profil havolasidagi username; profil bo'lmasa `None`."""
+    match = _IG_PROFILE.match(path)
+    if match is None or match.group("user").lower() in _IG_RESERVED:
+        return None
+    return match.group("user")
+
+
+def instagram_profile(url: str) -> str | None:
+    """Instagram profil havolasidagi username; boshqa havola bo'lsa `None`."""
+    try:
+        parsed = parse(url)
+    except UnsupportedUrlError:
+        return None
+    return parsed.media_id.replace("-", ".") if parsed.kind == "avatar" else None
+
 
 #: `?t=` va `#t=` qiymatlari: `142`, `142s`, `2m22s`, `1h2m3s`.
 _TIMESTAMP = re.compile(r"^(?:(?P<h>\d+)h)?(?:(?P<m>\d+)m)?(?:(?P<s>\d+)s?)?$", re.IGNORECASE)
@@ -257,6 +318,7 @@ def _build(
     start_s: int | None = None,
     *,
     cacheable: bool = True,
+    kind: str = "media",
 ) -> ParsedUrl:
     """`media_id` ni qat'iy tekshirib, natijani quradi.
 
@@ -272,18 +334,21 @@ def _build(
     return ParsedUrl(
         platform,
         media_id,
-        _canonical(platform, media_id),
+        _canonical(platform, media_id, kind),
         original_url,
         start_s,
         cacheable=cacheable,
+        kind=kind,
     )
 
 
-def _canonical(platform: str, media_id: str) -> str:
+def _canonical(platform: str, media_id: str, kind: str = "media") -> str:
     """Kesh kaliti sifatida ishlatiladigan barqaror havola."""
     match platform:
         case "youtube":
             return f"https://www.youtube.com/watch?v={media_id}"
+        case "instagram" if kind == "avatar":
+            return f"https://www.instagram.com/{media_id.replace('-', '.')}/"
         case "instagram":
             return f"https://www.instagram.com/reel/{media_id}/"
         case "tiktok":

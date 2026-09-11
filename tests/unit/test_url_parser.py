@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.core.errors import UnsupportedUrlError
-from app.services.url_parser import find_urls, parse, strip_tracking
+from app.services.url_parser import find_urls, instagram_profile, parse, strip_tracking
 
 pytestmark = pytest.mark.unit
 
@@ -240,3 +240,31 @@ class TestInstagramShapes:
     def test_regular_media_stays_cacheable(self) -> None:
         assert parse("https://www.instagram.com/reel/Dc--loCslZ0/").cacheable is True
         assert parse("https://www.instagram.com/stories/someone/3412345678901234567/").cacheable
+
+
+class TestInstagramProfile:
+    """Profil havolasi — HD profil rasmi (2026-09-11, 14-qaror)."""
+
+    def test_a_profile_link_asks_for_the_avatar(self) -> None:
+        result = parse("https://www.instagram.com/narzullayevme/")
+        assert (result.platform, result.kind, result.cacheable) == ("instagram", "avatar", False)
+        assert result.canonical_url == "https://www.instagram.com/narzullayevme/"
+
+    def test_a_dot_in_the_username_survives(self) -> None:
+        """`.` ID'da ruxsat etilmagan, Instagram username'ida esa `-` bo'lmaydi."""
+        url = "https://www.instagram.com/collabwithcreator.in/?igsh=MWx0"
+        result = parse(url)
+        assert result.media_id == "collabwithcreator-in"
+        assert result.canonical_url == "https://www.instagram.com/collabwithcreator.in/"
+        assert instagram_profile(url) == "collabwithcreator.in"
+
+    @pytest.mark.parametrize("page", ["explore", "accounts", "direct", "reels", "stories"])
+    def test_instagram_pages_are_not_profiles(self, page: str) -> None:
+        with pytest.raises(UnsupportedUrlError):
+            parse(f"https://www.instagram.com/{page}/")
+
+    def test_other_links_are_not_profiles(self) -> None:
+        assert parse("https://www.instagram.com/reel/Dc--loCslZ0/").kind == "media"
+        assert instagram_profile("https://www.instagram.com/reel/Dc--loCslZ0/") is None
+        assert instagram_profile("https://www.youtube.com/@mrbeast") is None
+        assert instagram_profile("not a link") is None

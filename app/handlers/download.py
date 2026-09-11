@@ -466,6 +466,21 @@ async def _offer_quality(
     xato tasnifi tuzatilgach yo'qoldi: xabar to'g'ri va foydasiz "qayta
     urinish" tugmasi chiqmaydi.
     """
+    if parsed.kind == "avatar":
+        # Profil rasmi: tanlaydigan sifat yo'q. probe esa yt-dlp'ning
+        # ishlamaydigan `InstagramUserIE` siga urilib, hajmsiz besh sifat
+        # ko'rsatardi.
+        await _run_download(
+            notice=notice,
+            container=container,
+            user=user,
+            is_pro=is_pro,
+            t=t,
+            parsed=parsed,
+            quality=await container.settings.get_str("downloader.default_quality"),
+        )
+        return
+
     offered = [str(q) for q in await container.settings.get_list("downloader.offered_qualities")]
     title = parsed.media_id
     sizes: dict[str, str] = {}

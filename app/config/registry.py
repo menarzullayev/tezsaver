@@ -589,10 +589,12 @@ _ALL_SPECS: tuple[SettingSpec, ...] = (
         category="downloader",
         description=(
             "Netscape formatidagi cookie faylining to'liq yo'li. YouTube "
-            '"Sign in to confirm" va Instagram yopiq postlari uchun yagona '
-            "yechim. Bo'sh qoldirilsa cookie ishlatilmaydi. Fayl botdan "
-            "o'qiladigan bo'lishi va FAQAT bot foydalanuvchisiga ochiq "
-            "bo'lishi kerak (chmod 600) — ichida jonli sessiya bor."
+            '"Sign in to confirm" uchun yagona yechim. Instagram avval '
+            "anonim so'raladi, cookie (alohida burner akkaunt) faqat rad "
+            "etilganda ishlatiladi: story, yosh cheklovi, limit, profil "
+            "rasmi. Bo'sh qoldirilsa cookie ishlatilmaydi. Fayl FAQAT bot "
+            "foydalanuvchisiga ochiq bo'lishi kerak (chmod 600) — ichida "
+            "jonli sessiya bor. Bot uni faqat o'qiydi."
         ),
     ),
     _spec(
