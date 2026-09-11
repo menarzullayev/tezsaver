@@ -29,6 +29,17 @@ pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 BODY = 1_572_864  # 1.5 MB — 1 MB chegaradan katta
 
 
+@pytest.fixture(autouse=True)
+async def _disk_check_off(settings_service: SettingsService) -> None:
+    """Bu testlar hajm chegarasi haqida, diskdagi bo'sh joy haqida emas.
+
+    `download_all` avval mashinaning HAQIQIY bo'sh joyini tekshiradi
+    (`limits.min_free_disk_mb`, 5 GB). 2026-09-11 da root 99% to'lganda
+    ikkala test ham `NoDiskSpaceError` bilan yiqilib, push'ni to'xtatdi.
+    """
+    await settings_service.set("limits.min_free_disk_mb", 0)
+
+
 @pytest.fixture
 async def media_server() -> AsyncIterator[TestServer]:
     async def video(_: web.Request) -> web.Response:
