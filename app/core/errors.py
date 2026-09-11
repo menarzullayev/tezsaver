@@ -86,6 +86,17 @@ class UnsupportedUrlError(ExtractorError):
     retriable = False
 
 
+class InstagramAudioPageError(UnsupportedUrlError):
+    """Instagram musiqa sahifasi (`/reels/audio/ID`) — media emas.
+
+    Ilgari naqsh `audio` so'zini media ID deb olardi va HAMMA musiqa
+    sahifasi bitta kesh kalitini bo'lishardi (2026-09-11 da topilgan).
+    Anonim javobda audio asset ID yo'q — sahifadan yuklab bo'lmaydi.
+    """
+
+    message_key = "error.instagram_audio_page"
+
+
 class MediaNotFoundError(ExtractorError):
     """Media mavjud emas, o'chirilgan yoki yopiq akkauntda."""
 

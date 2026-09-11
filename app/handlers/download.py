@@ -43,7 +43,12 @@ from redis.exceptions import RedisError
 
 from app.config.registry import PLATFORM_LABELS
 from app.core.container import Container
-from app.core.errors import DailyLimitReachedError, ExtractorError, TezSaverError
+from app.core.errors import (
+    DailyLimitReachedError,
+    ExtractorError,
+    MediaTooLargeError,
+    TezSaverError,
+)
 from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
 from app.i18n.translator import BoundTranslator
 from app.keyboards.common import gate_keyboard, quality_keyboard
@@ -757,7 +762,13 @@ async def _fail(
     """
     text = _error_text(exc, t, platforms=await platform_labels(container))
     text = _with_platform_note(text, url, t)
-    if not exc.retriable:
+    # Fayl chegaradan katta bo'lsa qayta urinish befoyda, lekin pastroq
+    # sifat ko'pincha sig'adi — o'sha taklif qilinadi (so'ramasdan emas:
+    # foydalanuvchi boshqa sifat olishini o'zi tanlasin).
+    lower = (
+        await _lower_quality(container, quality) if isinstance(exc, MediaTooLargeError) else None
+    )
+    if not exc.retriable and lower is None:
         await _set_notice(notice, text)
         return
 
@@ -773,12 +784,30 @@ async def _fail(
             url=url,
             platform=parsed.platform,
             media_id=parsed.media_id,
-            quality=quality,
+            quality=lower or quality,
         )
     )
     builder = InlineKeyboardBuilder()
-    builder.button(text=t("error.retry_button"), callback_data=f"retry:{token}")
+    label = t("download.lower_quality_button", quality=lower) if lower else t("error.retry_button")
+    builder.button(text=label, callback_data=f"retry:{token}")
     await _set_notice(notice, text, reply_markup=builder.as_markup())
+
+
+async def _lower_quality(container: Container, quality: str) -> str | None:
+    """Taklif qilinadigan sifatlardan joriydan bitta past video sifat.
+
+    Joriy sifat noma'lum bo'lsa standart sifatdan hisoblanadi. Eng pastida
+    turgan bo'lsa yoki audio bo'lsa — `None`: taklif qiladigan narsa yo'q.
+    """
+    offered = [str(q) for q in await container.settings.get_list("downloader.offered_qualities")]
+    current = quality or await container.settings.get_str("downloader.default_quality")
+    if not current.endswith("p") or not current[:-1].isdigit():
+        return None
+    video = sorted(
+        (q for q in offered if q.endswith("p") and q[:-1].isdigit()), key=lambda q: int(q[:-1])
+    )
+    lower = [q for q in video if int(q[:-1]) < int(current[:-1])]
+    return lower[-1] if lower else None
 
 
 async def _mark_done(message: Message, container: Container) -> None:
@@ -1777,12 +1806,9 @@ async def handle_retry(
         return
     await store.discard(parts[1])
 
-    parsed = ParsedUrl(
-        platform=pending.platform,
-        media_id=pending.media_id,
-        canonical_url=url_parser.parse(pending.url).canonical_url,
-        original_url=pending.url,
-    )
+    # Havola qaytadan tahlil qilinadi: qo'lda qurilgan `ParsedUrl` highlight'ning
+    # "keshlanmaydi" bayrog'ini yo'qotib, qayta urinishda uni keshga yozardi.
+    parsed = url_parser.parse(pending.url)
     await callback.answer()
     await _run_download(
         notice=callback.message,

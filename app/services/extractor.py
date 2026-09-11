@@ -178,13 +178,43 @@ OFFICIAL_UPLOAD_LIMIT_MB = 50
 #: oldin tekshiriladi.
 _ERROR_SIGNS: tuple[tuple[tuple[str, ...], type[ExtractorError]], ...] = (
     (
+        # Instagram anonim limiti. Xabarning oxirida "--cookies" maslahati
+        # turadi, ya'ni bu qator "kirish kerak" dan OLDIN bo'lishi shart —
+        # aks holda foydalanuvchiga kirish kerakligi aytilardi, holbuki
+        # kutish yetadi. 2026-09-11 RAW: `web_profile_info` ~45 so'rovdan
+        # keyin `Please wait a few minutes before you try again`.
+        ("exceeded the rate-limit", "please wait a few minutes"),
+        PlatformRateLimitError,
+    ),
+    (
+        # Instagram bu matnni mavjud bo'lmagan post uchun ham, yopiq post
+        # uchun ham beradi — xom javob ikkalasida `xig_polaris_media: null`.
+        # Ichida "--cookies" bor, shu sabab ilgari "kirish kerak" chiqardi
+        # (2026-09-11: `p/AAAAAAAAAAA`). "Topilmadi yoki yopiq" ikkalasini
+        # ham to'g'ri aytadi.
+        ("empty media response",),
+        MediaNotFoundError,
+    ),
+    (
         # "not made this video available in your country" ham shu yerga
         # tushishi uchun naqsh qisqaroq olingan.
         ("available in your country", "geo restrict", "geo-restrict", "blocked it in"),
         GeoBlockedError,
     ),
     (
-        ("sign in to confirm", "confirm your age", "age-restricted", "login required", "cookies"),
+        # "isn't available to everyone" — Instagram yosh cheklovi. Jonli
+        # bazada `Dc8q2AIAE9Q` 4 marta shu matn bilan umumiy xatoga tushgan;
+        # xom javob: `"gating_type":3, "title":"Age-restricted content"`.
+        (
+            "sign in to confirm",
+            "confirm your age",
+            "age-restricted",
+            "isn't available to everyone",
+            "certain audiences",
+            "you need to log in",
+            "login required",
+            "cookies",
+        ),
         AuthRequiredError,
     ),
     (("too many requests", "rate limit", "http error 429"), PlatformRateLimitError),
@@ -223,6 +253,29 @@ _ERROR_SIGNS: tuple[tuple[tuple[str, ...], type[ExtractorError]], ...] = (
         NetworkUnreachableError,
     ),
 )
+
+
+class _YtdlpLog:
+    """yt-dlp jurnali — faqat hajm chegarasi haqidagi satr ushlanadi.
+
+    yt-dlp `max_filesize` dan oshgan faylni XATOSIZ tashlaydi: na fayl, na
+    xato. Haqiqiy hajm faqat shu satrda bor: `File is larger than
+    max-filesize (70963979 bytes > 52428800 bytes). Aborting.` Logger
+    berilganda yt-dlp `quiet` dan qat'i nazar `to_screen` ni shu yerga
+    yuboradi (`YoutubeDL.to_screen`). Qolgan satrlar tashlanadi — `quiet`
+    ning ma'nosi saqlanadi.
+    """
+
+    _TOO_BIG = re.compile(r"larger than max-filesize \((\d+) bytes > (\d+) bytes\)")
+
+    def __init__(self) -> None:
+        self.too_big: tuple[int, int] | None = None
+
+    def debug(self, message: str) -> None:
+        if match := self._TOO_BIG.search(message):
+            self.too_big = (int(match.group(1)), int(match.group(2)))
+
+    info = warning = error = debug
 
 
 def _classify(message: str, url: str) -> ExtractorError:
@@ -583,6 +636,14 @@ class Extractor:
         if not results:
             if skipped_big:
                 raise MediaTooLargeError("barcha fayllar juda katta", limit=max_bytes, url=url)
+            if too_big := raw.get("_too_big"):
+                # DASH'da hajm oldindan noma'lum — faqat yt-dlp jurnalida bor.
+                # Ilgari bu holat "yuklangan fayl topilmadi" bo'lardi: video
+                # tashlanib faqat audio yozilgan va foydalanuvchiga "havolani
+                # tekshiring" deyilgan (2026-09-11, 70.9 MB lik reel).
+                raise MediaTooLargeError(
+                    "fayl juda katta", size=too_big[0], limit=too_big[1], url=url
+                )
             # yt-dlp `max_filesize` dan oshgan faylni JIMGINA o'tkazib
             # yuboradi: xato ham bermaydi, fayl ham yozmaydi. Uni "fayl
             # topilmadi" deb umumiy xatoga aylantirish foydalanuvchiga
@@ -839,6 +900,8 @@ class Extractor:
         from yt_dlp import YoutubeDL
         from yt_dlp.utils import DownloadError, UnsupportedError
 
+        log = _YtdlpLog()
+        options = {**options, "logger": log}
         try:
             with YoutubeDL(options) as ydl:
                 info = ydl.extract_info(url, download=False)
@@ -868,7 +931,7 @@ class Extractor:
         except Exception as exc:  # yt-dlp turli xil xatoliklar chiqaradi
             logger.exception("yt-dlp kutilmagan xatolik berdi: {}", url)
             raise ExtractorError(str(exc), url=url) from exc
-        return dict(info)
+        return {**info, "_too_big": log.too_big} if log.too_big else dict(info)
 
     @staticmethod
     def _extract_info(url: str, options: dict[str, Any], *, download: bool) -> dict[str, Any]:
@@ -876,6 +939,8 @@ class Extractor:
         from yt_dlp import YoutubeDL
         from yt_dlp.utils import DownloadError, UnsupportedError
 
+        log = _YtdlpLog()
+        options = {**options, "logger": log}
         try:
             with YoutubeDL(options) as ydl:
                 info = ydl.extract_info(url, download=download)
@@ -889,7 +954,7 @@ class Extractor:
 
         if info is None:
             raise MediaNotFoundError("ma'lumot olinmadi", url=url)
-        return dict(info)
+        return {**info, "_too_big": log.too_big} if log.too_big else dict(info)
 
     @staticmethod
     def _resolve_path(raw: dict[str, Any]) -> Path | None:

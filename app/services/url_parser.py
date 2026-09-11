@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import ParseResult, parse_qs, urlparse
 
-from app.core.errors import UnsupportedUrlError
+from app.core.errors import InstagramAudioPageError, UnsupportedUrlError
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +25,10 @@ class ParsedUrl:
     #: Havolada `?t=` bo'lsa — o'ynatish boshlanadigan soniya. Fayl kesilmaydi,
     #: video to'liq qoladi; bu faqat Telegram pleyeriga ko'rsatma.
     start_s: int | None = None
+    #: Natijani keshlash mumkinmi. Instagram highlight'i O'ZGARADI — muallif
+    #: unga yangi story qo'shib boradi, ya'ni ID bir xil qolib tarkib
+    #: o'zgaradi va kesh eskirgan to'plamni qaytarardi.
+    cacheable: bool = True
 
 
 #: Har bir platforma uchun: (host qismlari, media_id ni ajratuvchi naqshlar).
@@ -42,9 +46,11 @@ _RULES: tuple[tuple[str, tuple[str, ...], tuple[re.Pattern[str], ...]], ...] = (
     ),
     (
         "instagram",
-        ("instagram.com", "www.instagram.com", "ddinstagram.com"),
+        ("instagram.com", "www.instagram.com", "m.instagram.com", "ddinstagram.com"),
         (
-            re.compile(r"^/(?:reel|reels|p|tv)/(?P<media>[\w-]+)"),
+            # `/username/reel/ID` ham: yt-dlp uni qabul qiladi, bizniki rad
+            # etardi (2026-09-11 RAW: `uniep_rasmiy/reel/Dc--loCslZ0` ishladi).
+            re.compile(r"^/(?:[\w.]+/)?(?:reel|reels|p|tv)/(?P<media>[\w-]+)"),
             re.compile(r"^/stories/[^/]+/(?P<media>\d+)"),
         ),
     ),
@@ -191,6 +197,9 @@ def parse(url: str) -> ParsedUrl:
         if platform in ("youtube", "facebook") and (video_ids := query.get("v")):
             return _build(platform, video_ids[0], url, start_s)
 
+        if platform == "instagram" and _IG_AUDIO.match(path):
+            raise InstagramAudioPageError("instagram musiqa sahifasi", url=url)
+
         for pattern in patterns:
             match = pattern.match(path)
             if match is None:
@@ -198,12 +207,16 @@ def parse(url: str) -> ParsedUrl:
             media_id = match.groupdict().get("media") or ""
             if not media_id:
                 continue
-            return _build(platform, media_id, url, start_s)
+            cacheable = not (platform == "instagram" and path.startswith("/stories/highlights/"))
+            return _build(platform, media_id, url, start_s, cacheable=cacheable)
 
         raise UnsupportedUrlError(f"{platform} havolasidan media aniqlanmadi", url=url)
 
     raise UnsupportedUrlError(f"tanilmagan platforma: {host}", url=url)
 
+
+#: Instagram musiqa sahifasi — media emas (`InstagramAudioPageError`).
+_IG_AUDIO = re.compile(r"^/reels?/audio/")
 
 #: `?t=` va `#t=` qiymatlari: `142`, `142s`, `2m22s`, `1h2m3s`.
 _TIMESTAMP = re.compile(r"^(?:(?P<h>\d+)h)?(?:(?P<m>\d+)m)?(?:(?P<s>\d+)s?)?$", re.IGNORECASE)
@@ -238,7 +251,12 @@ def _start_seconds(parsed: ParseResult) -> int | None:
 
 
 def _build(
-    platform: str, media_id: str, original_url: str, start_s: int | None = None
+    platform: str,
+    media_id: str,
+    original_url: str,
+    start_s: int | None = None,
+    *,
+    cacheable: bool = True,
 ) -> ParsedUrl:
     """`media_id` ni qat'iy tekshirib, natijani quradi.
 
@@ -251,7 +269,14 @@ def _build(
             url=original_url,
             platform=platform,
         )
-    return ParsedUrl(platform, media_id, _canonical(platform, media_id), original_url, start_s)
+    return ParsedUrl(
+        platform,
+        media_id,
+        _canonical(platform, media_id),
+        original_url,
+        start_s,
+        cacheable=cacheable,
+    )
 
 
 def _canonical(platform: str, media_id: str) -> str:

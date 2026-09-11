@@ -199,3 +199,44 @@ class TestStartTimestamp:
         timed = parse("https://youtu.be/dQw4w9WgXcQ?t=142")
         assert plain.media_id == timed.media_id
         assert plain.canonical_url == timed.canonical_url
+
+
+class TestInstagramShapes:
+    """2026-09-11 RAW: bu shakllarni yt-dlp qabul qiladi, bizning parser rad etardi."""
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://www.instagram.com/uniep_rasmiy/reel/Dc--loCslZ0/",
+            "https://www.instagram.com/_karimov.571/p/DdC14YdM3_l/",
+            "https://m.instagram.com/reel/Dc--loCslZ0/",
+        ],
+    )
+    def test_prefixed_and_mobile_links_are_accepted(self, url: str) -> None:
+        result = parse(url)
+        assert result.platform == "instagram"
+        assert result.media_id in ("Dc--loCslZ0", "DdC14YdM3_l")
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://www.instagram.com/reels/audio/1234567890123456/",
+            "https://www.instagram.com/reel/audio/1234567890123456/",
+        ],
+    )
+    def test_audio_page_is_refused_with_its_own_message(self, url: str) -> None:
+        """Ilgari `media_id="audio"` — hamma musiqa sahifasi bitta kesh kaliti edi."""
+        from app.core.errors import InstagramAudioPageError
+
+        with pytest.raises(InstagramAudioPageError):
+            parse(url)
+
+    def test_highlight_is_not_cacheable(self) -> None:
+        """Highlight'ga yangi story qo'shilib boradi — ID bir xil, tarkib boshqa."""
+        result = parse("https://www.instagram.com/stories/highlights/18090946048123978/")
+        assert result.media_id == "18090946048123978"
+        assert result.cacheable is False
+
+    def test_regular_media_stays_cacheable(self) -> None:
+        assert parse("https://www.instagram.com/reel/Dc--loCslZ0/").cacheable is True
+        assert parse("https://www.instagram.com/stories/someone/3412345678901234567/").cacheable

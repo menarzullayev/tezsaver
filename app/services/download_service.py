@@ -306,9 +306,11 @@ class DownloadService:
         started = datetime.now(UTC)
         download = await self._record_start(user_db_id=user_db_id, parsed=parsed, quality=quality)
 
+        # Kesilgan bo'lak va o'zgaruvchan to'plam (Instagram highlight'i)
+        # keshdan olinmaydi — ikkalasida ham kesh kaliti tarkibni aytmaydi.
         cached = (
             None
-            if trim is not None
+            if trim is not None or not parsed.cacheable
             else await self._cache.lookup_group(
                 parsed.platform, parsed.media_id, quality, is_paid=paid
             )
@@ -433,7 +435,7 @@ class DownloadService:
                     view_count=item.view_count,
                     thumbnail_url=item.thumbnail_url,
                     subtitle_paths=item.subtitle_paths,
-                    cacheable=trim is None,
+                    cacheable=trim is None and parsed.cacheable,
                 )
                 for index, item in enumerate(downloaded)
             ],
