@@ -25,7 +25,7 @@ from datetime import UTC, datetime
 from functools import cache, partial
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 from loguru import logger
 from redis.asyncio import Redis
@@ -194,6 +194,13 @@ OFFICIAL_UPLOAD_LIMIT_MB = 50
 #: oldin tekshiriladi.
 #: Instagram profil ma'lumoti — HD rasm manzili shu yerda.
 _IG_PROFILE_API = "https://www.instagram.com/api/v1/users/web_profile_info/?username={}"
+#: `web_profile_info` 429 bersa username -> pk. Cookie bilan ishlaydi.
+_IG_SEARCH_API = "https://www.instagram.com/web/search/topsearch/?query={}"
+#: Veb `users/info` — `hd_profile_pic_url_info` odatda 1080x1080.
+#: `i.instagram.com` shu hostda kichik HTML ("We're sorry") qaytaradi.
+_IG_USER_INFO_API = "https://www.instagram.com/api/v1/users/{}/info/"
+#: Shu kenglikdan kichik rasm "HD" deb hisoblanmaydi — user-info so'raladi.
+_IG_HD_MIN_WIDTH = 720
 #: Instagram veb-ilovasining ochiq identifikatori — yt-dlp ham shuni yuboradi.
 _IG_APP_ID = "936619743392459"
 #: Instagram hodisalari (`ig:<hodisa>:<soat>`) qancha saqlanadi.
@@ -371,14 +378,96 @@ def _error_body(exc: Any) -> str:
         return ""
 
 
+def _https_pic(value: Any) -> str | None:
+    """Faqat https rasm manzili — `file://` mahalliy faylni o'qitardi."""
+    if isinstance(value, str) and urlparse(value).scheme == "https":
+        return value
+    return None
+
+
+def _pic_choice(value: Any) -> tuple[int, str] | None:
+    """`(kenglik, url)` — kenglik noma'lum bo'lsa 0."""
+    url = _https_pic(value)
+    if url is not None:
+        return (0, url)
+    if not isinstance(value, dict):
+        return None
+    url = _https_pic(value.get("url"))
+    if url is None:
+        return None
+    width = value.get("width")
+    return (width if isinstance(width, int) and width > 0 else 0, url)
+
+
 def _avatar_url(user: Any) -> str | None:
-    """HD profil rasmi manzili. Manzil javobdan keladi, ya'ni faqat https."""
+    """Eng katta https profil rasmi. Manzil javobdan keladi."""
     if not isinstance(user, dict):
         return None
-    for key in ("profile_pic_url_hd", "profile_pic_url"):
+    best: tuple[int, str] | None = None
+    for key in (
+        "hd_profile_pic_url_info",
+        "hd_profile_pic_versions",
+        "profile_pic_url_hd",
+        "profile_pic_url",
+    ):
         value = user.get(key)
-        if isinstance(value, str) and urlparse(value).scheme == "https":
+        items = value if isinstance(value, list) else (value,)
+        for item in items:
+            choice = _pic_choice(item)
+            if choice is None:
+                continue
+            if best is None or choice[0] > best[0]:
+                best = choice
+    return best[1] if best else None
+
+
+def _avatar_width(user: Any) -> int:
+    """Ma'lum bo'lgan HD kenglik; yo'q bo'lsa 0."""
+    if not isinstance(user, dict):
+        return 0
+    info = user.get("hd_profile_pic_url_info")
+    if isinstance(info, dict) and isinstance(info.get("width"), int):
+        return max(0, info["width"])
+    versions = user.get("hd_profile_pic_versions")
+    if not isinstance(versions, list):
+        return 0
+    widths = [
+        item["width"]
+        for item in versions
+        if isinstance(item, dict) and isinstance(item.get("width"), int)
+    ]
+    return max(widths) if widths else 0
+
+
+def _instagram_user_id(user: Any) -> str | None:
+    """web_profile_info / users/info dagi raqamli id."""
+    if not isinstance(user, dict):
+        return None
+    for key in ("id", "pk"):
+        value = user.get(key)
+        if isinstance(value, int) and value > 0:
+            return str(value)
+        if isinstance(value, str) and value.isdigit():
             return value
+    return None
+
+
+def _instagram_search_id(payload: Any, username: str) -> str | None:
+    """topsearch natijasidan aniq username'ning pk'si."""
+    if not isinstance(payload, dict):
+        return None
+    users = payload.get("users")
+    if not isinstance(users, list):
+        return None
+    needle = username.casefold()
+    for row in users:
+        if not isinstance(row, dict):
+            continue
+        nested = row.get("user")
+        user = nested if isinstance(nested, dict) else row
+        handle = user.get("username")
+        if isinstance(handle, str) and handle.casefold() == needle:
+            return _instagram_user_id(user)
     return None
 
 
@@ -901,18 +990,18 @@ class Extractor:
 
         `web_profile_info` — Instagram eng qattiq cheklaydigan endpoint
         (2026-09-11 RAW: ~45 anonim so'rovdan keyin 401 "Please wait a few
-        minutes"). Qolganlari kabi avval anonim, rad etilsa burner.
+        minutes"; cookie bilan ham IP WAF 429). Anonim rad etilsa burner
+        `topsearch` + veb `users/info` (www, i. emas).
         """
         options = await self.build_options(platform="instagram", quality="720p", for_probe=True)
         options["http_headers"] = {
             "X-IG-App-ID": _IG_APP_ID,
+            "X-Requested-With": "XMLHttpRequest",
             "Referer": "https://www.instagram.com/",
+            "Accept": "*/*",
         }
-        payload = await self._anonymous_first(
-            partial(self._fetch_json, _IG_PROFILE_API.format(username)), options, url=url
-        )
-        data = payload.get("data")
-        user = data.get("user") if isinstance(data, dict) else None
+        user = await self._ig_avatar_user(username, options, url=url)
+        user = await self._hd_avatar_user(user, options, url=url)
         picture = _avatar_url(user)
         if picture is None:
             raise MediaNotFoundError("profil topilmadi", url=url)
@@ -936,6 +1025,89 @@ class Extractor:
             uploader=full_name if isinstance(full_name, str) and full_name else None,
             authors=(username,),
         )
+
+    async def _ig_avatar_user(
+        self, username: str, options: dict[str, Any], *, url: str
+    ) -> Any:
+        """Avval `web_profile_info`; 429/401 bo'lsa topsearch + users/info."""
+        try:
+            payload = await asyncio.to_thread(
+                self._fetch_json, _IG_PROFILE_API.format(username), options
+            )
+        except (AuthRequiredError, PlatformRateLimitError) as refused:
+            await self._count(f"anon_{_refusal_kind(refused)}")
+            try:
+                found = await self._ig_user_via_search(username, options, url=url)
+            except MediaNotFoundError:
+                # Qidiruv bo'sh — profil yo'qligi emas, asl 429/401.
+                raise refused from None
+            if found is not None:
+                return found
+            raise
+        data = payload.get("data")
+        user = data.get("user") if isinstance(data, dict) else None
+        if isinstance(user, dict):
+            return user
+        raise MediaNotFoundError("profil topilmadi", url=url)
+
+    async def _ig_user_via_search(
+        self, username: str, options: dict[str, Any], *, url: str
+    ) -> dict[str, Any] | None:
+        """Cookie bilan username -> pk -> HD `users/info`. Cookie yo'q bo'lsa None."""
+        source = await self._cookie_file()
+        if source is None:
+            return None
+        query = quote(username, safe="._")
+        with _private_copy(source, self._download_dir) as jar:
+            cookie_opts = {**options, "cookiefile": str(jar)}
+            try:
+                search = await asyncio.to_thread(
+                    self._fetch_json, _IG_SEARCH_API.format(query), cookie_opts
+                )
+                user_id = _instagram_search_id(search, username)
+                if user_id is None:
+                    raise MediaNotFoundError("profil topilmadi", url=url)
+                extra = await asyncio.to_thread(
+                    self._fetch_json, _IG_USER_INFO_API.format(user_id), cookie_opts
+                )
+            except MediaNotFoundError:
+                raise
+            except ExtractorError:
+                await self._count("burner_refused")
+                raise
+        extra_user = extra.get("user")
+        if not isinstance(extra_user, dict):
+            await self._count("burner_refused")
+            raise ExtractorError("javob user emas", url=url)
+        handle = extra_user.get("username")
+        if isinstance(handle, str) and handle.casefold() != username.casefold():
+            raise MediaNotFoundError("profil topilmadi", url=url)
+        await self._count("burner_ok")
+        return extra_user
+
+    async def _hd_avatar_user(self, user: Any, options: dict[str, Any], *, url: str) -> Any:
+        """web_profile_info 320px bersa, `users/info` dan 1080 px so'raydi.
+
+        Qo'shimcha so'rov yiqilsa asl foydalanuvchi qoladi — kichik rasm
+        yo'q rasmdan yaxshiroq.
+        """
+        if not isinstance(user, dict) or _avatar_width(user) >= _IG_HD_MIN_WIDTH:
+            return user
+        user_id = _instagram_user_id(user)
+        if user_id is None:
+            return user
+        try:
+            extra = await self._anonymous_first(
+                partial(self._fetch_json, _IG_USER_INFO_API.format(user_id)),
+                options,
+                url=url,
+            )
+        except ExtractorError:
+            return user
+        extra_user = extra.get("user")
+        if isinstance(extra_user, dict) and _avatar_url(extra_user):
+            return extra_user
+        return user
 
     async def _jpeg_from(self, url: str, stem: str, max_bytes: int) -> Path:
         """Rasmni asl o'lchamda olib JPEG qiladi; manba fayl har holda o'chiriladi.
@@ -1207,6 +1379,11 @@ class Extractor:
             await self._count(f"anon_{_refusal_kind(refused)}")
             source = await self._cookie_file()
             if source is None:
+                logger.warning(
+                    "Instagram anonim rad etdi ({}), cookie sozlanmagan: {}",
+                    refused.message_key,
+                    url,
+                )
                 raise
             logger.info(
                 "Instagram anonim rad etdi ({}), burner bilan: {}", refused.message_key, url

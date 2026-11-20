@@ -9,7 +9,7 @@
 # HAR BIR yiqilishda bu skriptni ishga tushiradi.
 set -euo pipefail
 
-ENV_FILE="${1:-/home/nsn/Telegram/tezsaver/.env}"
+ENV_FILE="${1:-/media/nsn/Shared/Linux/Telegram/tezsaver/.env}"
 UNIT="${2:-tezsaver.service}"
 
 [ -r "$ENV_FILE" ] || { echo "env fayli o'qilmadi: $ENV_FILE" >&2; exit 1; }

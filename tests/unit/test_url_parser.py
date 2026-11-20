@@ -5,7 +5,16 @@ from __future__ import annotations
 import pytest
 
 from app.core.errors import UnsupportedUrlError
-from app.services.url_parser import find_urls, instagram_profile, parse, strip_tracking
+from app.services.url_parser import (
+    encode_instagram_deeplink,
+    find_urls,
+    instagram_deeplink,
+    instagram_handle,
+    instagram_profile,
+    instagram_start_url,
+    parse,
+    strip_tracking,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -258,7 +267,35 @@ class TestInstagramProfile:
         assert result.canonical_url == "https://www.instagram.com/collabwithcreator.in/"
         assert instagram_profile(url) == "collabwithcreator.in"
 
-    @pytest.mark.parametrize("page", ["explore", "accounts", "direct", "reels", "stories"])
+    @pytest.mark.parametrize(
+        "page",
+        [
+            "explore",
+            "accounts",
+            "direct",
+            "reels",
+            "stories",
+            "login",
+            "logout",
+            "create",
+            "share",
+            "studio",
+            "ads",
+            "business",
+            "creator",
+            "download",
+            "signup",
+            "register",
+            "live",
+            "shop",
+            "checkout",
+            "location",
+            "music",
+            "igtv",
+            "tags",
+            "badges",
+        ],
+    )
     def test_instagram_pages_are_not_profiles(self, page: str) -> None:
         with pytest.raises(UnsupportedUrlError):
             parse(f"https://www.instagram.com/{page}/")
@@ -268,3 +305,101 @@ class TestInstagramProfile:
         assert instagram_profile("https://www.instagram.com/reel/Dc--loCslZ0/") is None
         assert instagram_profile("https://www.youtube.com/@mrbeast") is None
         assert instagram_profile("not a link") is None
+
+
+class TestInstagramHandle:
+    """Yalang username — HD profil rasmi, havolasiz."""
+
+    def test_underscore_handle_matches_the_profile_url(self) -> None:
+        bare = parse("texno__bazzar")
+        tagged = parse("@texno__bazzar")
+        linked = parse("https://www.instagram.com/texno__bazzar/")
+        assert bare.kind == tagged.kind == linked.kind == "avatar"
+        assert bare.canonical_url == tagged.canonical_url == linked.canonical_url
+        assert instagram_profile("texno__bazzar") == "texno__bazzar"
+
+    def test_at_sign_allows_names_without_underscore(self) -> None:
+        result = parse("@cristiano")
+        assert result.kind == "avatar"
+        assert result.canonical_url == "https://www.instagram.com/cristiano/"
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "salom",
+            "cristiano",
+            "youtube.com",
+            "not a url at all",
+            "texno bazzar",
+            ".hidden",
+            "ends.",
+            "dot..dot",
+            "explore",
+            "@explore",
+            "login",
+            "@login",
+            "@",
+            "_",
+            "__",
+            "config_file.json",
+            "report_v2.txt",
+            "",
+        ],
+    )
+    def test_ordinary_text_is_not_a_handle(self, text: str) -> None:
+        assert instagram_handle(text) is None
+
+    def test_plain_word_is_still_an_unsupported_url(self) -> None:
+        with pytest.raises(UnsupportedUrlError):
+            parse("salom")
+
+    def test_leading_at_is_stripped(self) -> None:
+        assert instagram_handle("@texno__bazzar") == "texno__bazzar"
+        assert instagram_handle("texno__bazzar") == "texno__bazzar"
+
+    def test_dot_in_a_real_username_is_not_a_file(self) -> None:
+        assert instagram_handle("@collabwithcreator.in") == "collabwithcreator.in"
+
+
+class TestInstagramDeeplink:
+    def test_canonical_payload_roundtrip(self) -> None:
+        assert encode_instagram_deeplink("texno__bazzar") == "ig-texno__bazzar"
+        assert instagram_deeplink("ig-texno__bazzar") == "texno__bazzar"
+        assert instagram_deeplink("IG-texno__bazzar") == "texno__bazzar"
+
+    def test_aliases_and_typed_slash(self) -> None:
+        assert instagram_deeplink("instagram-texno__bazzar") == "texno__bazzar"
+        assert instagram_deeplink("instagram/texno__bazzar") == "texno__bazzar"
+        assert instagram_deeplink("ig/texno__bazzar") == "texno__bazzar"
+
+    def test_dot_becomes_double_hyphen_for_telegram(self) -> None:
+        assert encode_instagram_deeplink("collabwithcreator.in") == "ig-collabwithcreator--in"
+        assert instagram_deeplink("ig-collabwithcreator--in") == "collabwithcreator.in"
+
+    def test_share_url(self) -> None:
+        assert (
+            instagram_start_url("TezSaver_Bot", "texno__bazzar")
+            == "https://t.me/TezSaver_Bot?start=ig-texno__bazzar"
+        )
+
+    def test_pasted_tme_start_link_is_an_avatar(self) -> None:
+        result = parse("https://t.me/TezSaver_Bot?start=ig-texno__bazzar")
+        assert result.platform == "instagram"
+        assert result.kind == "avatar"
+        assert instagram_profile(result.canonical_url) == "texno__bazzar"
+
+    def test_pasted_tme_start_link_decodes_a_dot(self) -> None:
+        result = parse("https://t.me/TezSaver_Bot?start=ig-javoh.big")
+        assert instagram_profile(result.canonical_url) == "javoh.big"
+        result = parse("https://t.me/TezSaver_Bot?start=ig-javoh--big")
+        assert instagram_profile(result.canonical_url) == "javoh.big"
+
+    def test_plain_username_without_underscore_is_ok_behind_prefix(self) -> None:
+        assert instagram_deeplink("ig-natgeo") == "natgeo"
+
+    @pytest.mark.parametrize(
+        "payload",
+        ["", "ref_123456", "utm_instagram", "ig-", "ig-explore", "nonsense", "texno__bazzar"],
+    )
+    def test_other_start_payloads_are_ignored(self, payload: str) -> None:
+        assert instagram_deeplink(payload) is None

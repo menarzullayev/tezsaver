@@ -373,6 +373,67 @@ class TestDownloadFromCache:
         await dispatcher.feed_update(bot, make_message("shunchaki salom", tg_id=USER))
         assert not [m for m in telegram_state.messages_to(USER) if m.method == "sendVideo"]
 
+    async def test_instagram_username_is_treated_as_a_profile(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """Yalang `texno__bazzar` Instagram profil rasmi oqimini ochadi.
+
+        Platforma o'chirilgan — tarmoqqa chiqilmaydi, lekin handler
+        username ni tanigani ko'rinadi.
+        """
+        await container.settings.set("platforms.enabled", ["youtube"])
+        await dispatcher.feed_update(bot, make_message("texno__bazzar", tg_id=USER))
+        texts = _texts(telegram_state, USER)
+        assert any("Instagram" in text for text in texts), texts
+
+    async def test_at_handle_is_treated_as_a_profile(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("platforms.enabled", ["youtube"])
+        await dispatcher.feed_update(bot, make_message("@texno__bazzar", tg_id=USER))
+        assert any("Instagram" in text for text in _texts(telegram_state, USER))
+
+    async def test_ordinary_word_is_not_an_instagram_handle(
+        self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
+    ) -> None:
+        await dispatcher.feed_update(bot, make_message("salom", tg_id=USER))
+        assert not _texts(telegram_state, USER)
+
+    async def test_start_deeplink_opens_the_profile_flow(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        """`t.me/Bot?start=ig-texno__bazzar` — Telegram `/start ig-...` yuboradi."""
+        await container.settings.set("platforms.enabled", ["youtube"])
+        await dispatcher.feed_update(bot, make_message("/start ig-texno__bazzar", tg_id=USER + 5))
+        texts = _texts(telegram_state, USER + 5)
+        assert any("Instagram" in text for text in texts), texts
+        assert not any("Havolani yuboring" in text for text in texts)
+
+    async def test_start_slash_payload_also_opens_the_profile_flow(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        await container.settings.set("platforms.enabled", ["youtube"])
+        await dispatcher.feed_update(
+            bot, make_message("/start instagram/texno__bazzar", tg_id=USER + 6)
+        )
+        assert any("Instagram" in text for text in _texts(telegram_state, USER + 6))
+
 
 class TestGateFlow:
     """ADR-002: gate ko'rsatiladi va obunadan keyin so'rov avtomatik davom etadi."""
@@ -1077,6 +1138,23 @@ class TestGroupDownload:
         spec = payload.get("media")
         sent = json.loads(spec)["media"] if isinstance(spec, str) else payload.get("video")
         assert sent == "GRP-CACHED"
+
+    async def test_dl_with_instagram_handle_starts_profile_flow(
+        self,
+        dispatcher: Dispatcher,
+        bot: Bot,
+        container: Container,
+        telegram_state: TelegramState,
+    ) -> None:
+        tg_id = USER + 53
+        await container.settings.set("platforms.enabled", ["youtube"])
+        await container.users.get_or_create(tg_id)
+        await container.users.set_language(tg_id, "uz")
+        await dispatcher.feed_update(
+            bot, make_group_message("/dl texno__bazzar", chat_id=GROUP, tg_id=tg_id)
+        )
+        texts = _texts(telegram_state, GROUP)
+        assert any("Instagram" in text for text in texts), texts
 
 
 class TestStartGroupButton:

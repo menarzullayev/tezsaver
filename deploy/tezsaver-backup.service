@@ -8,6 +8,6 @@ Type=oneshot
 User=nsn
 # Parol skript ichida `.env` dan o'qiladi — bu yerda e'lon qilinmaydi,
 # shunda u systemd jurnaliga ham, unit faylga ham tushmaydi.
-ExecStart=/home/nsn/Telegram/tezsaver/deploy/backup.sh /home/nsn/Telegram/tezsaver/.env /home/nsn/backups/tezsaver 7
+ExecStart=/media/nsn/Shared/Linux/Telegram/tezsaver/deploy/backup.sh /media/nsn/Shared/Linux/Telegram/tezsaver/.env /home/nsn/backups/tezsaver 7
 # Zaxira olinmasa ham xabar kelsin — jimgina o'tib ketmasin.
 OnFailure=tezsaver-alert.service

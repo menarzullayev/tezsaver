@@ -198,12 +198,14 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Video va musiqa yuklovchi. Suv belgisiz, 2 GB gacha, sifat tanlash bilan. YouTube, Instagram va boshqalar."
         ),
         "help.text": (
-            "<b>Havolani yuboring — tamom.</b>\nSifatni tanlaysiz, men yuklab beraman.\n\n<b>Bilish foydali</b>\n• 2 GB gacha fayl yuboriladi\n• Sifat: 360p dan 1080p gacha yoki faqat audio\n• Instagram karuseli to'liq keladi — barcha rasm va videolar\n• Playlist yuborsangiz birinchi 10 tasi keladi\n• Bir marta yuklangan fayl keyingi safar darhol keladi\n• Havola gap ichida bo'lsa ham, forward qilingan postda ham ishlaydi\n• Bo'lak kerakmi? Havola yoniga vaqtni yozing: <code>1:30-2:00</code>\n\n<blockquote expandable><b>Ishlamayaptimi?</b>\n• Yopiq akkaunt yoki o'chirilgan post — yuklab bo'lmaydi\n• TikTok O'zbekistonda ishlamasligi mumkin\n• Juda katta fayl bo'lsa pastroq sifatni tanlang</blockquote>\n\n<b>Guruhda:</b> havolani shunchaki tashlang — <code>/dl</code> shart emas\n\nQo'llab-quvvatlanadi: {platforms}"
+            "<b>Havolani yuboring — tamom.</b>\nSifatni tanlaysiz, men yuklab beraman.\n\n<b>Bilish foydali</b>\n• 2 GB gacha fayl yuboriladi\n• Sifat: 360p dan 1080p gacha yoki faqat audio\n• Instagram karuseli to'liq keladi — barcha rasm va videolar\n• Instagram profil rasmi: <code>texno__bazzar</code> yoki <code>@username</code>\n• Ulashish: <code>https://t.me/{bot}?start=ig-texno__bazzar</code>\n• Playlist yuborsangiz birinchi 10 tasi keladi\n• Bir marta yuklangan fayl keyingi safar darhol keladi\n• Havola gap ichida bo'lsa ham, forward qilingan postda ham ishlaydi\n• Bo'lak kerakmi? Havola yoniga vaqtni yozing: <code>1:30-2:00</code>\n\n<blockquote expandable><b>Ishlamayaptimi?</b>\n• Yopiq akkaunt yoki o'chirilgan post — yuklab bo'lmaydi\n• TikTok O'zbekistonda ishlamasligi mumkin\n• Juda katta fayl bo'lsa pastroq sifatni tanlang</blockquote>\n\n<b>Guruhda:</b> havolani shunchaki tashlang — <code>/dl</code> shart emas\n\nQo'llab-quvvatlanadi: {platforms}"
         ),
         "help.privacy": '🔒 <a href="{url}">Maxfiylik siyosati</a>',
         "help.terms": '📄 <a href="{url}">Foydalanish shartlari</a>',
         "group.dl_usage": (
-            "Guruhda havolani shunday yuboring:\n\n<code>/dl https://youtu.be/…</code>"
+            "Guruhda havolani shunday yuboring:\n\n"
+            "<code>/dl https://youtu.be/…</code>\n"
+            "<code>/dl texno__bazzar</code>"
         ),
         "group.daily_limit": (
             "⏲️ Bu guruhda bugungi yuklash chegarasi tugadi. "
@@ -499,11 +501,15 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Загрузчик видео и музыки. Без водяных знаков, до 2 ГБ, с выбором качества. YouTube, Instagram и другие."
         ),
         "help.text": (
-            "<b>Пришлите ссылку — и всё.</b>\nВыберите качество, я загружу.\n\n<b>Полезно знать</b>\n• Файлы до 2 ГБ\n• Качество: от 360p до 1080p или только звук\n• Карусель Instagram приходит целиком — все фото и видео\n• Из плейлиста придут первые 10 элементов\n• Уже загруженный файл в следующий раз приходит мгновенно\n• Ссылка работает и внутри текста, и в пересланном посте\n• Нужен фрагмент? Укажите время рядом со ссылкой: <code>1:30-2:00</code>\n\n<blockquote expandable><b>Не работает?</b>\n• Закрытый аккаунт или удалённый пост — скачать нельзя\n• TikTok в Узбекистане может не работать\n• Если файл слишком большой — выберите качество ниже</blockquote>\n\n<b>В группе:</b> просто отправьте ссылку — <code>/dl</code> не нужен\n\nПоддерживаются: {platforms}"
+            "<b>Пришлите ссылку — и всё.</b>\nВыберите качество, я загружу.\n\n<b>Полезно знать</b>\n• Файлы до 2 ГБ\n• Качество: от 360p до 1080p или только звук\n• Карусель Instagram приходит целиком — все фото и видео\n• Аватар Instagram: <code>texno__bazzar</code> или <code>@username</code>\n• Поделиться: <code>https://t.me/{bot}?start=ig-texno__bazzar</code>\n• Из плейлиста придут первые 10 элементов\n• Уже загруженный файл в следующий раз приходит мгновенно\n• Ссылка работает и внутри текста, и в пересланном посте\n• Нужен фрагмент? Укажите время рядом со ссылкой: <code>1:30-2:00</code>\n\n<blockquote expandable><b>Не работает?</b>\n• Закрытый аккаунт или удалённый пост — скачать нельзя\n• TikTok в Узбекистане может не работать\n• Если файл слишком большой — выберите качество ниже</blockquote>\n\n<b>В группе:</b> просто отправьте ссылку — <code>/dl</code> не нужен\n\nПоддерживаются: {platforms}"
         ),
         "help.privacy": '🔒 <a href="{url}">Политика конфиденциальности</a>',
         "help.terms": '📄 <a href="{url}">Условия использования</a>',
-        "group.dl_usage": ("В группе отправьте так:\n\n<code>/dl https://youtu.be/…</code>"),
+        "group.dl_usage": (
+            "В группе отправьте так:\n\n"
+            "<code>/dl https://youtu.be/…</code>\n"
+            "<code>/dl texno__bazzar</code>"
+        ),
         "group.daily_limit": (
             "⏲️ В этой группе дневной лимит загрузок исчерпан. "
             "Напишите мне в личные сообщения — там действует ваш собственный лимит."
@@ -791,11 +797,15 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
             "Video and music downloader. No watermarks, up to 2 GB, with quality choice. YouTube, Instagram and more."
         ),
         "help.text": (
-            "<b>Send a link — that's it.</b>\nYou pick the quality, I do the rest.\n\n<b>Worth knowing</b>\n• Files up to 2 GB\n• Quality: 360p to 1080p, or audio only\n• Instagram carousels arrive whole — every photo and video\n• A playlist gives you its first 10 items\n• Anything downloaded once comes back instantly next time\n• Links work inside a sentence and in forwarded posts\n• Need a clip? Put the time next to the link: <code>1:30-2:00</code>\n\n<blockquote expandable><b>Not working?</b>\n• Private accounts and deleted posts cannot be fetched\n• TikTok may not work in Uzbekistan\n• If a file is too large, pick a lower quality</blockquote>\n\n<b>In groups:</b> just drop the link — no <code>/dl</code> needed\n\nSupported: {platforms}"
+            "<b>Send a link — that's it.</b>\nYou pick the quality, I do the rest.\n\n<b>Worth knowing</b>\n• Files up to 2 GB\n• Quality: 360p to 1080p, or audio only\n• Instagram carousels arrive whole — every photo and video\n• Instagram profile photo: <code>texno__bazzar</code> or <code>@username</code>\n• Share: <code>https://t.me/{bot}?start=ig-texno__bazzar</code>\n• A playlist gives you its first 10 items\n• Anything downloaded once comes back instantly next time\n• Links work inside a sentence and in forwarded posts\n• Need a clip? Put the time next to the link: <code>1:30-2:00</code>\n\n<blockquote expandable><b>Not working?</b>\n• Private accounts and deleted posts cannot be fetched\n• TikTok may not work in Uzbekistan\n• If a file is too large, pick a lower quality</blockquote>\n\n<b>In groups:</b> just drop the link — no <code>/dl</code> needed\n\nSupported: {platforms}"
         ),
         "help.privacy": '🔒 <a href="{url}">Privacy policy</a>',
         "help.terms": '📄 <a href="{url}">Terms of service</a>',
-        "group.dl_usage": ("In a group, send:\n\n<code>/dl https://youtu.be/…</code>"),
+        "group.dl_usage": (
+            "In a group, send:\n\n"
+            "<code>/dl https://youtu.be/…</code>\n"
+            "<code>/dl texno__bazzar</code>"
+        ),
         "group.daily_limit": (
             "⏲️ This group has reached today's download limit. "
             "Message me privately — your own limit applies there."
@@ -1060,10 +1070,14 @@ CATALOG: Final[dict[str, dict[str, str]]] = {
         "cmd.pro": "PRO — бе каналҳо ва бе реклама",
         "profile.description": "Аз шабакаҳои иҷтимоӣ видео ва мусиқиро боргирӣ мекунад.\n\n✔️ Бе аломати об, дар сифати аслӣ\n✔️ Файл то 2 ГБ\n✔️ Сифатро худатон интихоб мекунед — аз 360p то 1080p ё танҳо аудио\n✔️ Карусели Instagram пурра: ҳамаи сурат ва видеоҳо\n✔️ Боргирикардаҳо дар таърих мемонанд, боргирии дубора ройгон\n\nYouTube · Instagram · Facebook · X · VK · Pinterest\n\nПайвандро партоед — тамом.",
         "profile.short_description": "Боргири видео ва мусиқӣ. Бе аломати об, то 2 ГБ, бо интихоби сифат. YouTube, Instagram ва дигарҳо.",
-        "help.text": "<b>Пайвандро фиристед — тамом.</b>\nСифатро интихоб мекунед, ман боргирӣ мекунам.\n\n<b>Донистанаш фоидаовар</b>\n• Файл то 2 ГБ фиристода мешавад\n• Сифат: аз 360p то 1080p ё танҳо аудио\n• Карусели Instagram пурра меояд — ҳамаи сурат ва видеоҳо\n• Аз плейлист 10 унсури аввал меояд\n• Файли як бор боргиришуда дафъаи дигар фавран меояд\n• Пайванд дар дохили ҷумла бошад ҳам, дар пости форвардшуда бошад ҳам кор мекунад\n• Порча лозим аст? Вақтро дар паҳлӯи пайванд нависед: <code>1:30-2:00</code>\n\n<blockquote expandable><b>Кор намекунад?</b>\n• Ҳисоби пӯшида ё пости несткардашуда — боргирӣ кардан мумкин нест\n• TikTok дар Ӯзбекистон метавонад кор накунад\n• Агар файл хеле калон бошад, сифати пасттарро интихоб кунед</blockquote>\n\n<b>Дар гурӯҳ:</b> танҳо истинодро фиристед — <code>/dl</code> лозим нест\n\nДастгирӣ мешавад: {platforms}",
+        "help.text": "<b>Пайвандро фиристед — тамом.</b>\nСифатро интихоб мекунед, ман боргирӣ мекунам.\n\n<b>Донистанаш фоидаовар</b>\n• Файл то 2 ГБ фиристода мешавад\n• Сифат: аз 360p то 1080p ё танҳо аудио\n• Карусели Instagram пурра меояд — ҳамаи сурат ва видеоҳо\n• Сурати профили Instagram: <code>texno__bazzar</code> ё <code>@username</code>\n• Мубодила: <code>https://t.me/{bot}?start=ig-texno__bazzar</code>\n• Аз плейлист 10 унсури аввал меояд\n• Файли як бор боргиришуда дафъаи дигар фавран меояд\n• Пайванд дар дохили ҷумла бошад ҳам, дар пости форвардшуда бошад ҳам кор мекунад\n• Порча лозим аст? Вақтро дар паҳлӯи пайванд нависед: <code>1:30-2:00</code>\n\n<blockquote expandable><b>Кор намекунад?</b>\n• Ҳисоби пӯшида ё пости несткардашуда — боргирӣ кардан мумкин нест\n• TikTok дар Ӯзбекистон метавонад кор накунад\n• Агар файл хеле калон бошад, сифати пасттарро интихоб кунед</blockquote>\n\n<b>Дар гурӯҳ:</b> танҳо истинодро фиристед — <code>/dl</code> лозим нест\n\nДастгирӣ мешавад: {platforms}",
         "help.privacy": '🔒 <a href="{url}">Сиёсати махфият</a>',
         "help.terms": '📄 <a href="{url}">Шартҳои истифода</a>',
-        "group.dl_usage": "Дар гурӯҳ пайвандро чунин фиристед:\n\n<code>/dl https://youtu.be/…</code>",
+        "group.dl_usage": (
+            "Дар гурӯҳ пайвандро чунин фиристед:\n\n"
+            "<code>/dl https://youtu.be/…</code>\n"
+            "<code>/dl texno__bazzar</code>"
+        ),
         "group.daily_limit": (
             "⏲️ Дар ин гурӯҳ маҳдудияти имрӯзаи боргирӣ ба охир расид. "
             "Ба ман дар чати шахсӣ нависед — дар он ҷо маҳдудияти шумо амал мекунад."

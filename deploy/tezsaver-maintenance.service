@@ -9,7 +9,7 @@ OnFailure=tezsaver-alert.service
 [Service]
 Type=oneshot
 User=nsn
-WorkingDirectory=/home/nsn/Telegram/tezsaver
+WorkingDirectory=/media/nsn/Shared/Linux/Telegram/tezsaver
 Environment=HOME=/home/nsn
-ExecStart=/home/nsn/Telegram/tezsaver/.venv/bin/python -m app.maintenance
+ExecStart=/home/nsn/.local/share/tezsaver/venv/bin/python -m app.maintenance
 NoNewPrivileges=true

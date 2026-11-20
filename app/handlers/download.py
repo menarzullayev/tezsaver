@@ -136,12 +136,42 @@ async def handle_dl_command(
     payload = (command.args or "").strip()
     urls = url_parser.find_urls(payload) if payload else []
     if not urls:
-        await message.answer(t("group.dl_usage"), parse_mode="HTML")
-        return
+        handle = url_parser.instagram_handle(payload) if payload else None
+        if handle is None:
+            await message.answer(t("group.dl_usage"), parse_mode="HTML")
+            return
+        urls = [f"https://www.instagram.com/{handle}/"]
     for url in urls:
         await _process_link(
             message, url, container=container, user=user, is_pro=is_pro, is_admin=is_admin, t=t
         )
+
+
+async def handle_instagram_handle(
+    message: Message,
+    container: Container,
+    user: User,
+    is_pro: bool,
+    is_admin: bool,
+    t: BoundTranslator,
+) -> None:
+    """Shaxsiy chatda yalang Instagram username — HD profil rasmi.
+
+    Guruhda yoqilmaydi: `foo_bar` odatdagi suhbatda ham uchraydi va har
+    xabar Instagram so'roviga aylanardi. Guruhda `/dl texno__bazzar`.
+    """
+    handle = url_parser.instagram_handle((message.text or "").strip())
+    if handle is None:
+        return
+    await _process_link(
+        message,
+        f"https://www.instagram.com/{handle}/",
+        container=container,
+        user=user,
+        is_pro=is_pro,
+        is_admin=is_admin,
+        t=t,
+    )
 
 
 def _pending_span(pending: PendingRequest) -> TimeRange | None:
@@ -2040,6 +2070,14 @@ def build_router() -> Router:
         handle_link,
         F.text.regexp(link, mode=RegexpMode.SEARCH)
         | F.caption.regexp(link, mode=RegexpMode.SEARCH),
+    )
+    # Yalang username: `texno__bazzar` yoki `@user`. Filtr kengroq —
+    # `salom` ham tushadi, lekin handler `instagram_handle` rad etsa jim.
+    # Faqat shaxsiy chat: guruhda bu so'zlar suhbatning o'zi.
+    router.message.register(
+        handle_instagram_handle,
+        F.chat.type == ChatType.PRIVATE,
+        F.text.regexp(r"^@?[A-Za-z0-9_](?:[A-Za-z0-9._]{0,28}[A-Za-z0-9_])?$"),
     )
     router.message.register(
         log_unhandled_link,

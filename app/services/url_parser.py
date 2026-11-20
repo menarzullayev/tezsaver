@@ -177,6 +177,17 @@ def parse(url: str) -> ParsedUrl:
     if _CONTROL_CHARS.search(candidate):
         raise UnsupportedUrlError("havolada boshqaruv belgilari bor", url=url)
 
+    # Yalang Instagram username: `texno__bazzar` yoki `@user.name`.
+    # Bu `https://texno__bazzar` kabi soxta hostga aylanmasin.
+    if handle := instagram_handle(candidate):
+        return _build(
+            "instagram",
+            handle.replace(".", "-"),
+            url,
+            cacheable=False,
+            kind="avatar",
+        )
+
     if "://" not in candidate:
         candidate = f"https://{candidate}"
 
@@ -191,6 +202,17 @@ def parse(url: str) -> ParsedUrl:
     path = parsed.path.rstrip("/") or "/"
     query = parse_qs(parsed.query)
     start_s = _start_seconds(parsed)
+
+    if host in ("t.me", "telegram.me"):
+        start = (query.get("start") or [""])[0]
+        if handle := instagram_deeplink(start):
+            return _build(
+                "instagram",
+                handle.replace(".", "-"),
+                f"https://www.instagram.com/{handle}/",
+                cacheable=False,
+                kind="avatar",
+            )
 
     for platform, hosts, patterns in _RULES:
         if host not in {_normalize_host(h) for h in hosts}:
@@ -258,6 +280,74 @@ _IG_RESERVED = frozenset(
         "help",
         "archive",
         "directory",
+        "login",
+        "logout",
+        "create",
+        "share",
+        "studio",
+        "ads",
+        "business",
+        "creator",
+        "download",
+        "signup",
+        "register",
+        "live",
+        "shop",
+        "checkout",
+        "location",
+        "music",
+        "igtv",
+        "tags",
+        "badges",
+    }
+)
+
+#: `config_file.json` kabi fayl nomlari Instagram username emas.
+#: `.in` kabi TLD bu yerda yo'q — `collabwithcreator.in` haqiqiy username.
+_IG_FILE_SUFFIXES = frozenset(
+    {
+        "json",
+        "txt",
+        "py",
+        "jpg",
+        "jpeg",
+        "png",
+        "gif",
+        "webp",
+        "svg",
+        "mp4",
+        "mov",
+        "mp3",
+        "wav",
+        "pdf",
+        "zip",
+        "rar",
+        "7z",
+        "log",
+        "csv",
+        "xml",
+        "html",
+        "htm",
+        "js",
+        "ts",
+        "css",
+        "yml",
+        "yaml",
+        "md",
+        "ini",
+        "env",
+        "sh",
+        "exe",
+        "apk",
+        "sql",
+        "db",
+        "bak",
+        "tmp",
+        "conf",
+        "doc",
+        "docx",
+        "xls",
+        "xlsx",
     }
 )
 
@@ -268,6 +358,95 @@ def _ig_profile(path: str) -> str | None:
     if match is None or match.group("user").lower() in _IG_RESERVED:
         return None
     return match.group("user")
+
+
+def instagram_handle(text: str) -> str | None:
+    """Xabar butunligicha Instagram username bo'lsa uni qaytaradi.
+
+    Qabul:
+    * `@username` — Instagram qoidasidagi har qanday yaroqli nom
+    * `texno__bazzar` — `@` yo'q, lekin `_` bor (oddiy so'zlar `salom`
+      kabi Instagram so'roviga aylanmasin)
+
+    Rad:
+    * bo'shliq, `/`, `://` (havola boshqa yo'ldan o'tadi)
+    * boshida/oxirida `.`, ketma-ket `..`
+    * Instagram'ning o'z sahifalari (`explore`, `reels`, …)
+    """
+    raw = (text or "").strip()
+    if not raw or any(ch.isspace() for ch in raw):
+        return None
+    if "/" in raw or "://" in raw:
+        return None
+    tagged = raw.startswith("@")
+    candidate = raw[1:] if tagged else raw
+    if not _IG_HANDLE_BODY.fullmatch(candidate):
+        return None
+    if candidate.startswith(".") or candidate.endswith(".") or ".." in candidate:
+        return None
+    if candidate.lower() in _IG_RESERVED:
+        return None
+    if not any(ch.isalnum() for ch in candidate):
+        return None
+    _stem, dot, suffix = candidate.rpartition(".")
+    if dot and suffix.lower() in _IG_FILE_SUFFIXES:
+        return None
+    if not tagged and "_" not in candidate:
+        return None
+    return candidate
+
+
+#: Instagram username tanasi: 1-30 belgi, harf/raqam/`.`/`_`.
+_IG_HANDLE_BODY = re.compile(r"^[A-Za-z0-9._]{1,30}$")
+#: Telegram `?start=` faqat `A-Za-z0-9_-` (64 belgi). Instagram `.` ni
+#: qabul qiladi, `-` ni esa yo'q — shuning uchun `.` -> `--`.
+#: `https://t.me/Bot?instagram/user` Telegram'da ISHLAMAYDI (noma'lum
+#: query, `/` taqiqlangan). Kanonik: `?start=ig-texno__bazzar`.
+_IG_DEEPLINK_PREFIXES = ("instagram-", "ig-")
+_IG_DEEPLINK_SLASH = re.compile(r"^(?:instagram|ig)/(.+)$", re.IGNORECASE)
+
+
+def encode_instagram_deeplink(username: str) -> str | None:
+    """`?start=` payload: `ig-texno__bazzar`. Yaroqsiz nom — `None`."""
+    handle = instagram_handle("@" + (username or "").lstrip("@"))
+    if handle is None:
+        return None
+    return "ig-" + handle.replace(".", "--")
+
+
+def instagram_start_url(bot_username: str, username: str) -> str | None:
+    """Ulashish havolasi: `https://t.me/Bot?start=ig-texno__bazzar`."""
+    payload = encode_instagram_deeplink(username)
+    bot = (bot_username or "").lstrip("@")
+    if payload is None or not bot:
+        return None
+    return f"https://t.me/{bot}?start={payload}"
+
+
+def instagram_deeplink(payload: str | None) -> str | None:
+    """`/start` argumentidan Instagram username.
+
+    Qabul: `ig-texno__bazzar`, `instagram-texno__bazzar`,
+    `instagram/texno__bazzar` (chatda yozilgan `/start` uchun).
+    `ref_` / `utm_` tegilmaydi.
+    """
+    raw = (payload or "").strip()
+    if not raw:
+        return None
+    body: str | None = None
+    slash = _IG_DEEPLINK_SLASH.match(raw)
+    if slash:
+        body = slash.group(1)
+    else:
+        folded = raw.casefold()
+        for prefix in _IG_DEEPLINK_PREFIXES:
+            if folded.startswith(prefix):
+                body = raw[len(prefix) :]
+                break
+    if not body:
+        return None
+    decoded = body.replace("--", ".").lstrip("@")
+    return instagram_handle("@" + decoded)
 
 
 def instagram_profile(url: str) -> str | None:

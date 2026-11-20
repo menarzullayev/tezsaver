@@ -11,7 +11,7 @@
 # ko'rinmaydi (`docker inspect` da ham chiqmaydi).
 set -euo pipefail
 
-ENV_FILE="${1:-/home/nsn/Telegram/tezsaver/.env}"
+ENV_FILE="${1:-/media/nsn/Shared/Linux/Telegram/tezsaver/.env}"
 NAME=tezsaver-botapi
 PORT=8082
 

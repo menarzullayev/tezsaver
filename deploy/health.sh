@@ -14,7 +14,7 @@
 # cheklangan: har 15 daqiqada bittadan ko'p emas.
 set -uo pipefail
 
-ENV_FILE="${1:-/home/nsn/Telegram/tezsaver/.env}"
+ENV_FILE="${1:-/media/nsn/Shared/Linux/Telegram/tezsaver/.env}"
 
 [ -r "$ENV_FILE" ] || { echo "env fayli o'qilmadi: $ENV_FILE" >&2; exit 1; }
 
@@ -133,7 +133,7 @@ fi
 # --- Diskda joy ---
 # Bot yuklashni diskka yozadi. Disk to'lsa yuklash ham, MySQL ham yiqiladi,
 # lekin jarayon tirik qolaveradi.
-FREE_MB="$(df -Pm /home/nsn/Telegram/tezsaver | awk 'NR==2 {print $4}')"
+FREE_MB="$(df -Pm /media/nsn/Shared/Linux/Telegram/tezsaver | awk 'NR==2 {print $4}')"
 if [ "${FREE_MB:-0}" -lt 2000 ]; then
     FAILURES+=("Diskda atigi ${FREE_MB} MB bo'sh joy qoldi")
 fi

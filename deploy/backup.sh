@@ -6,7 +6,7 @@
 # beriladi — buyruq qatorida bermaymiz, chunki u `ps` da hammaga ko'rinadi.
 set -euo pipefail
 
-ENV_FILE="${1:-/home/nsn/Telegram/tezsaver/.env}"
+ENV_FILE="${1:-/media/nsn/Shared/Linux/Telegram/tezsaver/.env}"
 DEST_DIR="${2:-/home/nsn/backups/tezsaver}"
 KEEP_DAYS="${3:-7}"
 

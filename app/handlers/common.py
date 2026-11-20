@@ -20,6 +20,7 @@ from app.keyboards.common import (
     start_keyboard,
 )
 from app.models.user import User
+from app.services import url_parser
 from app.services.start_screen import platform_labels, start_greeting_kwargs
 
 #: `/start ref_123456` — taklif havolasi.
@@ -99,6 +100,22 @@ async def handle_start(
     """Botni ishga tushirish. Til tanlanmagan bo'lsa avval shuni so'raydi."""
     await _claim_referral(container, user, command.args)
     await _claim_utm(container, user, command.args)
+
+    handle = url_parser.instagram_deeplink(command.args)
+    if handle is not None:
+        # Til so'rovi va salomni yutib yubormaslik: odam avatar uchun kelgan.
+        from app.handlers.download import _process_link
+
+        await _process_link(
+            message,
+            f"https://www.instagram.com/{handle}/",
+            container=container,
+            user=user,
+            is_pro=is_pro,
+            is_admin=is_admin,
+            t=t,
+        )
+        return
 
     if user.language is None:
         languages = await container.translator.available()
@@ -180,7 +197,11 @@ async def _help_text(container: Container, t: BoundTranslator) -> str:
     Ikonkali ro'yxat so'raladi, ya'ni xabar `parse_mode="HTML"` bilan
     yuborilishi shart.
     """
-    text = t("help.text", platforms=await platform_labels(container, icons=True))
+    text = t(
+        "help.text",
+        platforms=await platform_labels(container, icons=True),
+        bot=html.escape(container.bootstrap.BOT_USERNAME, quote=True),
+    )
 
     # Sozlanmagan havola qator sifatida ham qo'shilmaydi — ishlamaydigan
     # havolani ko'rsatgandan ko'ra ko'rsatmagan yaxshi. Ikkalasi bir blokda,

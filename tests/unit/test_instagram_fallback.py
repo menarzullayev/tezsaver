@@ -25,7 +25,14 @@ from app.core.errors import (
     MediaNotFoundError,
     PlatformRateLimitError,
 )
-from app.services.extractor import Extractor, _avatar_url, _instagram_ies
+from app.services.extractor import (
+    Extractor,
+    _avatar_url,
+    _avatar_width,
+    _instagram_ies,
+    _instagram_search_id,
+    _instagram_user_id,
+)
 from app.services.settings_service import SettingsService
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
@@ -234,6 +241,281 @@ class TestAvatarUrl:
         """Manzil javobdan keladi — `file://` mahalliy faylni o'qitardi."""
         assert _avatar_url({"profile_pic_url_hd": "file:///etc/passwd"}) is None
         assert _avatar_url(None) is None
+
+    def test_user_info_1080_beats_web_hd(self) -> None:
+        """web_profile_info `profile_pic_url_hd` ko'pincha 320px."""
+        user = {
+            "profile_pic_url_hd": "https://cdn/320.jpg",
+            "hd_profile_pic_url_info": {
+                "url": "https://cdn/1080.jpg",
+                "width": 1080,
+                "height": 1080,
+            },
+        }
+        assert _avatar_url(user) == "https://cdn/1080.jpg"
+
+    def test_versions_pick_the_widest(self) -> None:
+        user = {
+            "hd_profile_pic_versions": [
+                {"url": "https://cdn/150.jpg", "width": 150},
+                {"url": "https://cdn/720.jpg", "width": 720},
+            ]
+        }
+        assert _avatar_url(user) == "https://cdn/720.jpg"
+
+    def test_known_width_comes_from_user_info(self) -> None:
+        assert _avatar_width({"hd_profile_pic_url_info": {"width": 1080}}) == 1080
+        assert _avatar_width(None) == 0
+        assert _avatar_width({"hd_profile_pic_versions": [{"width": 150}, {"width": 320}]}) == 320
+
+    def test_numeric_user_id_is_read(self) -> None:
+        assert _instagram_user_id({"id": "77773895419"}) == "77773895419"
+        assert _instagram_user_id({"pk": 99}) == "99"
+        assert _instagram_user_id({"id": "abc"}) is None
+        assert _instagram_user_id(None) is None
+
+    def test_search_picks_the_exact_username(self) -> None:
+        payload = {
+            "users": [
+                {"user": {"username": "texno_bazzar", "pk": "1"}},
+                {"user": {"username": "texno__bazzar", "pk": "77773895419"}},
+            ]
+        }
+        assert _instagram_search_id(payload, "texno__bazzar") == "77773895419"
+        assert _instagram_search_id(payload, "TEXNO__BAZZAR") == "77773895419"
+        assert _instagram_search_id(payload, "yoq") is None
+        assert _instagram_search_id({"users": []}, "texno__bazzar") is None
+
+
+class TestHdAvatarUser:
+    """web_profile_info 320px bersa, `users/info` dan 1080 so'raladi."""
+
+    async def test_wide_enough_picture_skips_the_second_request(self, extractor: Extractor) -> None:
+        user = {
+            "id": "42",
+            "hd_profile_pic_url_info": {
+                "url": "https://cdn.example/1080.jpg",
+                "width": 1080,
+            },
+        }
+        assert await extractor._hd_avatar_user(user, {"quiet": True}, url="https://ig/x") is user
+
+    async def test_missing_id_skips_the_second_request(self, extractor: Extractor) -> None:
+        user = {"profile_pic_url_hd": "https://cdn.example/320.jpg"}
+        assert await extractor._hd_avatar_user(user, {"quiet": True}, url="https://ig/x") is user
+
+    async def test_narrow_picture_is_upgraded_from_user_info(
+        self, extractor: Extractor, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import app.services.extractor as extmod
+
+        async def info(request: web.Request) -> web.Response:
+            return web.json_response(
+                {
+                    "user": {
+                        "id": request.match_info["uid"],
+                        "hd_profile_pic_url_info": {
+                            "url": "https://cdn.example/1080.jpg",
+                            "width": 1080,
+                            "height": 1080,
+                        },
+                    }
+                }
+            )
+
+        app = web.Application()
+        app.router.add_get("/users/{uid}/info/", info)
+        server = TestServer(app)
+        await server.start_server()
+        try:
+            monkeypatch.setattr(
+                extmod,
+                "_IG_USER_INFO_API",
+                str(server.make_url("/users/PLACEHOLDER/info/")).replace("PLACEHOLDER", "{}"),
+            )
+            user = {"id": "42", "profile_pic_url_hd": "https://cdn.example/320.jpg"}
+            upgraded = await extractor._hd_avatar_user(
+                user, {"quiet": True}, url="https://instagram.com/x/"
+            )
+        finally:
+            await server.close()
+        assert _avatar_url(upgraded) == "https://cdn.example/1080.jpg"
+
+    async def test_failed_upgrade_keeps_the_small_picture(
+        self, extractor: Extractor, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import app.services.extractor as extmod
+
+        async def missing(_: web.Request) -> web.Response:
+            return web.json_response({"status": "fail"}, status=404)
+
+        app = web.Application()
+        app.router.add_get("/users/{uid}/info/", missing)
+        server = TestServer(app)
+        await server.start_server()
+        try:
+            monkeypatch.setattr(
+                extmod,
+                "_IG_USER_INFO_API",
+                str(server.make_url("/users/PLACEHOLDER/info/")).replace("PLACEHOLDER", "{}"),
+            )
+            user = {"id": "42", "profile_pic_url_hd": "https://cdn.example/320.jpg"}
+            kept = await extractor._hd_avatar_user(
+                user, {"quiet": True}, url="https://instagram.com/x/"
+            )
+        finally:
+            await server.close()
+        assert kept is user
+
+
+class TestIgAvatarUser:
+    """web_profile_info 429 — topsearch + www users/info burner bilan."""
+
+    async def test_rate_limited_profile_uses_search(
+        self,
+        extractor: Extractor,
+        settings_service: SettingsService,
+        redis_client: Redis,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        import app.services.extractor as extmod
+
+        await _burner(settings_service, tmp_path, "BURNER")
+        seen: list[str] = []
+
+        async def profile(_: web.Request) -> web.Response:
+            seen.append("profile")
+            return web.json_response(
+                {"message": "Please wait a few minutes before you try again."}, status=429
+            )
+
+        async def search(request: web.Request) -> web.Response:
+            seen.append("search:" + request.cookies.get("sessionid", ""))
+            return web.json_response(
+                {"users": [{"user": {"username": "texno__bazzar", "pk": "42"}}]}
+            )
+
+        async def info(request: web.Request) -> web.Response:
+            seen.append("info:" + request.match_info["uid"])
+            return web.json_response(
+                {
+                    "user": {
+                        "username": "texno__bazzar",
+                        "id": request.match_info["uid"],
+                        "hd_profile_pic_url_info": {
+                            "url": "https://cdn.example/1080.jpg",
+                            "width": 1080,
+                            "height": 1080,
+                        },
+                    }
+                }
+            )
+
+        app = web.Application()
+        app.router.add_get("/profile", profile)
+        app.router.add_get("/search", search)
+        app.router.add_get("/users/{uid}/info/", info)
+        server = TestServer(app)
+        await server.start_server()
+        try:
+            monkeypatch.setattr(
+                extmod, "_IG_PROFILE_API", str(server.make_url("/profile")) + "?username={}"
+            )
+            monkeypatch.setattr(
+                extmod, "_IG_SEARCH_API", str(server.make_url("/search")) + "?query={}"
+            )
+            monkeypatch.setattr(
+                extmod,
+                "_IG_USER_INFO_API",
+                str(server.make_url("/users/PLACEHOLDER/info/")).replace("PLACEHOLDER", "{}"),
+            )
+            user = await extractor._ig_avatar_user(
+                "texno__bazzar", {"quiet": True}, url="https://instagram.com/texno__bazzar/"
+            )
+        finally:
+            await server.close()
+        assert _avatar_url(user) == "https://cdn.example/1080.jpg"
+        assert seen == ["profile", "search:BURNER", "info:42"]
+        assert await _events(redis_client, "anon_rate_limit", "burner_ok") == {
+            "anon_rate_limit": 1,
+            "burner_ok": 1,
+        }
+
+    async def test_without_cookies_the_rate_limit_stands(
+        self, extractor: Extractor, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import app.services.extractor as extmod
+
+        seen: list[str] = []
+
+        async def profile(_: web.Request) -> web.Response:
+            seen.append("profile")
+            return web.json_response(
+                {"message": "Please wait a few minutes before you try again."}, status=429
+            )
+
+        async def search(_: web.Request) -> web.Response:
+            seen.append("search")
+            return web.json_response({"users": []})
+
+        app = web.Application()
+        app.router.add_get("/profile", profile)
+        app.router.add_get("/search", search)
+        server = TestServer(app)
+        await server.start_server()
+        try:
+            monkeypatch.setattr(
+                extmod, "_IG_PROFILE_API", str(server.make_url("/profile")) + "?username={}"
+            )
+            monkeypatch.setattr(
+                extmod, "_IG_SEARCH_API", str(server.make_url("/search")) + "?query={}"
+            )
+            with pytest.raises(PlatformRateLimitError):
+                await extractor._ig_avatar_user(
+                    "texno__bazzar", {"quiet": True}, url="https://instagram.com/x/"
+                )
+        finally:
+            await server.close()
+        assert seen == ["profile"]
+
+    async def test_empty_search_keeps_the_rate_limit(
+        self,
+        extractor: Extractor,
+        settings_service: SettingsService,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        import app.services.extractor as extmod
+
+        await _burner(settings_service, tmp_path, "BURNER")
+
+        async def profile(_: web.Request) -> web.Response:
+            return web.json_response(
+                {"message": "Please wait a few minutes before you try again."}, status=429
+            )
+
+        async def search(_: web.Request) -> web.Response:
+            return web.json_response({"users": []})
+
+        app = web.Application()
+        app.router.add_get("/profile", profile)
+        app.router.add_get("/search", search)
+        server = TestServer(app)
+        await server.start_server()
+        try:
+            monkeypatch.setattr(
+                extmod, "_IG_PROFILE_API", str(server.make_url("/profile")) + "?username={}"
+            )
+            monkeypatch.setattr(
+                extmod, "_IG_SEARCH_API", str(server.make_url("/search")) + "?query={}"
+            )
+            with pytest.raises(PlatformRateLimitError):
+                await extractor._ig_avatar_user(
+                    "texno__bazzar", {"quiet": True}, url="https://instagram.com/x/"
+                )
+        finally:
+            await server.close()
 
 
 class TestPatchedExtractors:

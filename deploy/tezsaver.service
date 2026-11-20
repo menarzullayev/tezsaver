@@ -9,9 +9,9 @@ OnFailure=tezsaver-alert.service
 [Service]
 Type=simple
 User=nsn
-WorkingDirectory=/home/nsn/Telegram/tezsaver
+WorkingDirectory=/media/nsn/Shared/Linux/Telegram/tezsaver
 Environment=HOME=/home/nsn
-ExecStart=/home/nsn/Telegram/tezsaver/.venv/bin/python -u -m app.main
+ExecStart=/home/nsn/.local/share/tezsaver/venv/bin/python -u -m app.main
 Restart=always
 RestartSec=10
 NoNewPrivileges=true
