@@ -1,6 +1,6 @@
 # Core Telegram Bot Library and Asynchronous Framework
 # aiogram: Telegram Bot API bilan asinxron ishlash uchun asosiy kutubxona.
-aiogram==3.31.0
+aiogram==3.34.0
 
 # Database and ORM
 # SQLAlchemy: Ma'lumotlar bazasi bilan ishlash uchun ORM (Object Relational Mapper).
