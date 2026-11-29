@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.15"]
 
     # Redis konteyneri ko'tarilmaydi: nsn-pc da `tezsaver-redis` doimiy
     # ishlab turibdi va 6399 ni band qilgan. Testlar 15-bazani oladi
@@ -84,7 +84,7 @@ jobs:
       # va vaqt bekorga ketadi. `-n 4` bilan testlar parallel ketadi, har
       # ishchi o'z Redis bazasini oladi (`tests/conftest.py`).
       - name: Testlar (tez, qamrov bilan)
-        if: matrix.python-version == '3.12'
+        if: matrix.python-version == '3.15'
         # `sysmon` — Python 3.12 dagi `sys.monitoring` asosidagi qamrov;
         # eski trace usulidan tezroq va natija bir xil.
         env:
@@ -96,7 +96,7 @@ jobs:
         run: pytest -q -n 4 --cov=app --cov-report=term-missing --cov-fail-under=85
 
       - name: Testlar (tez)
-        if: matrix.python-version != '3.12'
+        if: matrix.python-version != '3.15'
         run: pytest -q -n 4
 
       - name: Smoke tekshiruvi
@@ -130,7 +130,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
           cache: pip
           cache-dependency-path: |
             requirements.txt
