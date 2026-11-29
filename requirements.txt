@@ -5,6 +5,7 @@ aiogram==3.34.0
 # Database and ORM
 # SQLAlchemy: Ma'lumotlar bazasi bilan ishlash uchun ORM (Object Relational Mapper).
 # aiomysql: MySQL bilan asinxron ishlash uchun (bot runtime'i shuni ishlatadi).
+# PyMySQL 1.2.0 da qoladi: 1.2.3+ aiomysql 0.3.2 chaqiradigan funksiyani olib tashlagan
 # PyMySQL: Alembic migratsiyalari uchun sinxron drayver. Sof Python'da yozilgan,
 #   shuning uchun `mysqlclient` dan farqli o'laroq C kompilyator yoki MySQL
 #   header fayllarini talab qilmaydi (CI va konteynerlarda muammosiz o'rnatiladi).
@@ -14,7 +15,7 @@ SQLAlchemy==2.1.9
 # greenlet: SQLAlchemy async ishlashi uchun shart (runtime).
 greenlet==3.5.6
 aiomysql==0.3.2
-PyMySQL==1.2.4
+PyMySQL==1.2.0
 cryptography==50.0.2
 alembic==1.20.1
 
