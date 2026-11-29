@@ -1026,9 +1026,7 @@ class Extractor:
             authors=(username,),
         )
 
-    async def _ig_avatar_user(
-        self, username: str, options: dict[str, Any], *, url: str
-    ) -> Any:
+    async def _ig_avatar_user(self, username: str, options: dict[str, Any], *, url: str) -> Any:
         """Avval `web_profile_info`; 429/401 bo'lsa topsearch + users/info."""
         try:
             payload = await asyncio.to_thread(
