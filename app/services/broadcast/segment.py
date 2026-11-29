@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, TypeVar
+from typing import TypeVar
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -91,7 +91,7 @@ class Segment:
 
 def audience_stmt(
     segment: Segment, *, include_pro: bool = False, now: datetime | None = None
-) -> Select[Any]:
+) -> Select[int, int, User]:
     """Segment bo'yicha tanlov — sanash uchun ham, o'qish uchun ham bir manba."""
     moment = now or datetime.now(UTC)
     stmt = select(User.id, User.tg_id, User).select_from(User)

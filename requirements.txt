@@ -10,13 +10,13 @@ aiogram==3.34.0
 #   header fayllarini talab qilmaydi (CI va konteynerlarda muammosiz o'rnatiladi).
 # cryptography: MySQL 8 ning standart `caching_sha2_password` autentifikatsiyasi uchun.
 # Alembic: Ma'lumotlar bazasi migratsiyalarini boshqarish uchun.
-SQLAlchemy==2.0.52
+SQLAlchemy==2.1.9
 # greenlet: SQLAlchemy async ishlashi uchun shart (runtime).
 greenlet==3.5.5
 aiomysql==0.3.2
 PyMySQL==1.2.0
 cryptography==50.0.1
-alembic==1.19.1
+alembic==1.20.1
 
 # Media Downloading and Processing
 # yt-dlp: YouTube, Instagram va boshqa platformalardan video/audio yuklash.
@@ -45,7 +45,7 @@ rich==15.0.0
 # redis: FSM saqlash, kesh, limit hisoblagichlari va sozlama invalidatsiyasi.
 # arq: uzoq yuklashlar uchun asinxron navbat (ADR-016). yt-dlp va ffmpeg
 #   handler ichida emas, alohida worker'da bajariladi.
-redis==8.1.0
+redis==8.2.0
 arq==0.25.0
 
 # Asynchronous HTTP Requests

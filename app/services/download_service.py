@@ -602,17 +602,13 @@ class DownloadService:
         keys = {(row.platform, row.media_id) for row in rows}
         async with self._session_factory() as session:
             found = (
-                (
-                    await session.execute(
-                        select(MediaCache.media_id, MediaCache.title).where(
-                            MediaCache.item_index == 0,
-                            tuple_(MediaCache.platform, MediaCache.media_id).in_(keys),
-                        )
+                await session.execute(
+                    select(MediaCache.media_id, MediaCache.title).where(
+                        MediaCache.item_index == 0,
+                        tuple_(MediaCache.platform, MediaCache.media_id).in_(keys),
                     )
                 )
-                .tuples()
-                .all()
-            )
+            ).all()
         return {media_id: title for media_id, title in found if title}
 
     async def history(
