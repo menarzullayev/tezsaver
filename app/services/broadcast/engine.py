@@ -9,11 +9,11 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+import structlog
 from aiogram import Bot
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.types import InlineKeyboardMarkup
-from loguru import logger
 from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -32,6 +32,8 @@ from app.services.broadcast.personalize import build_context, personalize
 from app.services.broadcast.segment import Segment, audience_count, audience_query
 from app.services.limit_service import LimitService
 from app.services.settings_service import SettingsService
+
+logger = structlog.get_logger(__name__)
 
 _DAILY_ADS_KEY = "ads:sent:{user_id}:{day}"
 _WEEKLY_ADS_KEY = "ads:sent_week:{user_id}:{week}"
@@ -117,11 +119,10 @@ class BroadcastEngine:
         if await self._settings.get_bool("ads.allow_paid_broadcast"):
             return rate
         logger.warning(
-            "ads.messages_per_second = {} bepul chegaradan ({}) yuqori, lekin "
-            "ads.allow_paid_broadcast o'chiq — tezlik {} ga tushirildi",
-            rate,
-            FREE_MESSAGES_PER_SECOND,
-            FREE_MESSAGES_PER_SECOND,
+            "broadcast_rate_clamped_paid_disabled",
+            configured_rate=rate,
+            free_limit=FREE_MESSAGES_PER_SECOND,
+            free_limit_2=FREE_MESSAGES_PER_SECOND,
         )
         return FREE_MESSAGES_PER_SECOND
 
@@ -168,7 +169,7 @@ class BroadcastEngine:
     ) -> BroadcastResult:
         """Oddiy matn tarqatish (legacy API)."""
         if not await self._settings.get_bool("ads.enabled"):
-            logger.info("Reklama o'chirilgan — tarqatish bekor qilindi")
+            logger.info("ads_disabled_broadcast_cancelled")
             return BroadcastResult()
 
         campaign = await self._campaigns.create(
@@ -320,12 +321,7 @@ class BroadcastEngine:
             else CampaignStatus.COMPLETED
         )
         await self._finish_campaign(campaign_id, final_status, result)
-        logger.info(
-            "Kampaniya #{}: {}/{} yuborildi",
-            campaign_id,
-            result.sent,
-            result.total,
-        )
+        logger.info("campaign_sent", campaign_id=campaign_id, sent=result.sent, total=result.total)
         return result
 
     async def pause(self, campaign_id: int) -> None:

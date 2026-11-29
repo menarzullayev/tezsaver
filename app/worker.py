@@ -17,16 +17,18 @@ from __future__ import annotations
 
 from typing import Any, ClassVar
 
+import structlog
 from aiogram import Bot
 from arq import cron
 from arq.connections import RedisSettings
-from loguru import logger
 
 from app.config.settings import BootstrapSettings, get_settings
 from app.core.container import QUEUE_NAME, Container, build_container
 from app.core.errors import TezSaverError
 from app.main import make_bot
 from app.services.url_parser import ParsedUrl
+
+logger = structlog.get_logger(__name__)
 
 
 async def broadcast_task(ctx: dict[str, Any], *, campaign_id: int) -> str:
@@ -105,7 +107,7 @@ async def download_task(
         await _edit(bot, chat_id, notice_message_id, t(exc.message_key, **exc.context))
         return f"failed:{exc.message_key}"
     except Exception:
-        logger.exception("Worker'da kutilmagan xatolik: {}", canonical_url)
+        logger.exception("worker_unexpected_error", canonical_url=canonical_url)
         await _edit(bot, chat_id, notice_message_id, t("error.unknown"))
         return "failed:unknown"
 
@@ -132,7 +134,7 @@ async def _edit(bot: Bot, chat_id: int, message_id: int, text: str) -> None:
         try:
             await bot.send_message(chat_id=chat_id, text=text)
         except Exception as exc:  # pragma: no cover — foydalanuvchi botni bloklagan
-            logger.warning("Foydalanuvchiga xabar yetkazilmadi ({}): {}", chat_id, exc)
+            logger.warning("user_notice_failed", chat_id=chat_id, error=str(exc))
 
 
 async def startup(ctx: dict[str, Any]) -> None:
@@ -146,7 +148,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["bot"] = bot
     ctx["container"] = container
     await container.extractor.sweep_temp_files()
-    logger.info("Worker ishga tushdi (muhit: {})", bootstrap.APP_ENV)
+    logger.info("worker_starting", app_env=bootstrap.APP_ENV)
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
@@ -157,7 +159,7 @@ async def shutdown(ctx: dict[str, Any]) -> None:
         await container.aclose()
     if bot is not None:
         await bot.session.close()
-    logger.info("Worker to'xtatildi")
+    logger.info("worker_stopped")
 
 
 class _LazyRedisSettings:

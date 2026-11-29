@@ -11,6 +11,7 @@ bilan darhol ketadi. Kesh bo'sh bo'lsa foydalanuvchi botga yo'naltiriladi.
 
 from __future__ import annotations
 
+import structlog
 from aiogram import Router
 from aiogram.types import (
     InlineQuery,
@@ -19,12 +20,13 @@ from aiogram.types import (
     InlineQueryResultCachedVideo,
     InlineQueryResultsButton,
 )
-from loguru import logger
 
 from app.core.container import Container
 from app.core.errors import TezSaverError
 from app.i18n.translator import BoundTranslator
 from app.services import url_parser
+
+logger = structlog.get_logger(__name__)
 
 __all__ = ["build_router", "handle_inline"]
 
@@ -73,7 +75,7 @@ async def handle_inline(query: InlineQuery, container: Container, t: BoundTransl
         return
 
     await query.answer(results=[result], cache_time=cache_time, is_personal=False)
-    logger.info("Inline: {} / {} berildi", parsed.platform, parsed.media_id)
+    logger.info("inline_result_served", platform=parsed.platform, media_id=parsed.media_id)
 
 
 def _result(

@@ -29,7 +29,7 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from loguru import logger
+import structlog
 
 from app.config.settings import ConfigurationError, get_settings
 from app.core.container import build_container
@@ -40,6 +40,8 @@ from app.services.broadcast.triggers import (
     process_scheduled,
     process_triggers,
 )
+
+logger = structlog.get_logger(__name__)
 
 
 async def run() -> None:
@@ -60,11 +62,11 @@ async def run() -> None:
 
         if scheduled or recurring or api or triggers:
             logger.info(
-                "Kampaniyalar ishga tushdi: rejalashtirilgan={} takroriy={} api={} trigger={}",
-                scheduled,
-                recurring,
-                api,
-                triggers,
+                "campaigns_started",
+                scheduled=scheduled,
+                recurring=recurring,
+                api=api,
+                triggers=triggers,
             )
     finally:
         await container.aclose()

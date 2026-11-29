@@ -6,13 +6,14 @@ qiymatlar qoladi — qolganlari `app.config.registry` da (dinamik).
 
 from __future__ import annotations
 
+import logging
 import subprocess
 import sys
 from pathlib import Path
 from typing import ClassVar
 
 import pytest
-from loguru import logger
+import structlog
 from pydantic import ValidationError
 
 from app.config.settings import BASE_DIR, BootstrapSettings
@@ -21,6 +22,15 @@ from app.main import main, make_bot
 from tests.conftest import SettingsFactory, subprocess_env
 
 pytestmark = pytest.mark.unit
+
+
+def _close_logs() -> None:
+    """`setup_logging` qo'shgan fayl handlerlarini yopib, olib tashlaydi."""
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        if isinstance(handler, logging.FileHandler):
+            root.removeHandler(handler)
+            handler.close()
 
 
 class TestImportSafety:
@@ -362,9 +372,9 @@ class TestDiagnoseIsOffByDefault:
         try:
             _boom(secret)
         except RuntimeError:
-            logger.exception("istisno")
+            structlog.get_logger("test").exception("istisno")
 
-        logger.remove()
+        _close_logs()
         contents = log_file.read_text(encoding="utf-8")
         assert "sinov xatosi" in contents, "istisno umuman yozilmadi"
         assert secret not in contents
@@ -385,9 +395,9 @@ class TestDiagnoseIsOffByDefault:
         try:
             _boom(secret)
         except RuntimeError:
-            logger.exception("istisno")
+            structlog.get_logger("test").exception("istisno")
 
-        logger.remove()
+        _close_logs()
         assert secret in log_file.read_text(encoding="utf-8")
 
 

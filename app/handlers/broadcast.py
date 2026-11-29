@@ -8,12 +8,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import structlog
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandObject, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, FSInputFile, Message
-from loguru import logger
 
 from app.core.container import Container
 from app.i18n.catalog import CATALOG
@@ -30,6 +30,8 @@ from app.keyboards.broadcast import (
 from app.models.broadcast import CampaignStatus, ContentType, RecurringKind
 from app.services.broadcast.segment import Segment
 from app.utils.message_html import command_payload_html, reply_html
+
+logger = structlog.get_logger(__name__)
 
 _PREVIEW_MAX = 400
 
@@ -308,7 +310,7 @@ async def _run_campaign(
     try:
         result = await container.broadcast.run_campaign(bot, campaign_id)
     except Exception:
-        logger.exception("Tarqatishda kutilmagan xatolik")
+        logger.exception("broadcast_unexpected_error")
         await bot.send_message(chat_id=chat_id, text=t("error.unknown"))
         return
 
@@ -813,7 +815,7 @@ async def _admin_timezone(container: Container) -> ZoneInfo:
     try:
         return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError):
-        logger.warning("Noma'lum vaqt mintaqasi: {} — UTC ishlatiladi", name)
+        logger.warning("unknown_timezone_using_utc", timezone_name=name)
         return ZoneInfo("UTC")
 
 

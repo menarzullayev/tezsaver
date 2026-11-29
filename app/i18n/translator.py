@@ -15,10 +15,12 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from loguru import logger
+import structlog
 
 from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
 from app.services.settings_service import SettingsService
+
+logger = structlog.get_logger(__name__)
 
 
 class Translator:
@@ -75,7 +77,7 @@ class Translator:
         if template is None:
             template = CATALOG[FALLBACK_LANGUAGE].get(key)
             if template is None:
-                logger.warning("Tarjima kaliti topilmadi: {}", key)
+                logger.warning("translation_key_missing", key=key)
                 return key
 
         if not params:
@@ -85,7 +87,7 @@ class Translator:
             return _warn_if_templated(key, template.format(**params))
         except (KeyError, IndexError) as exc:
             # Shablon parametri yetishmasa xabar umuman ketmay qolmasin.
-            logger.warning("Tarjima shabloni to'ldirilmadi ({}): {}", key, exc)
+            logger.warning("translation_template_unfilled", key=key, error=str(exc))
             return template
 
     async def for_user(
@@ -122,5 +124,5 @@ def _warn_if_templated(key: str, text: str) -> str:
     """
     leftover = _PLACEHOLDER.findall(text)
     if leftover:
-        logger.warning("Tarjima shabloni to'ldirilmadi ({}): {}", key, ", ".join(leftover))
+        logger.warning("translation_template_unfilled", key=key, leftover=", ".join(leftover))
     return text

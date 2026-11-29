@@ -9,15 +9,17 @@ from __future__ import annotations
 
 import html
 
+import structlog
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, ChatJoinRequest, ChatMemberUpdated, Message
-from loguru import logger
 
 from app.core.container import Container
 from app.core.errors import TezSaverError
 from app.i18n.translator import BoundTranslator
+
+logger = structlog.get_logger(__name__)
 
 
 #: Buyruqlar uchun foydalanish namunalari.
@@ -99,9 +101,9 @@ async def track_bot_access(update: ChatMemberUpdated, container: Container) -> N
     await container.gate.forget_known_chats()
 
     logger.warning(
-        "Homiy kanalidan chiqarildik, gate'dan olib tashlandi: {} ({})",
-        channel.title,
-        update.chat.id,
+        "removed_from_sponsor_channel",
+        channel_title=channel.title,
+        chat_id=update.chat.id,
     )
     await _alert_admins(
         update,
@@ -158,7 +160,7 @@ async def _alert_admins(update: ChatMemberUpdated, container: Container, text: s
         try:
             await update.bot.send_message(chat_id=admin_id, text=text, parse_mode="HTML")
         except Exception as exc:
-            logger.warning("Adminga ogohlantirish yetmadi ({}): {}", admin_id, exc)
+            logger.warning("admin_warning_failed", admin_id=admin_id, error=str(exc))
 
 
 async def track_membership(update: ChatMemberUpdated, container: Container) -> None:
@@ -187,10 +189,10 @@ async def track_membership(update: ChatMemberUpdated, container: Container) -> N
     marked = await container.gate.mark_left(update.chat.id, update.new_chat_member.user.id)
     if marked:
         logger.info(
-            "Kanaldan chiqdi: {} → {} ({} slot)",
-            update.new_chat_member.user.id,
-            update.chat.id,
-            marked,
+            "left_channel",
+            user_id=update.new_chat_member.user.id,
+            chat_id=update.chat.id,
+            slots=marked,
         )
 
 
@@ -211,12 +213,12 @@ async def approve_join_request(request: ChatJoinRequest, container: Container) -
     except TelegramBadRequest as exc:
         # Allaqachon tasdiqlangan yoki so'rov bekor qilingan — qayta urinish
         # ma'nosiz va bu xato yuklashni to'xtatmasligi kerak.
-        logger.warning("Kirish so'rovi tasdiqlanmadi ({}): {}", request.chat.id, exc.message)
+        logger.warning("join_request_approve_failed", chat_id=request.chat.id, reason=exc.message)
         return
     # A'zolik keshi eskirdi: foydalanuvchi endi a'zo, lekin kesh "yo'q" deb
     # turgan bo'lishi mumkin — u holda gate ishlamay qolardi.
     await container.gate.invalidate_membership(request.chat.id, request.from_user.id)
-    logger.info("Kirish so'rovi tasdiqlandi: {} → {}", request.from_user.id, request.chat.id)
+    logger.info("join_request_approved", user_id=request.from_user.id, chat_id=request.chat.id)
 
 
 async def list_sponsors(

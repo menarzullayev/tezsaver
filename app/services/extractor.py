@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote, urlparse
 
-from loguru import logger
+import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
@@ -44,6 +44,8 @@ from app.core.errors import (
 from app.services.media_tools import MediaToolError, make_compatible, probe_dimensions, to_jpeg
 from app.services.settings_service import SettingsService
 from app.services.url_parser import instagram_profile
+
+logger = structlog.get_logger(__name__)
 
 #: Sifat nomidan yt-dlp format selektoriga xarita. QAYSI format olinishini
 #: esa `QUALITY_SORT` hal qiladi.
@@ -536,7 +538,7 @@ class Extractor:
                         continue
                     path.unlink()
                 except OSError as exc:  # boshqa jarayon o'chirgan yoki huquq yo'q
-                    logger.warning("Vaqtinchalik fayl o'chirilmadi ({}): {}", path.name, exc)
+                    logger.warning("temp_file_delete_failed", file_name=path.name, error=str(exc))
                     continue
                 removed += 1
             return removed
@@ -544,7 +546,9 @@ class Extractor:
         removed = await asyncio.to_thread(_sweep)
         if removed:
             logger.info(
-                "{} ta eskirgan vaqtinchalik fayl o'chirildi (>{} soat)", removed, max_age_hours
+                "stale_temp_files_removed",
+                removed_count=removed,
+                max_age_hours=max_age_hours,
             )
         return removed
 
@@ -585,9 +589,9 @@ class Extractor:
         min_free = min_free_mb * 1_048_576
         if usage.free < min_free:
             logger.warning(
-                "Disk to'lgani uchun yuklash rad etildi: {} MB bo'sh, kamida {} MB kerak",
-                usage.free // 1_048_576,
-                min_free_mb,
+                "download_refused_disk_full",
+                free_mb=usage.free // 1_048_576,
+                min_free_mb=min_free_mb,
             )
             raise NoDiskSpaceError("diskda joy yetarli emas", free=usage.free, limit=min_free)
 
@@ -958,14 +962,14 @@ class Extractor:
             return None
         if urlparse(url).scheme != "https":
             # Manzil Instagram javobidan keladi, ya'ni ishonchsiz.
-            logger.warning("Rasm manzili https emas, o'tkazib yuborildi: {}", url[:80])
+            logger.warning("image_url_not_https_skipped", url_item=url[:80])
             return None
 
         stem = re.sub(r"[^A-Za-z0-9_-]", "_", str(entry.get("id") or "rasm"))[:64]
         try:
             target = await self._jpeg_from(url, stem, max_bytes)
         except (ExtractorError, MediaToolError) as exc:
-            logger.warning("Instagram rasmi olinmadi: {}", exc)
+            logger.warning("instagram_image_failed", error=str(exc))
             return None
 
         size = (await asyncio.to_thread(target.stat)).st_size
@@ -1203,14 +1207,14 @@ class Extractor:
                 crf=await self._settings.get_int("downloader.h264_crf"),
             )
         except MediaToolError as exc:
-            logger.warning("Kodek moslanmadi, asl fayl yuboriladi: {}", exc)
+            logger.warning("codec_conversion_failed_sending_original", error=str(exc))
             return item
         if converted is None:
             return item
 
         size = (await asyncio.to_thread(converted.stat)).st_size
         if size > await self._max_bytes():
-            logger.warning("Moslangan fayl chegaradan katta ({} bayt), asli ketadi", size)
+            logger.warning("converted_file_too_large_sending_original", size_bytes=size)
             await asyncio.to_thread(converted.unlink, True)
             return item
         await asyncio.to_thread(item.path.unlink, True)
@@ -1297,7 +1301,7 @@ class Extractor:
         except ExtractorError:
             raise
         except Exception as exc:  # yt-dlp turli xil xatoliklar chiqaradi
-            logger.exception("yt-dlp kutilmagan xatolik berdi: {}", url)
+            logger.exception("ytdlp_unexpected_error", url=url)
             raise ExtractorError(str(exc), url=url) from exc
         return _flags(info, log)
 
@@ -1317,7 +1321,7 @@ class Extractor:
         except DownloadError as exc:
             raise _classify(str(exc), url, cookies_expired=log.cookies_expired) from exc
         except Exception as exc:  # yt-dlp turli xil xatoliklar chiqaradi
-            logger.exception("yt-dlp kutilmagan xatolik berdi: {}", url)
+            logger.exception("ytdlp_unexpected_error", url=url)
             raise ExtractorError(str(exc), url=url) from exc
 
         if info is None:
@@ -1351,7 +1355,7 @@ class Extractor:
             return None
         path = Path(raw)
         if not await asyncio.to_thread(path.is_file):
-            logger.warning("Cookie fayli topilmadi, cookiesiz davom etamiz: {}", path)
+            logger.warning("cookie_file_missing", path=path)
             return None
         return path
 
@@ -1378,13 +1382,15 @@ class Extractor:
             source = await self._cookie_file()
             if source is None:
                 logger.warning(
-                    "Instagram anonim rad etdi ({}), cookie sozlanmagan: {}",
-                    refused.message_key,
-                    url,
+                    "instagram_anonymous_refused_no_cookie",
+                    message_key=refused.message_key,
+                    url=url,
                 )
                 raise
             logger.info(
-                "Instagram anonim rad etdi ({}), burner bilan: {}", refused.message_key, url
+                "instagram_anonymous_refused_using_burner",
+                message_key=refused.message_key,
+                url=url,
             )
 
         with _private_copy(source, self._download_dir) as jar:
@@ -1393,7 +1399,7 @@ class Extractor:
             except ExtractorError as exc:
                 expired = bool(exc.context.get("cookies_expired"))
                 await self._count("cookie_expired" if expired else "burner_refused")
-                logger.warning("Instagram burner ham rad etdi ({}): {}", exc.message_key, url)
+                logger.warning("instagram_burner_refused", message_key=exc.message_key, url=url)
                 raise
         await self._count("cookie_expired" if raw.get("_cookies_expired") else "burner_ok")
         return raw
@@ -1407,7 +1413,7 @@ class Extractor:
             await self._redis.incr(key)
             await self._redis.expire(key, _IG_EVENT_TTL)
         except RedisError as exc:
-            logger.debug("Instagram hisoblagichi yozilmadi: {}", exc)
+            logger.debug("instagram_counter_write_failed", error=str(exc))
 
     @staticmethod
     def _resolve_subtitles(raw: dict[str, Any]) -> list[Path]:

@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from loguru import logger
+import structlog
 from sqlalchemy import extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -22,6 +22,8 @@ from app.models.sponsor import Placement, PlacementStatus
 from app.models.stats import StatsSnapshot
 from app.models.user import User
 from app.services.settings_service import SettingsService
+
+logger = structlog.get_logger(__name__)
 
 __all__ = ["AdminOverview", "OverviewService"]
 
@@ -237,5 +239,5 @@ class OverviewService:
                 try:
                     return AdminOverview(**row.payload), stamp
                 except TypeError:
-                    logger.info("Panel nusxasi eskirgan shaklda — qayta hisoblanadi")
+                    logger.info("panel_snapshot_outdated_recomputing")
         return await self.refresh(), None

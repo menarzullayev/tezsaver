@@ -10,11 +10,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+import structlog
 from arq import create_pool
 from arq.connections import ArqRedis, RedisSettings
-from loguru import logger
 
 from app.services.settings_service import SettingsService
+
+logger = structlog.get_logger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,7 +52,7 @@ class QueueService:
         pool = await self._ensure_pool()
         job = await pool.enqueue_job(function, _queue_name=self._queue_name, **kwargs)
         if job is None:  # pragma: no cover — bir xil job_id takrorlansa
-            logger.warning("Vazifa navbatga qo'yilmadi: {}", function)
+            logger.warning("job_enqueue_failed", function=function)
             return None
         return Enqueued(job_id=job.job_id)
 

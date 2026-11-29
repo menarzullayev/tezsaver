@@ -23,9 +23,7 @@ alembic==1.20.1
 #   `[curl-cffi]` extra'si brauzer TLS imzosini taqlid qilish (impersonation)
 #   imkonini beradi. Usiz Instagram va TikTok ekstraktorlari ishlamaydi —
 #   mavjud impersonate target'lar soni nolga teng bo'lib qoladi.
-# ffmpeg-python: Python orqali FFmpeg ni boshqarish.
 yt-dlp[curl-cffi]==2026.11.23
-ffmpeg-python==0.2.0
 
 # Configuration and Environment Variables
 # python-dotenv: .env faylidan o'zgaruvchilarni yuklash.
@@ -36,9 +34,9 @@ pydantic==2.14.4
 pydantic-settings==2.16.3
 
 # Logging and Console Output
-# loguru: Oson va kuchli logging kutubxonasi.
+# structlog: tuzilgan (hodisa + maydonlar) loglar.
 # rich: Konsol chiqishini yaxshilash (ranglar, jadvallar va hokazo).
-loguru==0.8.0
+structlog==26.1.0
 rich==15.0.0
 
 # Navbat, FSM va limitlar

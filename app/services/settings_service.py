@@ -18,7 +18,7 @@ from collections.abc import Mapping
 from contextlib import suppress
 from typing import Any
 
-from loguru import logger
+import structlog
 from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import delete, select
@@ -27,6 +27,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.config.registry import REGISTRY, SettingSpec, get_spec
 from app.core.db import session_scope
 from app.models.setting import Setting
+
+logger = structlog.get_logger(__name__)
 
 # Bootstrap konstantalari. Bularni dinamik qilib bo'lmaydi, chunki ular
 # dinamik tizimning o'zini boshqaradi (tovuq va tuxum).
@@ -62,7 +64,7 @@ class SettingsService:
             return spec.parse(raw)
         except Exception:
             # Bazadagi qiymat buzilgan bo'lsa xizmat to'xtamasligi kerak.
-            logger.warning("Sozlama {} bazada buzuq ({!r}) — standart qiymat ishlatildi", key, raw)
+            logger.warning("setting_broken_using_default", key=key, raw=repr(raw))
             return spec.copy_default()
 
     async def get_int(self, key: str) -> int:
@@ -142,7 +144,7 @@ class SettingsService:
                 existing.updated_by = updated_by
 
         await self._invalidate()
-        logger.info("Sozlama o'zgartirildi: {} = {!r} (admin={})", key, parsed, updated_by)
+        logger.info("setting_changed", key=key, value=repr(parsed), updated_by=updated_by)
         return parsed
 
     async def reset(self, key: str, *, updated_by: int | None = None) -> Any:
@@ -152,7 +154,7 @@ class SettingsService:
             await session.execute(delete(Setting).where(Setting.key == key))
         await self._invalidate()
         default = spec.copy_default()
-        logger.info("Sozlama tiklandi: {} -> standart (admin={})", key, updated_by)
+        logger.info("setting_reset", key=key, updated_by=updated_by)
         return default
 
     async def reset_all(self, *, updated_by: int | None = None) -> None:
@@ -167,7 +169,7 @@ class SettingsService:
         async with session_scope(self._session_factory) as session:
             await session.execute(delete(Setting))
         await self._invalidate()
-        logger.warning("Barcha sozlamalar standart holatga qaytarildi (admin={})", updated_by)
+        logger.warning("settings_reset_all", updated_by=updated_by)
 
     # ------------------------------------------------------------ invalidatsiya
 
@@ -205,7 +207,7 @@ class SettingsService:
             try:
                 await self._redis.publish(INVALIDATION_CHANNEL, "1")
             except Exception as exc:  # pragma: no cover — tarmoq xatosi
-                logger.warning("Sozlama invalidatsiyasini e'lon qilib bo'lmadi: {}", exc)
+                logger.warning("settings_invalidation_publish_failed", error=str(exc))
 
     async def start_listener(self) -> None:
         """Boshqa jarayonlardagi o'zgarishlarni tinglashni boshlaydi."""
@@ -234,12 +236,12 @@ class SettingsService:
                 if message.get("type") == "message":
                     self._loaded_at = 0.0
                     self._overrides = {}
-                    logger.debug("Sozlamalar keshi tashqi signal bo'yicha tozalandi")
+                    logger.debug("settings_cache_cleared_by_signal")
         except RedisConnectionError:
             # To'xtatish paytida Redis ulanishni yopadi. Bu xato emas, lekin
             # tutilmasa har restartda traceback yozilardi — ya'ni haqiqiy
             # muammoni qidiradigan joyni ifloslantirardi.
-            logger.debug("Sozlama tinglovchisi: Redis ulanishi yopildi")
+            logger.debug("settings_listener_redis_closed")
         finally:
             # Ulanish allaqachon o'lgan bo'lishi mumkin — tozalash yopilishni
             # to'xtatmasligi kerak.

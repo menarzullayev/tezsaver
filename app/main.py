@@ -11,13 +11,13 @@ import asyncio
 import contextlib
 import sys
 
+import structlog
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
-from loguru import logger
 
 from app.config.settings import BootstrapSettings, ConfigurationError, get_settings
 from app.core.container import Container, build_container
@@ -36,6 +36,8 @@ from app.handlers import (
 from app.middlewares import ContextMiddleware, MaintenanceMiddleware
 from app.middlewares.rich_emoji import RichEmojiMiddleware
 from app.services.bot_profile_service import BotProfileService
+
+logger = structlog.get_logger(__name__)
 
 
 def make_bot(bootstrap: BootstrapSettings) -> Bot:
@@ -133,7 +135,7 @@ async def run() -> None:
     await startup(bootstrap, bot, container)
 
     dispatcher = build_dispatcher(container)
-    logger.info("TezSaver ishga tushmoqda (muhit: {})", bootstrap.APP_ENV)
+    logger.info("app_starting", app_env=bootstrap.APP_ENV)
 
     try:
         await bot.delete_webhook(drop_pending_updates=False)
@@ -141,7 +143,7 @@ async def run() -> None:
     finally:
         await container.aclose()
         await bot.session.close()
-        logger.info("TezSaver to'xtatildi")
+        logger.info("app_stopped")
 
 
 def main() -> int:

@@ -5,10 +5,10 @@ from __future__ import annotations
 import html
 import re
 
+import structlog
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import CallbackQuery, ChatMemberUpdated, LinkPreviewOptions, Message
-from loguru import logger
 
 from app.core.container import Container
 from app.i18n.catalog import CATALOG
@@ -22,6 +22,8 @@ from app.keyboards.common import (
 from app.models.user import User
 from app.services import url_parser
 from app.services.start_screen import platform_labels, start_greeting_kwargs
+
+logger = structlog.get_logger(__name__)
 
 #: `/start ref_123456` — taklif havolasi.
 _REFERRAL = re.compile(r"^ref_(\d{5,15})$")
@@ -152,7 +154,7 @@ async def _claim_referral(container: Container, user: User, payload: str | None)
     if await container.users.record_referral(
         invited_tg_id=user.tg_id, inviter_tg_id=int(match.group(1))
     ):
-        logger.info("Taklif yozildi: {} → {}", match.group(1), user.tg_id)
+        logger.info("referral_recorded", referrer=match.group(1), user_id=user.tg_id)
 
 
 async def _claim_utm(container: Container, user: User, payload: str | None) -> None:
@@ -333,7 +335,11 @@ async def track_block(update: ChatMemberUpdated, container: Container) -> None:
         return
     blocked = update.new_chat_member.status == "kicked"
     if await container.users.set_blocked(update.chat.id, blocked=blocked):
-        logger.info("Bot {}: {}", "bloklandi" if blocked else "qayta ochildi", update.chat.id)
+        logger.info(
+            "bot_block_state_changed",
+            state="bloklandi" if blocked else "qayta ochildi",
+            chat_id=update.chat.id,
+        )
 
 
 def build_router() -> Router:

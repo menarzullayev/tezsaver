@@ -12,6 +12,7 @@ from functools import partial
 from pathlib import Path
 from typing import TypedDict, TypeVar
 
+import structlog
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatAction, ChatType
 from aiogram.exceptions import (
@@ -38,7 +39,6 @@ from aiogram.types import (
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.utils.media_group import MediaGroupBuilder
-from loguru import logger
 from magic_filter import RegexpMode
 from redis.exceptions import RedisError
 
@@ -63,6 +63,8 @@ from app.services.start_screen import platform_labels
 from app.services.time_range import TimeRange
 from app.services.url_parser import ParsedUrl
 from app.utils.media_metadata import format_caption_meta, quote_text, truncate_description
+
+logger = structlog.get_logger(__name__)
 
 #: Telegram tomonidan qaytarilgan natija turi (`_send_with_retry` uchun).
 _T = TypeVar("_T")
@@ -425,7 +427,7 @@ async def _sweep_sponsor_slots(message: Message, container: Container) -> None:
             try:
                 await message.bot.send_message(admin_id, text, parse_mode="HTML")
             except Exception as exc:
-                logger.warning("Adminga slot xabari yetmadi ({}): {}", admin_id, exc)
+                logger.warning("admin_slot_notice_failed", admin_id=admin_id, error=str(exc))
 
 
 async def _offer_paid_after_limit(
@@ -527,7 +529,7 @@ async def _offer_quality(
     except TezSaverError:
         pass  # probe yiqildi — hajmsiz picker
     except Exception:
-        logger.exception("probe kutilmagan xatolik: {}", parsed.canonical_url)
+        logger.exception("probe_unexpected_error", canonical_url=parsed.canonical_url)
 
     # Manba bitta variantdan ko'pini bermasa, tanlov soxta bo'ladi — to'g'ridan
     # to'g'ri yuklaymiz. Format ma'lumoti umuman yo'q bo'lsa (`choices` bo'sh)
@@ -768,7 +770,7 @@ async def _set_notice(
     except TelegramBadRequest as exc:
         if "message is not modified" not in str(exc):
             raise
-        logger.debug("Kutish xabari o'zgarmadi: {}", text)
+        logger.debug("wait_message_unchanged", text=text)
 
 
 def _with_platform_note(text: str, url: str, t: BoundTranslator) -> str:
@@ -876,7 +878,7 @@ async def _mark_done(message: Message, container: Container) -> None:
     except TelegramAPIError as exc:
         # Telegram ruxsat etilgan reaksiyalar ro'yxatini o'zi belgilaydi —
         # noto'g'ri emoji yuklashni bekor qilish uchun sabab emas.
-        logger.warning("Reaksiya qo'yilmadi ({}): {}", emoji, exc)
+        logger.warning("reaction_failed", emoji=emoji, error=str(exc))
 
 
 async def _run_download(
@@ -940,7 +942,7 @@ async def _run_download(
         await _fail(notice, container, user, t, exc, url=parsed.original_url, quality=quality)
         return False
     except Exception:
-        logger.exception("Yuklashda kutilmagan xatolik: {}", parsed.canonical_url)
+        logger.exception("download_unexpected_error", canonical_url=parsed.canonical_url)
         await _set_notice(notice, t("error.unknown"))
         return False
 
@@ -968,7 +970,9 @@ async def _run_download(
         # uchun yozilgan edi va 2026-09-10 gacha hech kim chaqirmasdi.
         removed = await container.cache.invalidate(parsed.platform, parsed.media_id, quality)
         logger.warning(
-            "Keshdagi file_id yaroqsiz ({} yozuv o'chirildi): {}", removed, parsed.canonical_url
+            "stale_cached_file_id",
+            removed_count=removed,
+            canonical_url=parsed.canonical_url,
         )
         await container.limits.refund_daily(user.tg_id)
         await container.downloads.mark_undelivered(
@@ -991,7 +995,9 @@ async def _run_download(
         # ketardi va foydalanuvchi "yuklanmoqda" holatida qotib qolardi —
         # fayl tayyor, lekin hech qanday xabar yo'q.
         logger.warning(
-            "Tezlik chegarasi yengib bo'lmadi ({}s): {}", exc.retry_after, parsed.media_id
+            "rate_limit_not_overcome",
+            retry_after=exc.retry_after,
+            media_id=parsed.media_id,
         )
         await container.limits.refund_daily(user.tg_id)
         await container.downloads.mark_undelivered(result.download_id, error_key="error.bot_busy")
@@ -1068,7 +1074,7 @@ async def send_batch(
         try:
             await bot.delete_message(chat_id=chat_id, message_id=notice_message_id)
         except Exception as exc:  # pragma: no cover — xabar allaqachon o'chirilgan
-            logger.debug("Kutish xabari o'chirilmadi ({}): {}", chat_id, exc)
+            logger.debug("wait_message_delete_failed", chat_id=chat_id, error=str(exc))
 
     if paid_stars > 0:
         await _send_paid(
@@ -1150,7 +1156,7 @@ async def _send_subtitles(
                     attempts=attempts,
                 )
             except Exception as exc:
-                logger.warning("Subtitle yuborilmadi ({}): {}", path.name, exc)
+                logger.warning("subtitle_send_failed", file_name=path.name, error=str(exc))
             await asyncio.to_thread(path.unlink, True)
 
 
@@ -1181,7 +1187,7 @@ async def _send_with_effect(
     try:
         return await _send_with_retry(lambda: factory(effect_id), attempts=attempts)
     except TelegramBadRequest as exc:
-        logger.warning("Xabar effekti rad etildi, effektsiz yuborilmoqda: {}", exc.message)
+        logger.warning("message_effect_rejected", reason=exc.message)
         return await _send_with_retry(lambda: factory(None), attempts=attempts)
 
 
@@ -1384,16 +1390,21 @@ async def _send_with_retry(call: Callable[[], Awaitable[_T]], *, attempts: int) 
             if attempt >= attempts:
                 raise
             logger.warning(
-                "Tezlik chegarasi ({}/{}): {} soniya kutilmoqda",
-                attempt,
-                attempts,
-                exc.retry_after,
+                "telegram_rate_limit_waiting",
+                attempt=attempt,
+                attempts=attempts,
+                retry_after=exc.retry_after,
             )
             await asyncio.sleep(exc.retry_after)
         except TelegramNetworkError as exc:
             if attempt >= attempts:
                 raise
-            logger.warning("Tarmoq uzildi ({}/{}): {}", attempt, attempts, exc)
+            logger.warning(
+                "network_error_retrying",
+                attempt=attempt,
+                attempts=attempts,
+                error=str(exc),
+            )
             await asyncio.sleep(attempt)
     raise AssertionError("yetib bo'lmaydigan tarmoq")  # pragma: no cover
 
@@ -1456,7 +1467,7 @@ async def _replace_notice(
         edited = await bot.edit_message_media(chat_id=chat_id, message_id=message_id, media=media)
     except TelegramAPIError as exc:
         # Xabar o'chirilgan yoki juda eski — oddiy yuborishga qaytamiz.
-        logger.warning("Kutish xabari almashtirilmadi: {}", exc)
+        logger.warning("wait_message_replace_failed", error=str(exc))
         return False
 
     if isinstance(edited, Message):
@@ -1946,7 +1957,7 @@ async def handle_demo(
     try:
         parsed = url_parser.parse(url)
     except TezSaverError:
-        logger.warning("Namuna havolasi noto'g'ri: {}", url)
+        logger.warning("sample_link_invalid", url=url)
         await callback.answer(t("error.unknown"), show_alert=True)
         return
 
@@ -2042,7 +2053,7 @@ async def log_unhandled_link(message: Message) -> None:
     """
     urls = url_parser.find_urls(f"{message.text or ''}\n{message.caption or ''}")
     if urls:
-        logger.warning("Havolali xabar javobsiz qoldi (filtr mos kelmadi): {}", urls[0][:100])
+        logger.warning("link_message_unanswered", url=urls[0][:100])
 
 
 def build_router() -> Router:

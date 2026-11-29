@@ -8,7 +8,7 @@ import string
 from typing import ClassVar
 
 import pytest
-from loguru import logger
+import structlog
 
 from app.config.registry import get_spec
 from app.handlers.download import _quoted_caption, _titled_caption
@@ -245,12 +245,9 @@ class TestLookup:
         ko'rsatgan edi — endi hech bo'lmasa logda ko'rinadi.
         """
         translator = Translator(settings_service)
-        records: list[str] = []
-        sink = logger.add(records.append, level="WARNING", format="{message}")
-        try:
+        with structlog.testing.capture_logs() as captured:
             result = translator.get("start.greeting", "uz")
-        finally:
-            logger.remove(sink)
+        records = [str(entry) for entry in captured if entry["log_level"] == "warning"]
 
         assert "{platforms}" in result, "matn baribir ketishi kerak"
         assert any("platforms" in line for line in records)

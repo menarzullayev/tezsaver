@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-from loguru import logger
+import structlog
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -23,6 +23,8 @@ from app.models.payment import Payment, PaymentProvider, PaymentPurpose, Payment
 from app.models.user import User
 from app.services.settings_service import SettingsService
 from app.services.user_service import UserService
+
+logger = structlog.get_logger(__name__)
 
 #: Bir tranzaksiyada tozalanadigan chek soni (texnik parametr).
 _PURGE_BATCH = 10_000
@@ -96,9 +98,9 @@ class PaymentService:
             # qiladi; boshqa muddatda obuna har oy pul yechib boshqa muddat
             # bergan bo'lardi.
             logger.info(
-                "Obuna o'chirildi: pro.duration_days={} (Telegram faqat {} kunga ruxsat beradi)",
-                days,
-                SUBSCRIPTION_DAYS,
+                "subscription_disabled_unsupported_duration",
+                pro_duration_days=days,
+                supported_days=SUBSCRIPTION_DAYS,
             )
             recurring = False
 
@@ -174,10 +176,10 @@ class PaymentService:
 
         subscription = await self._users.grant_pro(user_id, payment_id=payment_id)
         logger.info(
-            "Obuna yangilandi: user={} to'lov={} tugash={}",
-            user_id,
-            payment_id,
-            subscription.expires_at,
+            "subscription_renewed",
+            user_id=user_id,
+            payment_id=payment_id,
+            expires_at=subscription.expires_at,
         )
         return snapshot
 
@@ -197,7 +199,7 @@ class PaymentService:
         async with session_scope(self._session_factory) as session:
             user_id = await session.scalar(select(User.id).where(User.tg_id == tg_id))
             if user_id is None:  # pragma: no cover — to'lovchi allaqachon ro'yxatda
-                logger.warning("Pullik media to'lovchisi topilmadi: {}", tg_id)
+                logger.warning("paid_media_buyer_missing", tg_id=tg_id)
                 return None
             payment = Payment(
                 user_id=user_id,
@@ -210,7 +212,7 @@ class PaymentService:
             )
             session.add(payment)
             await session.flush()
-            logger.info("Pullik media sotildi: {} — {} Stars", payload, stars)
+            logger.info("paid_media_sold", payload=payload, stars=stars)
             return payment
 
     async def attach_receipt(self, payment_id: int, *, file_id: str) -> Payment:
@@ -274,10 +276,10 @@ class PaymentService:
         if purpose == PaymentPurpose.PRO_SUBSCRIPTION and user_id is not None:
             subscription = await self._users.grant_pro(user_id, payment_id=payment_id)
             logger.info(
-                "PRO berildi: user={} to'lov={} tugash={}",
-                user_id,
-                payment_id,
-                subscription.expires_at,
+                "pro_granted",
+                user_id=user_id,
+                payment_id=payment_id,
+                expires_at=subscription.expires_at,
             )
         return snapshot
 
@@ -327,7 +329,7 @@ class PaymentService:
 
         if purpose == PaymentPurpose.PRO_SUBSCRIPTION and user_id is not None:
             await self._users.revoke_pro(user_id)
-            logger.info("PRO qaytarildi: user={} to'lov={}", user_id, payment_id)
+            logger.info("pro_revoked", user_id=user_id, payment_id=payment_id)
         return snapshot
 
     async def refundable(self, payment_id: int) -> tuple[int, str, bool]:

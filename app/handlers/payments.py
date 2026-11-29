@@ -6,6 +6,7 @@ sotiladi (ADR-003). P2P — chek surati va admin tasdig'i orqali (ADR-015).
 
 from __future__ import annotations
 
+import structlog
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject
@@ -21,7 +22,6 @@ from aiogram.types import (
     SuccessfulPayment,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-from loguru import logger
 
 from app.core.container import Container
 from app.core.errors import PaymentError
@@ -29,6 +29,8 @@ from app.i18n.translator import BoundTranslator
 from app.models.payment import PaymentProvider
 from app.models.user import User
 from app.services.payment_service import SUBSCRIPTION_PERIOD
+
+logger = structlog.get_logger(__name__)
 
 
 class PaymentStates(StatesGroup):
@@ -110,13 +112,13 @@ async def handle_successful_payment(
 
     payload = payment_info.invoice_payload or ""
     if not payload.startswith("pro:"):
-        logger.warning("Noma'lum to'lov payload'i: {}", payload)
+        logger.warning("unknown_payment_payload", payload=payload)
         return
 
     try:
         payment_id = int(payload.split(":", 1)[1])
     except ValueError:
-        logger.warning("To'lov payload'i buzuq: {}", payload)
+        logger.warning("broken_payment_payload", payload=payload)
         return
 
     try:
@@ -127,7 +129,7 @@ async def handle_successful_payment(
             is_subscription=bool(payment_info.is_recurring),
         )
     except PaymentError as exc:
-        logger.warning("Stars to'lovini tasdiqlab bo'lmadi: {}", exc)
+        logger.warning("stars_payment_confirm_failed", error=str(exc))
         await message.answer(t("error.payment_failed"))
         return
 
@@ -154,7 +156,7 @@ async def _handle_renewal(
 
     user = await container.users.by_tg_id(message.from_user.id)
     if user is None:
-        logger.warning("Obuna yangilandi, lekin foydalanuvchi topilmadi: {}", message.from_user.id)
+        logger.warning("subscription_renewed_user_missing", user_id=message.from_user.id)
         return
 
     await container.payments.record_renewal(
@@ -360,7 +362,7 @@ async def refund_payment(
                 user_id=tg_id, telegram_payment_charge_id=charge_id, is_canceled=True
             )
         except TelegramAPIError as exc:
-            logger.warning("Obuna to'xtatilmadi: to'lov={} xato={}", payment_id, exc)
+            logger.warning("subscription_cancel_failed", payment_id=payment_id, error=str(exc))
             await message.answer(t("admin.refund_cancel_failed", reason=str(exc)))
             return
 
@@ -369,7 +371,7 @@ async def refund_payment(
     try:
         await message.bot.refund_star_payment(user_id=tg_id, telegram_payment_charge_id=charge_id)
     except TelegramAPIError as exc:
-        logger.warning("Stars qaytarilmadi: to'lov={} xato={}", payment_id, exc)
+        logger.warning("stars_refund_failed", payment_id=payment_id, error=str(exc))
         await message.answer(t("admin.refund_failed", reason=str(exc)))
         return
 
@@ -388,7 +390,7 @@ async def _notify_refunded(message: Message, container: Container, tg_id: int) -
     try:
         await message.bot.send_message(chat_id=tg_id, text=t("pay.refunded"))
     except Exception as exc:
-        logger.warning("Foydalanuvchiga xabar yuborilmadi ({}): {}", tg_id, exc)
+        logger.warning("user_notice_failed", tg_id=tg_id, error=str(exc))
 
 
 async def _notify_admins(message: Message, container: Container, payment_id: int) -> None:
@@ -407,7 +409,7 @@ async def _notify_admins(message: Message, container: Container, payment_id: int
                 chat_id=admin_id, text=f"💳 Yangi chek: to'lov #{payment_id}"
             )
         except Exception as exc:
-            logger.warning("Adminga xabar yuborilmadi ({}): {}", admin_id, exc)
+            logger.warning("admin_notice_failed", admin_id=admin_id, error=str(exc))
 
 
 async def _notify_user(
@@ -436,7 +438,7 @@ async def _notify_user(
     try:
         await bot.send_message(chat_id=user.tg_id, text=t(key, **params))
     except Exception as exc:
-        logger.warning("Foydalanuvchiga xabar yuborilmadi ({}): {}", user.tg_id, exc)
+        logger.warning("user_notice_failed", tg_id=user.tg_id, error=str(exc))
 
 
 def build_router() -> Router:

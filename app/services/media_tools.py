@@ -16,9 +16,11 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from loguru import logger
+import structlog
 
 from app.core.errors import TezSaverError
+
+logger = structlog.get_logger(__name__)
 
 
 class MediaToolError(TezSaverError):
@@ -252,7 +254,7 @@ async def make_compatible(source: Path, destination: Path, *, preset: str, crf: 
             video=video,
             audio=audio,
         )
-    logger.info("Kodek moslandi: {} ({}+{}) -> h264+aac", source.name, video, audio)
+    logger.info("codec_converted", file_name=source.name, video=video, audio=audio)
     return destination
 
 
@@ -379,10 +381,10 @@ async def trim(request: TrimRequest, *, accurate: bool = True, preset: str = "ve
         )
 
     logger.debug(
-        "Video kesildi: {} -> {} ({:.1f}s)",
-        request.source.name,
-        request.destination.name,
-        request.duration_s,
+        "video_trimmed",
+        source_file=request.source.name,
+        output_file=request.destination.name,
+        duration_s=format(request.duration_s, ".1f"),
     )
     return request.destination
 

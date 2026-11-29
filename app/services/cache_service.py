@@ -15,7 +15,7 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from loguru import logger
+import structlog
 from redis.asyncio import Redis
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -23,6 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.db import session_scope
 from app.models.media import MediaCache
 from app.services.settings_service import SettingsService
+
+logger = structlog.get_logger(__name__)
 
 #: Bitta tranzaksiyada o'chiriladigan qator soni. Biznes qiymati emas —
 #: undo log va qulf muddatini cheklaydigan texnik parametr.
@@ -351,7 +353,12 @@ class CacheService:
             for row in rows:
                 await session.delete(row)
         if rows:
-            logger.info("Kesh yozuvi bekor qilindi: {}/{} ({} ta)", platform, media_id, len(rows))
+            logger.info(
+                "cache_entry_invalidated",
+                platform=platform,
+                media_id=media_id,
+                rows_count=len(rows),
+            )
         return len(rows)
 
     async def stats(self) -> CacheStats:
@@ -400,11 +407,7 @@ class CacheService:
         removed = 0
         while True:
             if time.monotonic() >= deadline:
-                logger.info(
-                    "Kesh tozalash vaqt byudjetiga yetdi: {} yozuv o'chirildi, "
-                    "qolgani keyingi yugurishda",
-                    removed,
-                )
+                logger.info("cache_purge_time_budget_reached", removed_count=removed)
                 return removed
             async with session_scope(self._session_factory) as session:
                 ids = (

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import structlog
 from aiogram import Bot
 from aiogram.client.session.middlewares.base import (
     BaseRequestMiddleware,
@@ -20,10 +21,11 @@ from aiogram.client.session.middlewares.base import (
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import Response, TelegramMethod
 from aiogram.methods.base import TelegramType
-from loguru import logger
 
 from app.i18n.custom_emoji import decorate, split_icon
 from app.services.settings_service import SettingsService
+
+logger = structlog.get_logger(__name__)
 
 __all__ = ["RichEmojiMiddleware"]
 
@@ -45,7 +47,7 @@ class RichEmojiMiddleware(BaseRequestMiddleware):
             if await self._settings.get_bool("ui.rich_emoji"):
                 _decorate_method(method)
         except Exception as exc:  # pragma: no cover — bezak xabarni to'xtatmasin
-            logger.warning("Rich emoji qo'llanmadi: {}", exc)
+            logger.warning("rich_emoji_not_applied", error=str(exc))
             original = None
 
         try:
@@ -57,7 +59,7 @@ class RichEmojiMiddleware(BaseRequestMiddleware):
             # yomonroq.
             if original is None or "ENTITY" not in exc.message.upper():
                 raise
-            logger.warning("Rich emoji rad etildi, bezaksiz qayta yuborilmoqda: {}", exc.message)
+            logger.warning("rich_emoji_rejected_resending_plain", reason=exc.message)
             _restore(method, original)
             return await make_request(bot, method)
 

@@ -12,6 +12,7 @@ o'zgarsa keyingi restartda yetkaziladi.
 
 from __future__ import annotations
 
+import structlog
 from aiogram import Bot
 from aiogram.types import (
     BotCommand,
@@ -19,10 +20,11 @@ from aiogram.types import (
     BotCommandScopeDefault,
     ChatAdministratorRights,
 )
-from loguru import logger
 
 from app.i18n.catalog import FALLBACK_LANGUAGE
 from app.i18n.translator import Translator
+
+logger = structlog.get_logger(__name__)
 
 #: BotFather → Edit Name. Telegram limiti 64 belgi.
 BOT_DISPLAY_NAME = "TezSaver — YouTube · Instagram video downloader"
@@ -80,9 +82,9 @@ class BotProfileService:
             current = (await bot.me()).first_name
             if current != BOT_DISPLAY_NAME:
                 await bot.set_my_name(name=BOT_DISPLAY_NAME)
-                logger.info("Bot nomi yangilandi: {}", BOT_DISPLAY_NAME)
+                logger.info("bot_name_updated", name=BOT_DISPLAY_NAME)
         except Exception as exc:  # pragma: no cover — Telegram tomonidagi nosozlik
-            logger.warning("Bot nomi o'rnatilmadi: {}", exc)
+            logger.warning("bot_name_update_failed", error=str(exc))
         try:
             for language in [*await self._translator.available(), None]:
                 code = language or FALLBACK_LANGUAGE
@@ -95,9 +97,9 @@ class BotProfileService:
                     language_code=language,
                 )
         except Exception as exc:  # pragma: no cover — Telegram tomonidagi nosozlik
-            logger.warning("Bot tavsifi o'rnatilmadi: {}", exc)
+            logger.warning("bot_description_update_failed", error=str(exc))
             return
-        logger.info("Bot tavsifi o'rnatildi")
+        logger.info("bot_description_updated")
 
     async def sync_commands(self, bot: Bot, *, admin_ids: list[int]) -> None:
         """Menyuni har til uchun va adminlar uchun alohida o'rnatadi.
@@ -127,9 +129,9 @@ class BotProfileService:
                     scope=BotCommandScopeChat(chat_id=admin_id),
                 )
         except Exception as exc:  # pragma: no cover — Telegram tomonidagi nosozlik
-            logger.warning("Buyruqlar menyusi o'rnatilmadi: {}", exc)
+            logger.warning("commands_menu_update_failed", error=str(exc))
             return
-        logger.info("Buyruqlar menyusi o'rnatildi ({} admin)", len(admin_ids))
+        logger.info("commands_menu_updated", admins_count=len(admin_ids))
 
     @staticmethod
     async def sync_admin_rights(bot: Bot) -> None:
@@ -167,9 +169,9 @@ class BotProfileService:
                     ),
                 )
         except Exception as exc:  # pragma: no cover — Telegram tomonidagi nosozlik
-            logger.warning("Standart admin huquqlari o'rnatilmadi: {}", exc)
+            logger.warning("default_admin_rights_update_failed", error=str(exc))
             return
-        logger.info("Standart admin huquqlari bo'shatildi")
+        logger.info("default_admin_rights_cleared")
 
     def _user_commands(self, language: str) -> list[BotCommand]:
         """Bitta til uchun foydalanuvchi menyusi."""

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import structlog
 from aiogram import Bot
-from loguru import logger
 from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -15,6 +15,8 @@ from app.models.user import Subscription, SubscriptionStatus, User
 from app.services.broadcast.campaign import BroadcastCampaignService
 from app.services.broadcast.engine import BroadcastEngine
 
+logger = structlog.get_logger(__name__)
+
 
 async def process_scheduled(
     engine: BroadcastEngine, bot: Bot, campaigns: BroadcastCampaignService
@@ -22,7 +24,7 @@ async def process_scheduled(
     """Vaqt kelgan rejalashtirilgan kampaniyalarni ishga tushiradi."""
     due = await campaigns.due_scheduled()
     for campaign in due:
-        logger.info("Rejalashtirilgan kampaniya #{} ishga tushmoqda", campaign.id)
+        logger.info("scheduled_campaign_starting", campaign_id=campaign.id)
         await engine.run_campaign(bot, campaign.id)
     return len(due)
 

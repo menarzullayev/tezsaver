@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 
-from loguru import logger
+import structlog
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -41,6 +41,8 @@ from app.services.media_tools import trim as trim_media
 from app.services.settings_service import SettingsService
 from app.services.time_range import TimeRange
 from app.services.url_parser import ParsedUrl
+
+logger = structlog.get_logger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -332,11 +334,11 @@ class DownloadService:
                 started=started,
             )
             logger.info(
-                "Kesh hit: {}/{} ({}, {} element)",
-                parsed.platform,
-                parsed.media_id,
-                quality,
-                len(cached),
+                "cache_hit",
+                platform=parsed.platform,
+                media_id=parsed.media_id,
+                quality=quality,
+                cached_count=len(cached),
             )
             return DownloadBatch(
                 download_id=download,
@@ -395,7 +397,9 @@ class DownloadService:
                     started=started,
                 )
                 logger.warning(
-                    "Yuklash vaqt chegarasidan oshdi ({} s): {}", timeout, parsed.original_url
+                    "download_timeout",
+                    timeout=timeout,
+                    original_url=parsed.original_url,
                 )
                 raise JobTimeoutError(
                     "yuklash vaqt chegarasidan oshdi", url=parsed.original_url
@@ -519,7 +523,9 @@ class DownloadService:
                 )
             except MediaToolError as exc:
                 logger.warning(
-                    "Kesish bajarilmadi (yuklash #{}), asl fayl yuboriladi: {}", download_id, exc
+                    "trim_failed_sending_original",
+                    download_id=download_id,
+                    error=str(exc),
                 )
                 result.append(item)
                 continue

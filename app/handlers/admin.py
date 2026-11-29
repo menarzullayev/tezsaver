@@ -12,19 +12,21 @@ import html
 from datetime import UTC, datetime
 from typing import Any
 
+import structlog
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-from loguru import logger
 
 from app.config.registry import CATEGORIES, SettingSpec, get_spec, specs_by_category
 from app.config.settings import setup_logging
 from app.core.container import Container
 from app.core.errors import SettingValidationError
 from app.i18n.translator import BoundTranslator
+
+logger = structlog.get_logger(__name__)
 
 
 class AdminStates(StatesGroup):
@@ -526,7 +528,7 @@ def _apply_log_level(container: Container, key: str, value: object) -> None:
         return
     bootstrap = container.bootstrap
     setup_logging(str(value), bootstrap.LOG_FILE_PATH, diagnose=bootstrap.LOG_DIAGNOSE)
-    logger.info("Log darajasi o'zgartirildi: {}", value)
+    logger.info("log_level_changed", new_level=value)
 
 
 def _top_errors(errors: dict[str, int]) -> str:
@@ -574,7 +576,7 @@ async def _star_balance(callback: CallbackQuery) -> str:
     try:
         balance = await callback.bot.get_my_star_balance() if callback.bot else None
     except Exception as exc:  # pragma: no cover — Telegram tomonidagi nosozlik
-        logger.warning("Stars balansi olinmadi: {}", exc)
+        logger.warning("stars_balance_unavailable", error=str(exc))
         return "—"
     return f"{balance.amount} ⭐" if balance else "—"
 

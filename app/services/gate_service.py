@@ -15,8 +15,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
 
+import structlog
 from aiogram.exceptions import TelegramAPIError, TelegramNetworkError
-from loguru import logger
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import select
@@ -27,6 +27,8 @@ from app.core.db import session_scope
 from app.models.sponsor import Placement, PlacementStatus, SponsorChannel, SubEvent
 from app.models.user import User
 from app.services.settings_service import SettingsService
+
+logger = structlog.get_logger(__name__)
 
 #: Obuna hisoblanadigan a'zolik holatlari.
 SUBSCRIBED_STATUSES = frozenset({"creator", "administrator", "member"})
@@ -334,14 +336,14 @@ class GateService:
             # Telegram vaqtincha javob bermasa foydalanuvchini bloklab
             # qo'ymaymiz — gate xatosi tufayli xizmat to'xtashi noto'g'ri.
             # Natija keshlanmaydi: keyingi so'rovda qayta uriniladi.
-            logger.warning("Obuna tekshiruvi muvaffaqiyatsiz ({}): {}", chat_id, exc)
+            logger.warning("subscription_check_failed", chat_id=chat_id, error=str(exc))
             return True
         except Exception:
             # Bu tarmoq muammosi emas, bizning kodimizdagi xatolik (masalan,
             # javobni tahlil qilib bo'lmadi). Uni jimgina "o'tkazib yuborish"
             # gate'ni butunlay ishlamas holga keltiradi va homiy daromadi
             # sababsiz yo'qoladi — shuning uchun baland ovozda xabar beramiz.
-            logger.exception("Obuna tekshiruvida kutilmagan xatolik: chat={}", chat_id)
+            logger.exception("subscription_check_unexpected_error", chat_id=chat_id)
             raise
 
         ttl = await self._settings.get_int("cache.subscription_ttl_seconds")

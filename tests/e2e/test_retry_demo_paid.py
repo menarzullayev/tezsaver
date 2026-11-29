@@ -12,8 +12,8 @@ to'g'ridan-to'g'ri urug'lantiriladi.
 from __future__ import annotations
 
 import pytest
+import structlog
 from aiogram import Bot, Dispatcher
-from loguru import logger
 
 from app.constants import RICK_ROLL_MEDIA_ID, RICK_ROLL_URL
 from app.core.container import Container
@@ -279,12 +279,9 @@ class TestNoticeEditingIsForgiving:
         await _prefer_quality(container, USER + 31)
         telegram_state.fail("editMessageText", 400, "Bad Request: message to edit not found")
 
-        seen: list[str] = []
-        sink = logger.add(lambda m: seen.append(m), level="ERROR")
-        try:
+        with structlog.testing.capture_logs() as captured:
             await dispatcher.feed_update(bot, make_message(REEL, tg_id=USER + 31))
-        finally:
-            logger.remove(sink)
+        seen = [str(entry) for entry in captured if entry["log_level"] == "error"]
 
         assert any("message to edit not found" in line for line in seen), "xato loglanmadi"
         assert "Kutilmagan xatolik" in _texts(telegram_state, USER + 31)[-1]

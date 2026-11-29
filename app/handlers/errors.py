@@ -13,11 +13,13 @@ from __future__ import annotations
 
 from contextlib import suppress
 
+import structlog
 from aiogram import Router
 from aiogram.types import ErrorEvent
-from loguru import logger
 
 from app.core.container import Container
+
+logger = structlog.get_logger(__name__)
 
 
 async def _notify(event: ErrorEvent, container: Container) -> None:
@@ -63,13 +65,11 @@ def build_router(container: Container) -> Router:
     router = Router(name="errors")
 
     async def handle_error(event: ErrorEvent) -> bool:
-        logger.opt(exception=event.exception).error(
-            "Yangilanish qayta ishlanmadi (update_id={})", event.update.update_id
-        )
+        logger.error("update_failed", update_id=event.update.update_id, exc_info=event.exception)
         try:
             await _notify(event, container)
         except Exception as exc:
-            logger.warning("Xato haqida xabar yuborilmadi: {}", exc)
+            logger.warning("error_notice_failed", error=str(exc))
         # `True` — xato hal qilindi, aiogram uni qayta ko'tarmaydi.
         return True
 

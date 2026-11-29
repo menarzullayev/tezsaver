@@ -15,10 +15,10 @@ import sys
 from pathlib import Path
 
 import pytest
+import structlog
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
 from aiogram.types import Message
-from loguru import logger
 from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.dialects import mysql, sqlite
@@ -49,6 +49,20 @@ from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_callback, make_message
 
 pytestmark = pytest.mark.regression
+
+
+def _flush_logs() -> None:
+    for handler in logging.getLogger().handlers:
+        handler.flush()
+
+
+def _close_logs() -> None:
+    """`setup_logging` qo'shgan fayl handlerlarini yopib, olib tashlaydi."""
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        if isinstance(handler, logging.FileHandler):
+            root.removeHandler(handler)
+            handler.close()
 
 
 def _requirement_lines(name: str = "requirements.txt") -> list[str]:
@@ -159,23 +173,19 @@ class TestLoggingSetup:
     """Ikkita konsol handler qo'shilgani uchun har xabar ikki marta chiqardi."""
 
     def test_setup_is_idempotent(self, tmp_path: Path) -> None:
-        from loguru import logger
-
         from app.config.settings import setup_logging
 
         log_file = tmp_path / "bot.log"
         setup_logging("INFO", log_file)
         setup_logging("INFO", log_file)
-        logger.info("takrorlanmasligi kerak")
-        logger.complete()
+        structlog.get_logger("test").info("takrorlanmasligi kerak")
+        _flush_logs()
 
         content = log_file.read_text(encoding="utf-8")
         assert content.count("takrorlanmasligi kerak") == 1
 
     def test_diagnose_off_keeps_secrets_out_of_logs(self, tmp_path: Path) -> None:
         """`diagnose=True` traceback ichidagi tokenlarni log fayliga yozardi."""
-        from loguru import logger
-
         from app.config.settings import setup_logging
 
         log_file = tmp_path / "bot.log"
@@ -188,8 +198,8 @@ class TestLoggingSetup:
         try:
             leak()
         except ValueError:
-            logger.exception("xatolik")
-        logger.complete()
+            structlog.get_logger("test").exception("xatolik")
+        _flush_logs()
 
         assert "SUPER-MAXFIY-TOKEN" not in log_file.read_text(encoding="utf-8")
 
@@ -479,7 +489,7 @@ class TestLibraryLogsReachTheFile:
             except ValueError:
                 logging.getLogger("aiogram.event").exception("Cause exception while process update")
         finally:
-            logger.remove()
+            _close_logs()
 
         text = log_file.read_text(encoding="utf-8")
         assert "Cause exception while process update" in text
@@ -567,14 +577,21 @@ class TestSettingsServiceTouchesNoGlobalState:
         self, settings_service: SettingsService, tmp_path: Path
     ) -> None:
         marker = tmp_path / "sink.log"
-        sink = logger.add(marker, level="INFO")
+        root = logging.getLogger()
+        sink = logging.FileHandler(marker, encoding="utf-8")
+        previous_level = root.level
+        root.addHandler(sink)
+        root.setLevel(logging.INFO)
         try:
             await settings_service.reset_all()
-            assert marker.exists(), "sink olib tashlangan — loglash qayta sozlangan"
+            assert sink in root.handlers, "sink olib tashlangan — loglash qayta sozlangan"
             await settings_service.set("service.log_level", "DEBUG")
-            logger.info("sink hali tirikmi")
+            assert sink in root.handlers
+            logging.getLogger("test").warning("sink hali tirikmi")
         finally:
-            logger.remove(sink)
+            root.removeHandler(sink)
+            root.setLevel(previous_level)
+            sink.close()
 
         assert "sink hali tirikmi" in marker.read_text(encoding="utf-8")
 
