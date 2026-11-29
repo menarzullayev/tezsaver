@@ -81,7 +81,9 @@ def main() -> int:
         print("holat    : yangi")
         return 0
 
-    print(f"holat    : ESKIRGAN — requirements.txt da {latest} ga ko'taring")
+    print(
+        f"holat    : ESKIRGAN — pyproject.toml da {latest} ga ko'taring, keyin export_requirements.py"
+    )
     if args.max_age and age is not None and age > args.max_age:
         print(f"          ({age} kun > {args.max_age} kun chegarasi)")
         return 1

@@ -3,6 +3,83 @@ name = "tezsaver-bot"
 version = "0.1.0"
 description = "TezSaver — Telegram orqali video va audio yuklab beruvchi bot."
 requires-python = ">=3.11"
+dependencies = [
+    # Core Telegram Bot Library and Asynchronous Framework
+    # aiogram: Telegram Bot API bilan asinxron ishlash uchun asosiy kutubxona.
+    "aiogram==3.34.0",
+    # Database and ORM
+    # SQLAlchemy: Ma'lumotlar bazasi bilan ishlash uchun ORM (Object Relational Mapper).
+    # aiomysql: MySQL bilan asinxron ishlash uchun (bot runtime'i shuni ishlatadi).
+    # PyMySQL 1.2.0 da qoladi: 1.2.3+ aiomysql 0.3.2 chaqiradigan funksiyani olib tashlagan
+    # PyMySQL: Alembic migratsiyalari uchun sinxron drayver. Sof Python'da yozilgan,
+    #   shuning uchun `mysqlclient` dan farqli o'laroq C kompilyator yoki MySQL
+    #   header fayllarini talab qilmaydi (CI va konteynerlarda muammosiz o'rnatiladi).
+    # cryptography: MySQL 8 ning standart `caching_sha2_password` autentifikatsiyasi uchun.
+    # Alembic: Ma'lumotlar bazasi migratsiyalarini boshqarish uchun.
+    "SQLAlchemy==2.1.9",
+    # greenlet: SQLAlchemy async ishlashi uchun shart (runtime).
+    "greenlet==3.5.6",
+    "aiomysql==0.3.2",
+    "PyMySQL==1.2.0",
+    "cryptography==50.0.2",
+    "alembic==1.20.1",
+    # Media Downloading and Processing
+    # yt-dlp: YouTube, Instagram va boshqa platformalardan video/audio yuklash.
+    #   `[curl-cffi]` extra'si brauzer TLS imzosini taqlid qilish (impersonation)
+    #   imkonini beradi. Usiz Instagram va TikTok ekstraktorlari ishlamaydi —
+    #   mavjud impersonate target'lar soni nolga teng bo'lib qoladi.
+    "yt-dlp[curl-cffi]==2026.11.23",
+    # Configuration and Environment Variables
+    # python-dotenv: .env faylidan o'zgaruvchilarni yuklash.
+    # pydantic: Ma'lumotlarni tekshirish va sozlamalarni boshqarish.
+    # pydantic-settings: .env fayllari uchun Pydantic bazasida sozlamalarni o'qish.
+    "python-dotenv==1.2.4",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.3",
+    # Logging and Console Output
+    # structlog: tuzilgan (hodisa + maydonlar) loglar.
+    # rich: Konsol chiqishini yaxshilash (ranglar, jadvallar va hokazo).
+    "structlog==26.1.0",
+    "rich==15.0.0",
+    # Navbat, FSM va limitlar
+    # redis: FSM saqlash, kesh, limit hisoblagichlari va sozlama invalidatsiyasi.
+    # arq: uzoq yuklashlar uchun asinxron navbat (ADR-016). yt-dlp va ffmpeg
+    #   handler ichida emas, alohida worker'da bajariladi.
+    "redis==8.2.0",
+    "arq==0.25.0",
+    # Asynchronous HTTP Requests
+    # aiohttp: Asinxron HTTP so'rovlar yuborish uchun (agar zarur bo'lsa).
+    "aiohttp==3.14.5",
+    # Additional Utilities
+    # pillow: Rasmlarni qayta ishlash uchun (masalan, videolarning kichik rasmini olish).
+    "Pillow==13.0.0",
+]
+
+[dependency-groups]
+dev = [
+    # Ishlab chiqish (development) uchun qo'shimcha bog'liqliklar.
+    # O'rnatish: pip install -r requirements.txt -r requirements-dev.txt
+    # Testlash
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "pytest-cov==7.1.0",
+    "pytest-timeout==2.4.0",
+    "pytest-xdist==3.8.0",
+    # Testlar haqiqiy baza bilan ishlaydi (mock yo'q). SQLite async drayveri faqat
+    # testlarda kerak — ishlab chiqarishda MySQL (aiomysql) ishlatiladi.
+    "aiosqlite==0.22.1",
+    # Kod sifati
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    # vulture: chaqirilmagan kodni topadi (ruxsat ro'yxati: tests/vulture_whitelist.py).
+    "vulture==2.16",
+    # Konfiguratsiya fayllarini (CI YAML) sinash uchun
+    "pyyaml==6.0.4",
+    "types-PyYAML==6.0.12.20260815",
+]
+
+[tool.uv]
+package = false
 
 # ---------------------------------------------------------------------------
 # Ruff — linter va formatter
