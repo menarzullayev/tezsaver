@@ -9,7 +9,7 @@ zarur qadamlar.
 * Redis — `tezsaver-redis` konteyneri, port 6399 (bot db 0, testlar db 15).
   Yaratish: `deploy/redis.sh` (restart siyosati, nomlangan volume, AOF —
   uchalasi ham shart; skript ichida sabab yozilgan)
-* `.venv` — `pip install -r requirements.txt`
+* `.venv` — `uv sync --frozen --no-dev`
 
 ## Qadamlar
 

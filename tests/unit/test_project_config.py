@@ -109,7 +109,7 @@ class TestContinuousIntegration:
 
     def test_matrix_covers_supported_python_versions(self) -> None:
         versions = _ci()["jobs"]["quality"]["strategy"]["matrix"]["python-version"]
-        assert "3.11" in versions and "3.12" in versions
+        assert versions == ["3.14"]
 
     def test_actions_are_not_on_deprecated_node_versions(self) -> None:
         """Node 20 ga tayangan action'lar ogohlantirish beradi."""
@@ -182,8 +182,8 @@ class TestPaths:
             "app/main.py",
             "alembic.ini",
             "migrations/env.py",
-            "requirements.txt",
-            "requirements-dev.txt",
+            "pyproject.toml",
+            "uv.lock",
             ".env.example",
             "CLAUDE.md",
             "README.md",

@@ -24,22 +24,11 @@ PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." &
 cd "$PROJECT_DIR"
 
 VENV_DIR="$PROJECT_DIR/.venv"
-STAMP_FILE="$VENV_DIR/.deps-stamp"
 
-if [ ! -x "$VENV_DIR/bin/python" ]; then
-  python3 -m venv "$VENV_DIR"
-fi
-
-# Bog'liqliklar o'zgarmagan bo'lsa, qayta o'rnatishni o'tkazib yuboramiz.
-DEPS_HASH="$(cat requirements.txt requirements-dev.txt | sha256sum | cut -d' ' -f1)"
-if [ "$(cat "$STAMP_FILE" 2>/dev/null || true)" != "$DEPS_HASH" ]; then
-  "$VENV_DIR/bin/python" -m pip install --quiet --upgrade pip
-  "$VENV_DIR/bin/python" -m pip install --quiet -r requirements-dev.txt
-  echo "$DEPS_HASH" >"$STAMP_FILE"
-  echo "TezSaver: bog'liqliklar o'rnatildi (.venv)."
-else
-  echo "TezSaver: bog'liqliklar allaqachon dolzarb (.venv)."
-fi
+# uv.lock bo'yicha o'rnatadi; o'zgarish bo'lmasa bir zumda tugaydi.
+command -v uv >/dev/null 2>&1 || python3 -m pip install --quiet uv
+uv sync --frozen --quiet
+echo "TezSaver: bog'liqliklar dolzarb (.venv)."
 
 # FFmpeg web sessiyalarida o'rnatilmagan. yt-dlp postprocessing'ini uchdan-uchgacha
 # sinash kerak bo'lsa, quyidagi qatorni izohdan chiqaring (sessiya ~1 daqiqa

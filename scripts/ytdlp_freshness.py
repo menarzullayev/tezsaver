@@ -31,15 +31,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 PYPI = "https://pypi.org/pypi/yt-dlp/json"
-REQUIREMENTS = Path(__file__).resolve().parent.parent / "requirements.txt"
-_PIN = re.compile(r"^yt-dlp(?:\[[^\]]+\])?==(?P<version>\S+)", re.MULTILINE)
+PYPROJECT = Path(__file__).resolve().parent.parent / "pyproject.toml"
+_PIN = re.compile(r'^\s*"yt-dlp(?:\[[^\]]+\])?==(?P<version>[^"]+)"', re.MULTILINE)
 
 
 def pinned_version() -> str:
-    """`requirements.txt` dagi qadalgan versiya."""
-    match = _PIN.search(REQUIREMENTS.read_text())
+    """`pyproject.toml` dagi qadalgan versiya."""
+    match = _PIN.search(PYPROJECT.read_text(encoding="utf-8"))
     if match is None:
-        raise SystemExit(f"{REQUIREMENTS} da `yt-dlp==` qatori topilmadi")
+        raise SystemExit(f"{PYPROJECT} da `yt-dlp==` qatori topilmadi")
     return match.group("version")
 
 
@@ -81,7 +81,7 @@ def main() -> int:
         print("holat    : yangi")
         return 0
 
-    print(f"holat    : ESKIRGAN — requirements.txt da {latest} ga ko'taring")
+    print(f"holat    : ESKIRGAN — pyproject.toml da {latest} ga ko'taring")
     if args.max_age and age is not None and age > args.max_age:
         print(f"          ({age} kun > {args.max_age} kun chegarasi)")
         return 1

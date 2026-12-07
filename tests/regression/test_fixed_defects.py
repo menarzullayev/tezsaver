@@ -12,6 +12,7 @@ import json
 import logging
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -65,14 +66,12 @@ def _close_logs() -> None:
             handler.close()
 
 
-def _requirement_lines(name: str = "requirements.txt") -> list[str]:
-    """Faqat haqiqiy bog'liqlik qatorlari (izohlar tashlab yuboriladi)."""
-    text = (BASE_DIR / name).read_text(encoding="utf-8")
-    return [
-        line.strip()
-        for line in text.splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    ]
+def _requirement_lines(group: str = "prod") -> list[str]:
+    """`pyproject.toml` dagi bog'liqliklar (`prod` yoki `dev` guruhi)."""
+    data = tomllib.loads((BASE_DIR / "pyproject.toml").read_text(encoding="utf-8"))
+    if group == "dev":
+        return data["dependency-groups"]["dev"]
+    return data["project"]["dependencies"]
 
 
 class TestDependencyInstall:
@@ -95,9 +94,7 @@ class TestDependencyInstall:
 
     def test_every_dependency_is_pinned(self) -> None:
         """Qadalmagan versiya deploy natijasini oldindan aytib bo'lmas qiladi."""
-        for line in _requirement_lines():
-            if line.startswith("-r "):
-                continue
+        for line in _requirement_lines() + _requirement_lines("dev"):
             assert "==" in line, f"versiya qadalmagan: {line}"
 
 
@@ -344,16 +341,12 @@ class TestRequirementsCompleteness:
 
     @staticmethod
     def _pinned() -> set[str]:
-        """requirements + requirements-dev dagi barcha qadalgan paket nomlari."""
-        names: set[str] = set()
-        for name in ("requirements.txt", "requirements-dev.txt"):
-            for line in _requirement_lines(name):
-                if line.startswith("-r "):
-                    continue
-                # `paket==1.2.3` yoki `paket[extra]==1.2.3`
-                pkg = line.split("==")[0].split("[")[0].strip().lower()
-                names.add(pkg)
-        return names
+        """`pyproject.toml` dagi barcha qadalgan paket nomlari."""
+        # `paket==1.2.3` yoki `paket[extra]==1.2.3`
+        return {
+            line.split("==")[0].split("[")[0].strip().lower()
+            for line in _requirement_lines() + _requirement_lines("dev")
+        }
 
     def test_test_time_imports_are_declared(self) -> None:
         """Testlar import qiladigan tashqi paketlar requirements'da bo'lishi shart.
@@ -377,12 +370,8 @@ class TestRequirementsCompleteness:
 
     def test_runtime_async_db_needs_greenlet(self) -> None:
         """SQLAlchemy async greenlet'siz runtime'da yiqiladi — u prod paketi."""
-        prod = {
-            line.split("==")[0].split("[")[0].strip().lower()
-            for line in _requirement_lines("requirements.txt")
-            if not line.startswith("-r ")
-        }
-        assert "greenlet" in prod, "greenlet requirements.txt da bo'lishi kerak (dev emas)"
+        prod = {line.split("==")[0].split("[")[0].strip().lower() for line in _requirement_lines()}
+        assert "greenlet" in prod, "greenlet prod bog'liqliklarida bo'lishi kerak (dev emas)"
 
 
 class TestBootstrapAdminIdsFromEnvironment:
