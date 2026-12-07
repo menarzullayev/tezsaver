@@ -4,7 +4,7 @@ Telegram bot: YouTube, Instagram, TikTok, VK, X, Facebook va Pinterest'dan
 video/audio yuklab beradi. Daromad modeli — homiy kanal slotlarini sotish
 (ADR-002) va PRO obuna.
 
-Stek: **Python 3.11+**, aiogram 3, SQLAlchemy 2 (async) + MySQL, Redis + arq,
+Stek: **Python 3.14**, aiogram 3, SQLAlchemy 2 (async) + MySQL, Redis + arq,
 yt-dlp[curl-cffi] + FFmpeg, pydantic-settings, loguru.
 
 ## Eng muhim tamoyil: sozlamalar kodda emas
@@ -133,8 +133,7 @@ pytest -q --collect-only | tail -1                                           # t
 Lokalda:
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
+uv sync --frozen && source .venv/bin/activate
 cp .env.example .env    # BOT_TOKEN va BOOTSTRAP_ADMIN_IDS ni to'ldiring
 docker run -d --name tezsaver-redis -p 6399:6379 redis:7-alpine
 alembic upgrade head

@@ -29,7 +29,7 @@ tushirish shart emas.
 
 ## Talablar
 
-* Python 3.11+
+* Python 3.14 va [uv](https://docs.astral.sh/uv/)
 * MySQL 8+
 * Redis 7+
 * FFmpeg (kesish va format birlashtirish uchun)
@@ -42,8 +42,7 @@ tushirish shart emas.
 git clone https://github.com/menarzullayev/tezsaver.git
 cd tezsaver
 
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+uv sync --frozen --no-dev && source .venv/bin/activate
 
 cp .env.example .env
 # BOT_TOKEN va BOOTSTRAP_ADMIN_IDS ni to'ldiring
@@ -62,7 +61,7 @@ arq app.worker.WorkerSettings
 ## Ishlab chiqish
 
 ```bash
-pip install -r requirements-dev.txt
+uv sync --frozen && source .venv/bin/activate
 docker run -d --name tezsaver-redis -p 6399:6379 redis:7-alpine
 
 ruff format . && ruff check --fix . && mypy && pytest -q
