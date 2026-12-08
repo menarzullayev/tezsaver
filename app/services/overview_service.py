@@ -15,6 +15,7 @@ from typing import Any
 import structlog
 from sqlalchemy import extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.media import Download, DownloadStatus
 from app.models.payment import Payment, PaymentProvider, PaymentStatus
@@ -115,10 +116,10 @@ class OverviewService:
 
         async with self._session_factory() as session:
 
-            async def count(model: type, *where: object) -> int:
+            async def count(model: type, *where: ColumnElement[bool]) -> int:
                 query = select(func.count()).select_from(model)
                 for clause in where:
-                    query = query.where(clause)  # type: ignore[arg-type]
+                    query = query.where(clause)
                 return int(await session.scalar(query) or 0)
 
             done = Download.status == DownloadStatus.DONE

@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from app.core.errors import ExtractorError, MediaNotFoundError
-from app.services.extractor import Extractor
+from app.services.extractor import Extractor, MediaInfo
 from app.services.settings_service import SettingsService
 
 # Haqiqiy yuklash 120 soniyalik umumiy chegaraga sig'maydi: sekin kanalda
@@ -40,7 +40,7 @@ async def extractor(settings_service: SettingsService, tmp_path: Path) -> Extrac
     return Extractor(settings_service, tmp_path / "downloads")
 
 
-async def _probe_or_skip(extractor: Extractor, url: str, *, platform: str) -> object:
+async def _probe_or_skip(extractor: Extractor, url: str, *, platform: str) -> MediaInfo:
     """Ma'lumot oladi; tarmoq/ekstraktor muammosida testni o'tkazib yuboradi."""
     try:
         return await extractor.probe(url, platform=platform)
@@ -82,8 +82,8 @@ class TestYouTube:
         self, extractor: Extractor, settings_service: SettingsService
     ) -> None:
         info = await _probe_or_skip(extractor, YOUTUBE, platform="youtube")
-        assert info.title  # type: ignore[attr-defined]
-        assert info.duration_s and info.duration_s > 0  # type: ignore[attr-defined]
+        assert info.title
+        assert info.duration_s and info.duration_s > 0
 
     async def test_real_download_produces_playable_file(
         self, extractor: Extractor, settings_service: SettingsService
@@ -195,7 +195,7 @@ class TestSizeEstimation:
 
         info = await _probe_or_skip(extractor, YOUTUBE, platform="youtube")
         sizes = estimate_quality_sizes(
-            info,  # type: ignore[arg-type]
+            info,
             ["360p", "720p", "audio"],
         )
         # Kamida bitta sifat uchun hajm chiqishi kerak.

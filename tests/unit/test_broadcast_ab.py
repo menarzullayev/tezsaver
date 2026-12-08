@@ -10,6 +10,8 @@ sinaladi.
 
 from __future__ import annotations
 
+from typing import cast
+
 import pytest
 
 from app.models.broadcast import BroadcastCampaign, ContentType
@@ -31,7 +33,7 @@ def _campaign(**kwargs: object) -> BroadcastCampaign:
 class TestVariantChoice:
     def test_without_ab_the_base_text_goes_out(self) -> None:
         text, variant = BroadcastEngine._resolve_content(
-            None,  # type: ignore[arg-type]  # `self` ishlatilmaydi
+            cast(BroadcastEngine, None),  # `self` ishlatilmaydi
             _campaign(variant_a_text="A", variant_b_text="B"),
             index=0,
             sample_size=10,
@@ -45,7 +47,7 @@ class TestVariantChoice:
         counts = {"a": 0, "b": 0}
         for index in range(20):
             text, variant = BroadcastEngine._resolve_content(
-                None,  # type: ignore[arg-type]
+                cast(BroadcastEngine, None),
                 _campaign(variant_a_text="A", variant_b_text="B"),
                 index=index,
                 sample_size=20,
@@ -59,7 +61,7 @@ class TestVariantChoice:
     def test_outside_the_sample_everyone_gets_the_winner(self) -> None:
         """G'olib aniqlangach qolganlarga faqat o'sha ketadi."""
         text, variant = BroadcastEngine._resolve_content(
-            None,  # type: ignore[arg-type]
+            cast(BroadcastEngine, None),
             _campaign(variant_a_text="A", variant_b_text="B", ab_winner="b"),
             index=999,
             sample_size=10,
@@ -71,7 +73,7 @@ class TestVariantChoice:
     def test_an_empty_variant_falls_back_to_the_base_text(self) -> None:
         """Admin faqat bitta variant yozgan bo'lsa bo'sh xabar ketmasligi kerak."""
         text, _ = BroadcastEngine._resolve_content(
-            None,  # type: ignore[arg-type]
+            cast(BroadcastEngine, None),
             _campaign(variant_a_text=None, variant_b_text="B", ab_winner="a"),
             index=0,
             sample_size=10,

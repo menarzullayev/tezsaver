@@ -29,6 +29,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     InputMediaAudio,
     InputMediaVideo,
+    InputPaidMediaLivePhoto,
     InputPaidMediaPhoto,
     InputPaidMediaVideo,
     Message,
@@ -359,7 +360,9 @@ async def _working_indicator(
         text = t("download.working_percent", percent=percent)
         if use_draft:
             with suppress(TelegramAPIError):
-                await notice.bot.send_message_draft(  # type: ignore[union-attr]
+                bot = notice.bot
+                assert bot is not None
+                await bot.send_message_draft(
                     chat_id=notice.chat.id, draft_id=notice.message_id, text=text
                 )
                 return
@@ -369,9 +372,9 @@ async def _working_indicator(
         shown = 0
         while True:
             with suppress(TelegramAPIError):
-                await notice.bot.send_chat_action(  # type: ignore[union-attr]
-                    chat_id=notice.chat.id, action=ChatAction.UPLOAD_VIDEO
-                )
+                bot = notice.bot
+                assert bot is not None
+                await bot.send_chat_action(chat_id=notice.chat.id, action=ChatAction.UPLOAD_VIDEO)
             if step > 0:
                 current = int(progress.percent)
                 if current >= shown + step:
@@ -1679,7 +1682,7 @@ async def _send_paid(
     Natija alohida, pullik keshga yoziladi — bepul so'rov uni ko'rmaydi,
     lekin ikkinchi xaridor uchun fayl qaytadan yuklanmaydi.
     """
-    media: list[InputPaidMediaVideo | InputPaidMediaPhoto] = []
+    media: list[InputPaidMediaLivePhoto | InputPaidMediaPhoto | InputPaidMediaVideo] = []
     temp_paths: list[Path] = []
     for item in batch.items[:MAX_MEDIA_GROUP]:
         source: str | FSInputFile
@@ -1705,7 +1708,7 @@ async def _send_paid(
             lambda: bot.send_paid_media(
                 chat_id=chat_id,
                 star_count=stars,
-                media=media,  # type: ignore[arg-type]
+                media=media,
                 caption=caption,
                 parse_mode="HTML",
                 # Narx payload oxirida: `PaidMediaPurchased` to'langan Stars
@@ -1800,7 +1803,7 @@ async def _send_group(
             partial(
                 bot.send_media_group,
                 chat_id=chat_id,
-                media=builder.build(),  # type: ignore[arg-type]  # builder faqat photo/video
+                media=list(builder.build()),  # builder faqat photo/video
             ),
             attempts=attempts,
         )
@@ -1858,7 +1861,7 @@ def _cover(item: DownloadResult) -> FSInputFile | None:
 def _attach(
     builder: MediaGroupBuilder,
     media_type: str,
-    media: object,
+    media: str | FSInputFile,
     *,
     width: int | None = None,
     height: int | None = None,
@@ -1866,10 +1869,10 @@ def _attach(
 ) -> None:
     """Media_group'ga element qo'shadi (rasm yoki video)."""
     if media_type == "photo":
-        builder.add_photo(media=media)  # type: ignore[arg-type]
+        builder.add_photo(media=media)
     else:
         builder.add_video(
-            media=media,  # type: ignore[arg-type]
+            media=media,
             width=width,
             height=height,
             cover=cover,

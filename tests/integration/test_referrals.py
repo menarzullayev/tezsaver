@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.container import Container
 from app.models.user import User
+from app.services.settings_service import SettingsService
 from app.services.user_service import UserService
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message
@@ -214,12 +215,14 @@ class TestQualityIsNotAOneWayDoor:
             )
         assert stored is None, "tanlov bekor qilinmadi"
 
-    async def test_the_keyboard_offers_the_way_back(self, settings_service: object) -> None:
+    async def test_the_keyboard_offers_the_way_back(
+        self, settings_service: SettingsService
+    ) -> None:
         from app.i18n.catalog import FALLBACK_LANGUAGE
         from app.i18n.translator import BoundTranslator, Translator
         from app.keyboards.common import quality_choice_keyboard
 
-        bound = BoundTranslator(Translator(settings_service), FALLBACK_LANGUAGE)  # type: ignore[arg-type]
+        bound = BoundTranslator(Translator(settings_service), FALLBACK_LANGUAGE)
         markup = quality_choice_keyboard(["360p", "720p"], bound)
 
         callbacks = [b.callback_data for row in markup.inline_keyboard for b in row]

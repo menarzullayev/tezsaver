@@ -8,7 +8,7 @@ bilishning yo'li yo'q edi.
 from __future__ import annotations
 
 import json
-from typing import ClassVar
+from typing import ClassVar, cast
 
 import pytest
 from aiogram import Bot
@@ -35,8 +35,8 @@ def _menus(state: TelegramState) -> list[dict[str, object]]:
 
 def _names(payload: dict[str, object]) -> list[str]:
     raw = payload["commands"]
-    commands = json.loads(raw) if isinstance(raw, str) else raw
-    return [str(c["command"]) for c in commands]  # type: ignore[union-attr]
+    commands = json.loads(raw) if isinstance(raw, str) else cast("list[dict[str, object]]", raw)
+    return [str(c["command"]) for c in commands]
 
 
 def _is_admin_scope(payload: dict[str, object]) -> bool:
