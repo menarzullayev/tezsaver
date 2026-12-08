@@ -246,7 +246,7 @@ def _bad_html(payload: dict[str, Any]) -> str | None:
             continue
         for tag in _TAG.findall(value):
             if tag.lower() not in _SUPPORTED_TAGS:
-                return tag
+                return str(tag)
     return None
 
 

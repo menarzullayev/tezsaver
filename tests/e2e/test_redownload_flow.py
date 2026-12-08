@@ -47,7 +47,7 @@ def _redownload_token(state: TelegramState, chat_id: int) -> str:
             for button in row:
                 cb = button.get("callback_data", "")
                 if cb.startswith("re:"):
-                    return cb
+                    return str(cb)
     raise AssertionError("qayta yuklash tugmasi topilmadi")
 
 

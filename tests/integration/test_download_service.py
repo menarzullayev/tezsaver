@@ -485,7 +485,7 @@ class TestFailureDetail:
         assert len(_error_detail(ValueError("x" * 5_000))) <= 500
 
     async def test_a_failed_download_stores_the_detail(
-        self, download_service: DownloadService, session_factory: async_sessionmaker
+        self, download_service: DownloadService, session_factory: async_sessionmaker[AsyncSession]
     ) -> None:
         """Yozuv oxirigacha boradi: xizmatdan bazagacha."""
         async with session_factory() as session:
@@ -517,7 +517,7 @@ class TestFailureDetail:
             assert "Sign in to confirm" in stored.error_detail
 
     async def test_recent_failures_returns_the_newest_first(
-        self, download_service: DownloadService, session_factory: async_sessionmaker
+        self, download_service: DownloadService, session_factory: async_sessionmaker[AsyncSession]
     ) -> None:
         async with session_factory() as session:
             for index, platform in enumerate(("youtube", "instagram")):
@@ -542,7 +542,7 @@ class TestFailureDetail:
         assert "yiqildi" in rows[0][1]
 
     async def test_successful_downloads_are_not_listed(
-        self, download_service: DownloadService, session_factory: async_sessionmaker
+        self, download_service: DownloadService, session_factory: async_sessionmaker[AsyncSession]
     ) -> None:
         async with session_factory() as session:
             session.add(

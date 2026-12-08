@@ -196,7 +196,7 @@ class TestCrossProcessInvalidation:
             await writer.set("gate.slots", 6)
 
             async def reader_sees_new_value() -> bool:
-                return await reader.get("gate.slots") == 6
+                return bool(await reader.get("gate.slots") == 6)
 
             assert await wait_for(reader_sees_new_value, limit=5.0), (
                 "invalidatsiya signali yetib bormadi yoki kesh tozalanmadi"

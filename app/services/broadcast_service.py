@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from aiogram import Bot
 from redis.asyncio import Redis
@@ -113,5 +114,5 @@ class BroadcastService:
     async def export_csv(self, campaign_id: int, path: Path) -> int:
         return await self._campaigns.export_csv(campaign_id, path)
 
-    async def analytics(self, campaign_id: int) -> dict:
+    async def analytics(self, campaign_id: int) -> dict[str, Any]:
         return await self._campaigns.analytics_summary(campaign_id)

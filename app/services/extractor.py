@@ -429,7 +429,8 @@ def _avatar_width(user: Any) -> int:
         return 0
     info = user.get("hd_profile_pic_url_info")
     if isinstance(info, dict) and isinstance(info.get("width"), int):
-        return max(0, info["width"])
+        width: int = info["width"]
+        return max(0, width)
     versions = user.get("hd_profile_pic_versions")
     if not isinstance(versions, list):
         return 0
@@ -1547,7 +1548,7 @@ def _instagram_ies() -> tuple[type[Any], ...]:
     from yt_dlp.extractor.instagram import InstagramIE, InstagramStoryIE
 
     def patched(base: Any) -> type[Any]:
-        class _Patched(base):
+        class _Patched(base):  # type: ignore[misc]  # yt_dlp ships no type stubs; subclassing its Any base is intended
             IE_NAME = base.IE_NAME
 
             @classmethod

@@ -70,8 +70,10 @@ def _requirement_lines(group: str = "prod") -> list[str]:
     """`pyproject.toml` dagi bog'liqliklar (`prod` yoki `dev` guruhi)."""
     data = tomllib.loads((BASE_DIR / "pyproject.toml").read_text(encoding="utf-8"))
     if group == "dev":
-        return data["dependency-groups"]["dev"]
-    return data["project"]["dependencies"]
+        dev: list[str] = data["dependency-groups"]["dev"]
+        return dev
+    prod: list[str] = data["project"]["dependencies"]
+    return prod
 
 
 class TestDependencyInstall:

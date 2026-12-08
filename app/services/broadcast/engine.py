@@ -8,6 +8,7 @@ import random
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Any
 
 import structlog
 from aiogram import Bot
@@ -391,7 +392,7 @@ class BroadcastEngine:
         result: BroadcastResult,
     ) -> tuple[bool, int | None]:
         paid = await self._settings.get_bool("ads.allow_paid_broadcast")
-        kwargs: dict = {}
+        kwargs: dict[str, Any] = {}
         if paid:
             kwargs["allow_paid_broadcast"] = True
         try:

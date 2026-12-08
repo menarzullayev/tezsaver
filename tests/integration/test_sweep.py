@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from aiogram import Bot
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import sweep
 from app.config.settings import BootstrapSettings, ConfigurationError
@@ -31,7 +31,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 @pytest.fixture
 async def sweep_db(
     bootstrap_settings: BootstrapSettings, bot: Bot, monkeypatch: pytest.MonkeyPatch
-) -> AsyncIterator[async_sessionmaker]:
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
     """Skriptni test bazasi va test Telegram serveriga qaratadi.
 
     Skript konteynerni O'ZI quradi va oxirida yopadi — shuning uchun unga
@@ -49,7 +49,7 @@ async def sweep_db(
 
 class TestSweepRun:
     async def test_empty_queue_sends_nothing(
-        self, sweep_db: async_sessionmaker, telegram_state: TelegramState
+        self, sweep_db: async_sessionmaker[AsyncSession], telegram_state: TelegramState
     ) -> None:
         """Ish yo'q bo'lsa skript jimgina tugaydi — har 5 daqiqada shunday."""
         await sweep.run()
@@ -57,7 +57,7 @@ class TestSweepRun:
         assert not [m for m in telegram_state.sent if m.method == "sendMessage"]
 
     async def test_a_due_campaign_is_actually_delivered(
-        self, sweep_db: async_sessionmaker, telegram_state: TelegramState
+        self, sweep_db: async_sessionmaker[AsyncSession], telegram_state: TelegramState
     ) -> None:
         settings = SettingsService(sweep_db)
         await UserService(sweep_db, settings).get_or_create(700_501)
@@ -76,7 +76,7 @@ class TestSweepRun:
         assert after.status != CampaignStatus.SCHEDULED, "kampaniya navbatda qoldi"
 
     async def test_a_future_campaign_is_left_alone(
-        self, sweep_db: async_sessionmaker, telegram_state: TelegramState
+        self, sweep_db: async_sessionmaker[AsyncSession], telegram_state: TelegramState
     ) -> None:
         settings = SettingsService(sweep_db)
         await UserService(sweep_db, settings).get_or_create(700_502)

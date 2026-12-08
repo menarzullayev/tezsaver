@@ -45,9 +45,11 @@ def test_rotates_by_size_and_loses_nothing(tmp_path: Path, compression: str) -> 
 def test_a_repeating_clock_never_overwrites_an_archive(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from datetime import datetime
+
     from app.config import log_rotation
 
-    class FrozenClock(log_rotation.datetime):
+    class FrozenClock(datetime):
         @classmethod
         def now(cls, tz: object = None) -> FrozenClock:
             return cls(2026, 1, 1, 12, 0, 0, 0)
