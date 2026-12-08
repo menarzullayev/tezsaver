@@ -5,10 +5,10 @@ from __future__ import annotations
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, BigIntPk, TimestampMixin
+from app.models.base import Base, BigIntPk, TimestampMixin, UTCDateTime
 
 
 class CampaignStatus(StrEnum):
@@ -74,11 +74,9 @@ class BroadcastCampaign(Base, TimestampMixin):
     ab_sample_pct: Mapped[int] = mapped_column(Integer, default=20, nullable=False)
     ab_winner: Mapped[str | None] = mapped_column(String(1), nullable=True)
 
-    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    scheduled_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     recurring: Mapped[str] = mapped_column(String(16), default=RecurringKind.NONE, nullable=False)
-    recurring_next_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    recurring_next_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
     is_test: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     include_pro: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -94,8 +92,8 @@ class BroadcastCampaign(Base, TimestampMixin):
     failed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     clicks: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class BroadcastDelivery(Base, TimestampMixin):
@@ -164,4 +162,4 @@ class BroadcastTrigger(Base, TimestampMixin):
         BigInteger, ForeignKey("broadcast_drafts.id", ondelete="SET NULL"), nullable=True
     )
     content_text: Mapped[str | None] = mapped_column(Text, nullable=True)
-    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_run_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)

@@ -7,6 +7,7 @@ shunda `.env` yagona manba bo'lib qoladi va parol ikki joyda saqlanmaydi.
 from __future__ import annotations
 
 import asyncio
+import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -26,7 +27,9 @@ target_metadata = Base.metadata
 
 
 def _database_url() -> str:
-    """`.env` dagi asinxron ulanish URL'i.
+    """Asinxron ulanish URL'i: muhit o'zgaruvchisi (`DB_URL`, `DATABASE_URL`), so'ng `.env`.
+
+    Muhit o'zgaruvchisi db-matrix uchun: CI migratsiyani BOT_TOKEN'siz ishga tushiradi.
 
     **`DB_URL`, `DB_SYNC_URL` emas.** Nom chalg'itadi: `DB_SYNC_URL`
     Alembic uchundek ko'rinadi, lekin uni faqat `deploy/` dagi qobiq
@@ -34,7 +37,7 @@ def _database_url() -> str:
     bering — `DB_SYNC_URL` ni o'zgartirish JIMGINA e'tiborsiz qoladi va
     migratsiya ishlab chiqarish bazasiga tushadi.
     """
-    return BootstrapSettings().DB_URL
+    return os.environ.get("DB_URL") or os.environ.get("DATABASE_URL") or BootstrapSettings().DB_URL
 
 
 def _skip_sqlite_foreign_keys(

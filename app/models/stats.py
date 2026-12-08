@@ -24,10 +24,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Float
+from sqlalchemy import JSON, Float
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, BigIntPk, TimestampMixin
+from app.models.base import Base, BigIntPk, TimestampMixin, UTCDateTime
 
 
 class StatsSnapshot(Base, TimestampMixin):
@@ -42,7 +42,7 @@ class StatsSnapshot(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(BigIntPk, primary_key=True, autoincrement=True)
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     #: Raqamlar qachon hisoblangani — panel shuni "N soat oldin" deb ko'rsatadi.
-    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    computed_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     #: Oxirgi hisoblash necha soniya olgani. `collect()` shunga qarab
     #: qaror qiladi: kichik bazada jonli hisoblash arzon va panel doim
     #: yangi bo'ladi, katta bazada esa faqat taymer yozgan nusxa o'qiladi.

@@ -14,7 +14,6 @@ from enum import StrEnum
 from sqlalchemy import (
     BigInteger,
     Boolean,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -24,7 +23,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, BigIntPk, TimestampMixin
+from app.models.base import Base, BigIntPk, TimestampMixin, UTCDateTime
 
 
 class PlacementStatus(StrEnum):
@@ -87,8 +86,8 @@ class Placement(Base, TimestampMixin):
         BigInteger, ForeignKey("sponsor_channels.id", ondelete="CASCADE"), nullable=False
     )
     slot_no: Mapped[int] = mapped_column(Integer, nullable=False)
-    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     fee: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     currency: Mapped[str] = mapped_column(String(8), default="UZS", nullable=False)
     status: Mapped[str] = mapped_column(
@@ -114,8 +113,8 @@ class SubEvent(Base, TimestampMixin):
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    first_seen_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     # Kanaldan chiqib ketgan vaqt. `None` — hozir ham obuna. Yozuv o'chirilmaydi:
     # homiyga "hozir nechta" va "jami nechta bo'lgan" ikkalasi ham kerak, va
     # ikkinchisisiz kampaniya samarasini o'lchab bo'lmaydi.
-    left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    left_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)

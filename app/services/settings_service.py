@@ -248,7 +248,7 @@ class SettingsService:
             with suppress(Exception):
                 await pubsub.unsubscribe(INVALIDATION_CHANNEL)
             with suppress(Exception):
-                await pubsub.aclose()
+                await pubsub.aclose()  # type: ignore[no-untyped-call]  # shortcut: redis 5.3 PubSub.aclose is unannotated; remove when redis is typed
 
     # ------------------------------------------------------------------ meta
 

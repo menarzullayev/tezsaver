@@ -5,7 +5,9 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from sqlalchemy import BigInteger, DateTime, Integer, MetaData, func
+from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.types import TypeDecorator
 
 #: Avtoinkrement birlamchi kalit uchun tur.
 #:
@@ -24,6 +26,30 @@ NAMING_CONVENTION = {
     "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
     "pk": "pk_%(table_name)s",
 }
+
+
+class UTCDateTime(TypeDecorator[datetime]):
+    """Vaqt zonali datetime: bazaga UTC sifatida yoziladi, o'qilganda aware bo'ladi.
+
+    MySQL `DATETIME` zonani saqlamaydi, PostgreSQL esa saqlaydi. Shu tur ikkalasida
+    bir xil natija beradi, shuning uchun `ends_at > now` kabi solishtirishlar
+    ikki bazada ham bir xil ishlaydi (0008.43). DDL `DateTime(timezone=True)` bilan
+    bir xil, migratsiyalar o'zgarmaydi.
+    """
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        utc = (value if value.tzinfo is not None else value.replace(tzinfo=UTC)).astimezone(UTC)
+        return utc.replace(tzinfo=None) if dialect.name == "mysql" else utc
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
 class Base(DeclarativeBase):

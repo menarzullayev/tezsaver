@@ -87,8 +87,11 @@ class TestDependencyInstall:
             f"toza konteynerda `pip install` butunlay uziladi: {installed}"
         )
 
-    def test_pure_python_driver_is_pinned(self) -> None:
-        assert any(line.startswith("PyMySQL==") for line in _requirement_lines())
+    def test_mysql_driver_is_asyncmy_only(self) -> None:
+        """MySQL uchun yagona drayver asyncmy (0008.43); aiomysql va PyMySQL yo'q."""
+        lines = _requirement_lines()
+        assert any(line.startswith("asyncmy==") for line in lines)
+        assert not any(line.lower().startswith(("aiomysql", "pymysql")) for line in lines)
 
     def test_curl_cffi_extra_is_requested(self) -> None:
         """Usiz Instagram va TikTok ekstraktorlari ishlamaydi."""

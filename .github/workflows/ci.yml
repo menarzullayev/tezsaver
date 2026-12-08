@@ -27,18 +27,22 @@ concurrency:
 
 jobs:
   ci:
-    # Lint, types, tests and the rest of the standard gates live in the reusable workflow (v1.3).
-    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.3
+    # Lint, types, tests and the rest of the standard gates live in the reusable workflow (v1.5).
+    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.5
     with:
       # Redis on port 6399: TEST_REDIS_URL below uses the same port.
       redis: true
       redis-port: "6399"
+      # db-matrix (0008.43): tests and the Alembic round trip on PostgreSQL 18, MySQL 8.4 and SQLite.
+      # The matrix sets DATABASE_URL per leg; the tests run serially because each leg shares one database.
+      db-matrix: true
+      alembic-roundtrip: true
+      alembic-url-var: "DATABASE_URL"
       # 0008.16: PR1 only changes tooling; diff coverage is measured and restored to 80 in PR3.
       diff-cover-min: 0
       coverage-source: "app"
-      test-command: "pytest -q -n 4"
+      test-command: "pytest -q"
       env-json: '{"TEST_REDIS_URL": "redis://127.0.0.1:6399/15", "PYTHONNOUSERSITE": "1"}'
-      # The repository has no src/ layout yet; the L3 move is a later PR.
       required-files: false
       fluent-check: false
 

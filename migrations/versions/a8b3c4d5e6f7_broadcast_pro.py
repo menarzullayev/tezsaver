@@ -202,9 +202,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_broadcast_clicks_campaign", table_name="broadcast_clicks")
+    # Jadval o'chirilganda uning indekslari ham ketadi. MySQL esa FK ishlatayotgan
+    # indeksni alohida o'chirishga ruxsat bermaydi (1553), shuning uchun indeks
+    # alohida tushirilmaydi (0008.43).
     op.drop_table("broadcast_clicks")
-    op.drop_index("ix_broadcast_deliveries_campaign", table_name="broadcast_deliveries")
     op.drop_table("broadcast_deliveries")
     op.drop_table("broadcast_triggers")
     op.drop_table("broadcast_drafts")

@@ -7,6 +7,7 @@ qiymatlar qoladi — qolganlari `app.config.registry` da (dinamik).
 from __future__ import annotations
 
 import logging
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -413,8 +414,11 @@ class TestFixtureIsolation:
     """
 
     def test_database_is_not_a_real_server(self, bootstrap_settings: BootstrapSettings) -> None:
-        assert "sqlite" in bootstrap_settings.DB_URL
-        assert "mysql" not in bootstrap_settings.DB_URL
+        """Test bazasi SQLite fayli yoki CI'ning `DATABASE_URL` i (db-matrix); prod emas."""
+        url = bootstrap_settings.DB_URL
+        ci_url = os.environ.get("DATABASE_URL")
+        assert url.startswith("sqlite") or (ci_url is not None and url == ci_url), url
+        assert "root:password" not in url, "sukut prod URL testga tushdi"
 
     def test_redis_is_the_test_instance(self, bootstrap_settings: BootstrapSettings) -> None:
         assert ":6379" not in bootstrap_settings.REDIS_URL, (

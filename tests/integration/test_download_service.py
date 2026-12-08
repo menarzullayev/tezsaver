@@ -488,9 +488,10 @@ class TestFailureDetail:
         self, download_service: DownloadService, session_factory: async_sessionmaker[AsyncSession]
     ) -> None:
         """Yozuv oxirigacha boradi: xizmatdan bazagacha."""
+        user = await create_user(session_factory, tg_id=TG_ID + 800)
         async with session_factory() as session:
             row = Download(
-                user_id=1,
+                user_id=user.id,
                 platform="youtube",
                 media_id="ERRDETAIL",
                 source_url="https://youtu.be/ERRDETAIL",
@@ -519,11 +520,12 @@ class TestFailureDetail:
     async def test_recent_failures_returns_the_newest_first(
         self, download_service: DownloadService, session_factory: async_sessionmaker[AsyncSession]
     ) -> None:
+        user = await create_user(session_factory, tg_id=TG_ID + 801)
         async with session_factory() as session:
             for index, platform in enumerate(("youtube", "instagram")):
                 session.add(
                     Download(
-                        user_id=1,
+                        user_id=user.id,
                         platform=platform,
                         media_id=f"F{index}",
                         source_url=f"https://x/{index}",
@@ -544,10 +546,11 @@ class TestFailureDetail:
     async def test_successful_downloads_are_not_listed(
         self, download_service: DownloadService, session_factory: async_sessionmaker[AsyncSession]
     ) -> None:
+        user = await create_user(session_factory, tg_id=TG_ID + 802)
         async with session_factory() as session:
             session.add(
                 Download(
-                    user_id=1,
+                    user_id=user.id,
                     platform="youtube",
                     media_id="OK",
                     source_url="https://x/ok",

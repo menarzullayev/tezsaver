@@ -119,7 +119,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable  # noqa: E402
 from redis.asyncio import Redis  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker  # noqa: E402
 
-from app.core.db import create_all, make_engine, make_session_factory  # noqa: E402
+from app.core.db import create_all, drop_all, make_engine, make_session_factory  # noqa: E402
 from app.core.redis import make_redis, ping  # noqa: E402
 from app.services.broadcast_service import BroadcastService  # noqa: E402
 from app.services.cache_service import CacheService  # noqa: E402
@@ -198,14 +198,25 @@ def _own_the_redis_database() -> Iterator[None]:
             fcntl.flock(handle, fcntl.LOCK_UN)
 
 
+def _test_db_url(tmp_path: Path, name: str = "test.db") -> str:
+    """`DATABASE_URL` (db-matrix: PostgreSQL, MySQL, SQLite) yoki sukut SQLite fayli.
+
+    Ulangan server bitta baza bo'lib qoladi: testlar uni ketma-ket ishlatadi
+    (`pytest -q`, `-n` yo'q), har testdan oldin va keyin jadvallar tozalanadi.
+    """
+    return os.environ.get("DATABASE_URL") or f"sqlite+aiosqlite:///{tmp_path / name}"
+
+
 @pytest.fixture
 async def db_engine(tmp_path: Path) -> AsyncIterator[AsyncEngine]:
-    """Har bir test uchun alohida, haqiqiy SQLite fayl bazasi."""
-    engine = make_engine(f"sqlite+aiosqlite:///{tmp_path / 'test.db'}")
+    """Har bir test uchun toza baza (`DATABASE_URL` yoki SQLite fayli)."""
+    engine = make_engine(_test_db_url(tmp_path))
+    await drop_all(engine)
     await create_all(engine)
     try:
         yield engine
     finally:
+        await drop_all(engine)
         await engine.dispose()
 
 
@@ -484,7 +495,7 @@ def bootstrap_settings(tmp_path: Path) -> BootstrapSettings:
         BOT_TOKEN=TEST_BOT_TOKEN,
         BOT_USERNAME="TezSaverTestBot",
         BOOTSTRAP_ADMIN_IDS=[BOOTSTRAP_ADMIN_ID],
-        DB_URL=f"sqlite+aiosqlite:///{tmp_path / 'bootstrap.db'}",
+        DB_URL=_test_db_url(tmp_path, "bootstrap.db"),
         DB_SYNC_URL=f"sqlite:///{tmp_path / 'bootstrap.db'}",
         REDIS_URL=TEST_REDIS_URL,
         DATA_DIR=tmp_path / "data",

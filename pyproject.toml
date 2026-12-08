@@ -10,19 +10,18 @@ dependencies = [
 
     # Database and ORM
     # SQLAlchemy: Ma'lumotlar bazasi bilan ishlash uchun ORM (Object Relational Mapper).
-    # aiomysql: MySQL bilan asinxron ishlash uchun (bot runtime'i shuni ishlatadi).
-    # PyMySQL 1.2.0 da qoladi: 1.2.3+ aiomysql 0.3.2 chaqiradigan funksiyani olib tashlagan
-    # PyMySQL: Alembic migratsiyalari uchun sinxron drayver. Sof Python'da yozilgan,
-    #   shuning uchun `mysqlclient` dan farqli o'laroq C kompilyator yoki MySQL
-    #   header fayllarini talab qilmaydi (CI va konteynerlarda muammosiz o'rnatiladi).
+    # asyncmy: MySQL/MariaDB uchun yagona asinxron drayver (0008.43).
+    # PostgreSQL uchun asyncpg va SQLite uchun aiosqlite (0008.43) — ular
+    # `DATABASE_URL` orqali yuklanadi, shuning uchun to'g'ridan-to'g'ri import qilinmaydi.
     # cryptography: MySQL 8 ning standart `caching_sha2_password` autentifikatsiyasi uchun.
     # Alembic: Ma'lumotlar bazasi migratsiyalarini boshqarish uchun.
-    "SQLAlchemy==2.1.9",
+    "SQLAlchemy==2.1.10",
     # greenlet: SQLAlchemy async ishlashi uchun shart (runtime).
     "greenlet==3.5.6",
-    "aiomysql==0.3.2",
-    "PyMySQL==1.2.0",
-    "cryptography==50.0.2",
+    "asyncmy==0.2.18",
+    # asyncpg: PostgreSQL uchun yagona drayver (0008.38, 0008.43).
+    "asyncpg==0.32.0",
+    "cryptography==51.0.1",
     "alembic==1.20.1",
 
     # Media Downloading and Processing
@@ -33,12 +32,11 @@ dependencies = [
     "yt-dlp[curl-cffi]==2026.11.23",
 
     # Configuration and Environment Variables
-    # python-dotenv: .env faylidan o'zgaruvchilarni yuklash.
     # pydantic: Ma'lumotlarni tekshirish va sozlamalarni boshqarish.
-    # pydantic-settings: .env fayllari uchun Pydantic bazasida sozlamalarni o'qish.
-    "python-dotenv==1.2.4",
+    # pydantic-settings: .env fayllarini o'qish (python-dotenv uning ichki bog'liqligi;
+    #   to'g'ridan-to'g'ri bog'liqlik emas, 0008.40a).
     "pydantic==2.14.4",
-    "pydantic-settings==2.16.3",
+    "pydantic-settings==2.16.4",
 
     # Logging and Console Output
     # structlog: tuzilgan (hodisa + maydonlar) loglar.
@@ -50,8 +48,8 @@ dependencies = [
     # redis: FSM saqlash, kesh, limit hisoblagichlari va sozlama invalidatsiyasi.
     # arq: uzoq yuklashlar uchun asinxron navbat (ADR-016). yt-dlp va ffmpeg
     #   handler ichida emas, alohida worker'da bajariladi.
-    "redis==8.2.0",
-    "arq==0.25.0",
+    "redis==5.3.1",  # arq 0.28 wants redis<6
+    "arq==0.28.0",
 
     # Asynchronous HTTP Requests
     # aiohttp: Asinxron HTTP so'rovlar yuborish uchun (agar zarur bo'lsa).
@@ -72,7 +70,7 @@ dev = [
     "pytest-xdist==3.8.0",
 
     # Testlar haqiqiy baza bilan ishlaydi (mock yo'q). SQLite async drayveri faqat
-    # testlarda kerak — ishlab chiqarishda MySQL (aiomysql) ishlatiladi.
+    # testlarda kerak — ishlab chiqarishda MySQL (asyncmy) ishlatiladi.
     "aiosqlite==0.22.1",
 
     # Kod sifati
