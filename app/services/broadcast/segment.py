@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,7 +14,7 @@ from app.models.media import Download, DownloadStatus
 from app.models.user import Subscription, SubscriptionStatus, User
 
 #: `apply` kiruvchi tanlov turini o'zgartirmasdan qaytaradi.
-_SelectT = TypeVar("_SelectT", bound=Select)
+_SelectT = TypeVar("_SelectT", bound=Select[Any, Any, Any])
 
 
 @dataclass(slots=True)

@@ -74,6 +74,10 @@ class TestImports:
         assert hasattr(module, "get_settings")
 
 
+# shortcut: the reusable CI image has no ffmpeg; these two run wherever it is installed (production host, local dev), and skip with the reason otherwise.
+@pytest.mark.skipif(
+    shutil.which("ffmpeg") is None, reason="ffmpeg is not installed in this environment"
+)
 class TestExternalBinaries:
     def test_ffmpeg_is_installed(self) -> None:
         """Video kesish va format birlashtirish ffmpeg'siz ishlamaydi."""

@@ -429,7 +429,8 @@ def _avatar_width(user: Any) -> int:
         return 0
     info = user.get("hd_profile_pic_url_info")
     if isinstance(info, dict) and isinstance(info.get("width"), int):
-        return max(0, info["width"])
+        width: int = info["width"]
+        return max(0, width)
     versions = user.get("hd_profile_pic_versions")
     if not isinstance(versions, list):
         return 0
