@@ -3,20 +3,34 @@ name: CI
 on:
   push:
     branches: [master, main]
+    # Faqat hujjat o'zgargan push CI ishlatmaydi. Bu ro'yxatdagi fayllarning
+    # BARCHASI o'zgargandagina o'tkazib yuboriladi — kod bilan aralash commit
+    # odatdagidek to'liq tekshiriladi.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "LICENSE*"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "LICENSE*"
+  # Kerak bo'lganda qo'lda ishga tushirish (masalan relizdan oldin).
   workflow_dispatch:
   # Yuklama va tarmoq testlari uchun — haftada bir marta, yakshanba tunda.
   schedule:
     - cron: "0 2 * * 0"
 
-permissions:
-  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ci:
+    # Lint, types, tests and the rest of the standard gates live in the reusable workflow (v1.3).
     uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.3
     with:
-      # Redis 6399 is the port TEST_REDIS_URL uses; the reusable workflow starts it when redis is true.
+      # Redis on port 6399: TEST_REDIS_URL below uses the same port.
       redis: true
       redis-port: "6399"
       # 0008.16: PR1 only changes tooling; diff coverage is measured and restored to 80 in PR3.
@@ -24,6 +38,71 @@ jobs:
       coverage-source: "app"
       test-command: "pytest -q -n 4"
       env-json: '{"TEST_REDIS_URL": "redis://127.0.0.1:6399/15", "PYTHONNOUSERSITE": "1"}'
-      # Repository has no src/ layout yet; the L3 move is a later PR.
+      # The repository has no src/ layout yet; the L3 move is a later PR.
       required-files: false
       fluent-check: false
+
+  slow-tests:
+    name: Yuklama va chidamlilik testlari
+    runs-on: ubuntu-latest
+    # Har push'da emas: bu eng og'ir job va yuklama testlari kunlik
+    # o'zgarishlarda deyarli hech qachon boshqacha natija bermaydi. Haftada
+    # bir marta va qo'lda chaqirilganda ishlaydi — relizdan oldin
+    # `workflow_dispatch` bilan chaqiring.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+
+    # Redis GitHub runner'ida service konteyner sifatida 6399 portida turadi,
+    # shuning uchun TEST_REDIS_URL o'zgarmadi. Testlar 15-bazani oladi
+    # (`tests/conftest.py` har xdist ishchisiga alohida baza beradi).
+    services:
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6399:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      TEST_REDIS_URL: redis://localhost:6399/15
+      # CI'ni xostdagi `~/.local` paketlaridan ajratadi (ular pytest
+      # plaginlarini aralashtirib yuborishi mumkin).
+      PYTHONNOUSERSITE: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: ffmpeg o'rnatish
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -1
+
+      - name: Bog'liqliklarni o'rnatish
+        run: |
+          uv sync --frozen
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
+      # yt-dlp qat'iy qadalgan, ya'ni o'z-o'zidan yangilanmaydi. Platformalar
+      # esa qarshi choralarni tez-tez o'zgartiradi va yt-dlp ularni deyarli
+      # har hafta quvib yetadi. Haftalik tekshiruv drift paydo bo'lganda
+      # aytadi — 30 kundan eski bo'lsa job yiqiladi.
+      - name: yt-dlp eskirmaganini tekshirish
+        run: python scripts/ytdlp_freshness.py --max-age 30
+
+      - name: Load, stress, spike, soak va migratsiya testlari
+        run: pytest -q -m "slow and not network" --override-ini="addopts="
+
+      - name: Haqiqiy tarmoqli yuklash testlari (yiqilsa ogohlantiradi, bloklamaydi)
+        # Tarmoqli testlar tashqi platformalarga bog'liq (havola eskirishi mumkin),
+        # shuning uchun ular CI'ni bloklamaydi — faqat ogohlantiradi.
+        continue-on-error: true
+        run: pytest -q -m network --override-ini="addopts="
