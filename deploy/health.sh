@@ -33,7 +33,7 @@ fi
 
 # --- MySQL ---
 # Baza nomi va foydalanuvchisi `DB_SYNC_URL` dan olinadi, chunki u
-# `mysql+pymysql://user:parol@host:port/baza` ko'rinishida va parsing
+# `mysql+asyncmy://user:parol@host:port/baza` ko'rinishida va parsing
 # oddiy. Parol o'zgaruvchida qoladi, hech qayerga chiqarilmaydi.
 DB_URL="$(notify_read_env "$ENV_FILE" DB_SYNC_URL)"
 if [ -z "$DB_URL" ]; then

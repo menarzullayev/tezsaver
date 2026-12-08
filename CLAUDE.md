@@ -251,14 +251,14 @@ arq app.worker.WorkerSettings         # worker (service.use_worker = true bo'lsa
 
 ## Ma'lumotlar bazasi
 
-- `DB_URL` → `mysql+aiomysql://...` — bot, worker **va Alembic**.
-- `DB_SYNC_URL` → `mysql+pymysql://...` — **Alembic emas**: uni faqat
+- `DB_URL` → `mysql+asyncmy://...` — bot, worker **va Alembic** (`DATABASE_URL` ham qabul qilinadi).
+- `DB_SYNC_URL` → `mysql+asyncmy://...` — **Alembic emas**: uni faqat
   qobiq skriptlari o'qiydi (`deploy/backup.sh`, `deploy/health.sh`),
   chunki ularga `mysql` mijoziga berish uchun parse qilinadigan shakl
   kerak.
 
-  **Tuzoq.** `migrations/env.py:30` `BootstrapSettings().DB_URL` ni
-  oladi. Ya'ni `DB_SYNC_URL=... alembic upgrade head` deb boshqa bazaga
+  **Tuzoq.** `migrations/env.py` `DB_URL` ni oladi (muhit o'zgaruvchisi,
+  so'ng `.env`). Ya'ni `DB_SYNC_URL=... alembic upgrade head` deb boshqa bazaga
   yo'naltirgandek tuyulgan buyruq aslida **ishlab chiqarish bazasini**
   o'zgartiradi va bu haqda hech narsa demaydi. 2026-09-10 da shu yuz
   berdi: sinov uchun deb ishga tushirilgan migratsiya jonli bazaga

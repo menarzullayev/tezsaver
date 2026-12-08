@@ -41,7 +41,8 @@ def downgrade() -> None:
     # Pullik nusxalar o'chiriladi: ularsiz cheklov qayta qurilganda bir xil
     # (platforma, media, sifat) juftligi ikki marta uchrab, migratsiya
     # yiqilardi.
-    op.execute(sa.text("DELETE FROM media_cache WHERE is_paid = 1"))
+    # Bool ustun: `= 1` PostgreSQL'da `boolean = integer` xatosi beradi (0008.43).
+    op.execute(sa.text("DELETE FROM media_cache WHERE is_paid"))
     with op.batch_alter_table("media_cache", schema=None) as batch:
         batch.drop_constraint("media_cache_identity", type_="unique")
         batch.create_unique_constraint(

@@ -5,10 +5,10 @@ from __future__ import annotations
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, String
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, BigIntPk, TimestampMixin
+from app.models.base import Base, BigIntPk, TimestampMixin, UTCDateTime
 
 
 class SubscriptionStatus(StrEnum):
@@ -53,7 +53,7 @@ class User(Base, TimestampMixin):
     invited_by: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
     subscriptions: Mapped[list[Subscription]] = relationship(
         back_populates="user", cascade="all, delete-orphan", lazy="selectin"
@@ -76,8 +76,8 @@ class Subscription(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(
         String(16), default=SubscriptionStatus.ACTIVE, nullable=False
     )
-    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     payment_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("payments.id", ondelete="SET NULL"), nullable=True
     )

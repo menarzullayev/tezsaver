@@ -13,7 +13,6 @@ from enum import StrEnum
 from sqlalchemy import (
     BigInteger,
     Boolean,
-    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -23,7 +22,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, BigIntPk, TimestampMixin
+from app.models.base import Base, BigIntPk, TimestampMixin, UTCDateTime
 
 
 class DownloadStatus(StrEnum):
@@ -74,7 +73,7 @@ class Download(Base, TimestampMixin):
     file_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     from_cache: Mapped[bool] = mapped_column(default=False, nullable=False)
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class MediaCache(Base, TimestampMixin):
@@ -137,4 +136,4 @@ class MediaCache(Base, TimestampMixin):
     authors: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     hits: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
