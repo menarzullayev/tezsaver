@@ -86,8 +86,12 @@ dev = [
     "types-PyYAML==6.0.12.20260815",
 ]
 
-[tool.uv]
-package = false
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "tezsaver_bot"
 
 # ---------------------------------------------------------------------------
 # Ruff — linter va formatter
