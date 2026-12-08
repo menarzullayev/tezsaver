@@ -159,7 +159,10 @@ class TestPytestConfiguration:
 
 class TestMypyConfiguration:
     def test_untyped_definitions_are_rejected(self) -> None:
-        assert _pyproject()["tool"]["mypy"]["disallow_untyped_defs"] is True
+        # strict implies disallow_untyped_defs; the plain `uv run mypy` must match CI's `mypy --strict`.
+        mypy = _pyproject()["tool"]["mypy"]
+        assert mypy["strict"] is True
+        assert mypy["python_version"] == "3.14"
 
     def test_both_app_and_tests_are_checked(self) -> None:
         files = _pyproject()["tool"]["mypy"]["files"]
