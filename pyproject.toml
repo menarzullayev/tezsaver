@@ -123,18 +123,69 @@ select = [
     "S",    # flake8-bandit — xavfsizlik
     "RUF",  # ruff'ning o'z qoidalari
 ]
-ignore = [
-    "S101",  # `assert` — testlarda normal
-    "E501",  # satr uzunligi formatter tomonidan boshqariladi
-]
 
 [tool.ruff.lint.per-file-ignores]
 # Testlarda maxfiy ma'lumot ko'rinishidagi konstantalar (soxta tokenlar) normal.
-"tests/*" = ["S105", "S106"]
+"tests/**" = ["S101", "S105", "S106"]
 # Tarjima katalogida kirill harflari va emoji — bu maqsadli matn, xato emas.
-"app/i18n/catalog.py" = ["RUF001", "RUF002", "RUF003"]
+"app/i18n/catalog.py" = ["RUF001", "RUF002", "RUF003", "E501"]
 # Xavfsizlik testlari ataylab gomograf domenlarni ishlatadi.
 "tests/security/*" = ["S105", "S106", "RUF001", "RUF002", "RUF003"]
+
+# shortcut: CLI and ops entry points print to the terminal; switch to structlog or keep as CLI output in PR2.
+"app/main.py" = ["T201"]
+"app/maintenance.py" = ["T201"]
+"app/sweep.py" = ["T201"]
+"scripts/scale_bench.py" = ["T201"]
+"scripts/scale_seed.py" = ["T201"]
+"scripts/security_probe.py" = ["T201"]
+"scripts/ytdlp_freshness.py" = ["T201"]
+"test.py" = ["T201", "E501"]
+# shortcut: long Uzbek message strings and the catalog literal; wrap in PR2.
+"app/handlers/broadcast.py" = ["E501"]
+# shortcut: pytest.raises/composite assertions kept as written; split in PR2.
+"tests/abuse/test_limit_abuse.py" = ["PT011"]
+"tests/integration/test_trim_flow.py" = ["PT011", "PT018"]
+"tests/unit/test_bootstrap_settings.py" = ["PT011", "SIM300"]
+"tests/unit/test_log_rotation.py" = ["PT011"]
+"tests/conftest.py" = ["PT022"]
+"tests/performance/test_load.py" = ["T201", "PT018"]
+"tests/smoke/test_deployment.py" = ["E501", "SIM300"]
+"tests/unit/test_error_classification.py" = ["E501"]
+"tests/unit/test_project_config.py" = ["E501", "PT018"]
+"tests/security/test_url_parser_security.py" = ["SIM105"]
+"tests/support/telegram_server.py" = ["SIM905"]
+"tests/unit/test_registry_is_wired.py" = ["SIM102"]
+"app/handlers/download.py" = ["SIM102", "S101"]
+# shortcut: naive local time kept on purpose (same as before); move to an aware clock in PR2.
+"app/config/log_rotation.py" = ["DTZ005"]
+# shortcut: composite assertions in existing tests (PT018) are split into single asserts in PR2.
+"tests/e2e/test_carousel_flow.py" = ["PT018"]
+"tests/e2e/test_fresh_upload.py" = ["PT018"]
+"tests/e2e/test_payment_flows.py" = ["PT018"]
+"tests/e2e/test_quality_picker.py" = ["PT018"]
+"tests/e2e/test_sponsor_flows.py" = ["PT018"]
+"tests/e2e/test_user_flows.py" = ["PT018"]
+"tests/integration/test_broadcast_campaign.py" = ["PT018"]
+"tests/integration/test_broadcast_pro.py" = ["PT018"]
+"tests/integration/test_cache_service.py" = ["PT018"]
+"tests/integration/test_download_service.py" = ["PT018"]
+"tests/integration/test_join_request_gate.py" = ["PT018"]
+"tests/integration/test_media_tools.py" = ["PT018"]
+"tests/integration/test_paid_media.py" = ["PT018"]
+"tests/integration/test_payment_service.py" = ["PT018"]
+"tests/integration/test_queue_and_worker.py" = ["PT018"]
+"tests/integration/test_user_service.py" = ["PT018"]
+"tests/network/test_real_downloads.py" = ["PT018"]
+"tests/regression/test_fixed_defects.py" = ["PT018"]
+"tests/resilience/test_chaos.py" = ["PT018"]
+"tests/unit/test_broadcast_keyboards.py" = ["PT018"]
+"tests/unit/test_carousel_extraction.py" = ["PT018"]
+"tests/unit/test_extractor_options.py" = ["PT018"]
+"tests/unit/test_instagram_fallback.py" = ["PT018"]
+"tests/unit/test_settings_registry.py" = ["PT018"]
+# shortcut: production asserts kept as they are (invariant checks); replace with explicit raises in PR2.
+"app/services/settings_service.py" = ["S101"]
 
 [tool.ruff.format]
 quote-style = "double"
