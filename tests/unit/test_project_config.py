@@ -38,10 +38,17 @@ class TestContinuousIntegration:
         assert _ci()["jobs"]
 
     def test_quality_gates_come_from_the_reusable_workflow(self) -> None:
-        """Lint, mypy va testlar markaziy workflow'da (v1.3); caller uni chaqiradi."""
+        """Lint, mypy va testlar markaziy workflow'da (v1.6); caller uni chaqiradi."""
         job = _ci()["jobs"]["ci"]
-        assert job["uses"] == "menarzullayev/.github/.github/workflows/ci-python.yml@v1.3"
+        assert job["uses"] == "menarzullayev/.github/.github/workflows/ci-python.yml@v1.6"
         assert job["with"]["test-command"].startswith("pytest")
+
+    def test_database_matrix_runs_all_three_engines(self) -> None:
+        """0008.43: testlar va Alembic PostgreSQL, MySQL va SQLite'da o'tishi kerak."""
+        with_ = _ci()["jobs"]["ci"]["with"]
+        assert with_["db-matrix"] is True
+        assert with_["alembic-roundtrip"] is True
+        assert with_["alembic-url-var"] == "DATABASE_URL"
 
     def test_redis_is_reachable_in_ci(self) -> None:
         """Testlarda soxta Redis ishlatilmaydi — CI haqiqiy serverga ulanishi kerak.

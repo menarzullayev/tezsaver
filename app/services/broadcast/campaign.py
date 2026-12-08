@@ -12,6 +12,7 @@ from redis.asyncio import Redis
 from sqlalchemy import delete, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.redis import redis_value
 from app.models.broadcast import (
     BroadcastCampaign,
     BroadcastClick,
@@ -361,10 +362,10 @@ class BroadcastCampaignService:
         return hour >= start or hour < end
 
     async def enqueue_api(self, redis: Redis, campaign_id: int) -> None:
-        await redis.lpush("broadcast:api_queue", str(campaign_id))
+        await redis_value(redis.lpush("broadcast:api_queue", str(campaign_id)))
 
     async def pop_api_queue(self, redis: Redis) -> int | None:
-        raw = await redis.rpop("broadcast:api_queue")
+        raw = await redis_value(redis.rpop("broadcast:api_queue"))
         # `rpop` ro'yxat ham qaytarishi mumkin (count berilganda) — bu yerda
         # bittalab olinadi, shuning uchun faqat skalyar qabul qilinadi.
         if isinstance(raw, bytes | str):

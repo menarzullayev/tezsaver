@@ -6,8 +6,8 @@
 |---|---|---|
 | Bot freymvorki | `aiogram` 3.31 | ✅ o'rnatilgan |
 | Baza | MySQL + SQLAlchemy 2 (async) + Alembic | ✅ sozlangan |
-| Async drayver | `aiomysql` | ✅ |
-| Sync drayver (Alembic) | `PyMySQL` | ✅ |
+| Async drayver | `asyncmy` (MySQL), `asyncpg` (PostgreSQL) | ✅ |
+| Sync drayver | yo'q: Alembic asinxron (0008.43) | ✅ |
 | Navbat / FSM / rate-limit | **Redis** + **`arq`** (ADR-016) | ⬜ qo'shilishi kerak |
 | Ekstraktor | `yt-dlp[curl-cffi]` | ✅ o'rnatilgan, 31 impersonate target |
 | Media | `ffmpeg` (trim, mux) | ⬜ tizimda tekshirilishi kerak |

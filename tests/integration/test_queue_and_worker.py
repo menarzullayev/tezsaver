@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 from aiogram import Bot
@@ -269,7 +270,10 @@ class TestWorkerLifecycle:
 
         monkeypatch.setattr(worker_module, "get_settings", lambda: bootstrap_settings)
         settings = worker_module.WorkerSettings.redis_settings
-        assert settings.host in ("localhost", "127.0.0.1")
+        # Worker sozlamalar manbaidan (REDIS_URL) host oladi. Hostni qat'iy qiymatga
+        # (localhost) emas, sozlamaning o'ziga solishtiramiz: CI va lokal runner'da host
+        # har xil bo'lishi mumkin.
+        assert settings.host == urlsplit(bootstrap_settings.REDIS_URL).hostname
 
 
 class TestWorkerEdit:

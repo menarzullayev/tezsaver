@@ -21,6 +21,7 @@ from typing import Annotated, Any, Literal
 
 import structlog
 from pydantic import (
+    AliasChoices,
     Field,
     PrivateAttr,
     SecretStr,
@@ -79,12 +80,14 @@ class BootstrapSettings(BaseSettings):
     )
 
     # --- Ma'lumotlar bazasi ---
+    # `DATABASE_URL` ham qabul qilinadi (CI db-matrix shu nom bilan beradi).
     DB_URL: str = Field(
-        "mysql+aiomysql://root:password@localhost:3306/tezsaver_db",
+        "mysql+asyncmy://root:password@localhost:3306/tezsaver_db",
+        validation_alias=AliasChoices("DB_URL", "DATABASE_URL"),
         description="Asinxron ulanish URL'i (bot va worker).",
     )
     DB_SYNC_URL: str = Field(
-        "mysql+pymysql://root:password@localhost:3306/tezsaver_db",
+        "mysql+asyncmy://root:password@localhost:3306/tezsaver_db",
         description="Alembic migratsiyalari uchun sinxron URL.",
     )
     DB_POOL_SIZE: int = Field(10, ge=1, description="Ulanish havzasining hajmi.")

@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
 from app.core.db import session_scope
+from app.core.redis import redis_value
 from app.models.sponsor import Placement, PlacementStatus, SponsorChannel, SubEvent
 from app.models.user import User
 from app.services.settings_service import SettingsService
@@ -240,7 +241,9 @@ class GateService:
         if ttl > 0:
             with suppress(RedisError):
                 if await self._redis.exists(_KNOWN_CHATS_KEY):
-                    return bool(await self._redis.sismember(_KNOWN_CHATS_KEY, str(chat_id)))
+                    return bool(
+                        await redis_value(self._redis.sismember(_KNOWN_CHATS_KEY, str(chat_id)))
+                    )
 
         async with self._session_factory() as session:
             chats = (
@@ -254,7 +257,7 @@ class GateService:
             )
         if ttl > 0 and chats:
             with suppress(RedisError):
-                await self._redis.sadd(_KNOWN_CHATS_KEY, *(str(c) for c in chats))
+                await redis_value(self._redis.sadd(_KNOWN_CHATS_KEY, *(str(c) for c in chats)))
                 await self._redis.expire(_KNOWN_CHATS_KEY, ttl)
         return chat_id in set(chats)
 
@@ -328,7 +331,7 @@ class GateService:
         key = _MEMBER_KEY.format(chat_id=chat_id, user_id=user_id)
         cached = await self._redis.get(key)
         if cached is not None:
-            return cached == "1"
+            return bool(cached == "1")
 
         try:
             member = await self._checker.is_member(chat_id, user_id)
