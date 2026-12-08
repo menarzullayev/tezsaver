@@ -44,7 +44,12 @@ class UTCDateTime(TypeDecorator[datetime]):
         if value is None:
             return None
         utc = (value if value.tzinfo is not None else value.replace(tzinfo=UTC)).astimezone(UTC)
-        return utc.replace(tzinfo=None) if dialect.name == "mysql" else utc
+        # MySQL DATETIME (fsp 0) YUQORI yaxlitlaydi: `starts_at` haqiqiy vaqtdan yarim soniya
+        # oldinda saqlanib, o'sha oraliqda boshlangan slot gate'da ko'rinmasdi. Sekundga
+        # pastga kesamiz, shunda saqlangan qiymat hech qachon haqiqatdan keyin bo'lmaydi.
+        if dialect.name == "mysql":
+            return utc.replace(tzinfo=None, microsecond=0)
+        return utc
 
     def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
         if value is None:
