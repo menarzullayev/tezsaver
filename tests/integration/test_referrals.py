@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.container import Container
 from app.models.user import User
-from app.services.settings_service import SettingsService
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.user_service import UserService
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message

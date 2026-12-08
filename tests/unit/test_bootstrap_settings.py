@@ -1,7 +1,7 @@
 """Bootstrap sozlamalari: `.env` dan o'qish, validatsiya va yon ta'sirsizlik.
 
 Bu qatlamda faqat bazaga va Redis'ga yetib borish uchun kerak bo'lgan
-qiymatlar qoladi — qolganlari `app.config.registry` da (dinamik).
+qiymatlar qoladi — qolganlari `app.modules.settings.domain.registry` da (dinamik).
 """
 
 from __future__ import annotations

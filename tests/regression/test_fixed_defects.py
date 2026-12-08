@@ -26,7 +26,6 @@ from sqlalchemy.dialects import mysql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.schema import CreateTable
 
-from app.config.registry import get_spec
 from app.config.settings import BASE_DIR, BootstrapSettings, setup_logging
 from app.core.container import Container
 from app.core.errors import (
@@ -38,11 +37,12 @@ from app.core.errors import (
 from app.models import Base
 from app.models.media import Download
 from app.models.user import User
+from app.modules.settings.domain.registry import get_spec
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.download_service import DownloadService
 from app.services.limit_service import _CONCURRENT_KEY as USER_CONCURRENT_KEY
 from app.services.limit_service import _GLOBAL_CONCURRENT_KEY as GLOBAL_CONCURRENT_KEY
 from app.services.limit_service import LimitService
-from app.services.settings_service import SettingsService
 from app.services.url_parser import parse
 from app.services.user_service import UserService
 from tests.conftest import BOOTSTRAP_ADMIN_ID, subprocess_env
@@ -313,14 +313,14 @@ class TestPlatformLabels:
     """`capitalize()` "Youtube" va "Tiktok" ko'rinishida noto'g'ri yozardi."""
 
     def test_brand_names_are_correct(self) -> None:
-        from app.config.registry import PLATFORM_LABELS
+        from app.modules.settings.domain.registry import PLATFORM_LABELS
 
         assert PLATFORM_LABELS["youtube"] == "YouTube"
         assert PLATFORM_LABELS["tiktok"] == "TikTok"
         assert PLATFORM_LABELS["vk"] == "VK"
 
     def test_every_platform_has_a_label(self) -> None:
-        from app.config.registry import PLATFORM_CHOICES, PLATFORM_LABELS
+        from app.modules.settings.domain.registry import PLATFORM_CHOICES, PLATFORM_LABELS
 
         assert set(PLATFORM_CHOICES) <= set(PLATFORM_LABELS)
 

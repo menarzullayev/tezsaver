@@ -17,7 +17,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from app.i18n.custom_emoji import decorate, icon_id, split_icon
 from app.middlewares.rich_emoji import RichEmojiMiddleware
-from app.services.settings_service import SettingsService
+from app.modules.settings.infrastructure.service import SettingsService
 from tests.support.telegram_server import TelegramState
 
 pytestmark = pytest.mark.integration
@@ -206,7 +206,7 @@ class TestPlatformCoverage:
         assert not missing, f"custom_emoji_id yo'q: {missing}"
 
     def test_reaction_choices_resolve(self) -> None:
-        from app.config.registry import REACTION_CHOICES
+        from app.modules.settings.domain.registry import REACTION_CHOICES
 
         for emoji in REACTION_CHOICES:
             if not emoji:

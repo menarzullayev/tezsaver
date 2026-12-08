@@ -12,7 +12,7 @@ class Setting(Base, TimestampMixin):
     """Reyestrdagi standart qiymatning admin tomonidan berilgan o'zgartirilishi.
 
     Jadvalda faqat **o'zgartirilgan** sozlamalar saqlanadi; qolganlari uchun
-    `app.config.registry` dagi boshlang'ich qiymat ishlatiladi. Shu sababli
+    `app.modules.settings.domain.registry` dagi boshlang'ich qiymat ishlatiladi. Shu sababli
     reyestrga yangi sozlama qo'shilganda migratsiya kerak bo'lmaydi.
     """
 

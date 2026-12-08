@@ -14,6 +14,7 @@ import pytest
 
 from app.core.container import Container
 from app.core.errors import NoDiskSpaceError
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.extractor import (
     QUALITY_FORMATS,
     QUALITY_SORT,
@@ -21,7 +22,6 @@ from app.services.extractor import (
     Extractor,
     MediaInfo,
 )
-from app.services.settings_service import SettingsService
 
 pytestmark = [pytest.mark.unit, pytest.mark.integration]
 

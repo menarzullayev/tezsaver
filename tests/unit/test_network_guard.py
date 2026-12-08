@@ -40,8 +40,8 @@ class TestOutboundIsBlocked:
         """Ekstraktor ham chiqa olmasligi kerak — asosiy xavf shu yerda."""
         from app.core.db import create_all, make_engine, make_session_factory
         from app.core.errors import TezSaverError
+        from app.modules.settings.infrastructure.service import SettingsService
         from app.services.extractor import Extractor
-        from app.services.settings_service import SettingsService
 
         engine = make_engine("sqlite+aiosqlite:///:memory:")
         await create_all(engine)

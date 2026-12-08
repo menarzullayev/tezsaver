@@ -10,9 +10,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.user import User
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.broadcast.segment import Segment
 from app.services.broadcast_service import BroadcastService
-from app.services.settings_service import SettingsService
 from app.services.user_service import UserService
 from tests.support.telegram_server import TelegramState
 

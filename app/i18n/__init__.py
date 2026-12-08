@@ -1,9 +1,9 @@
 """Ko'p tillilik.
 
 `Translator` bu yerdan ataylab eksport qilinmaydi. U `SettingsService` ga
-tayanadi, o'sha esa `app.config.registry` ni import qiladi — reyestr esa
+tayanadi, o'sha esa `app.modules.settings.domain.registry` ni import qiladi — reyestr esa
 qo'llab-quvvatlanadigan tillar ro'yxatini katalogdan oladi. Paket `__init__`
-tarjimonni tortsa, `import app.config.registry` halqaga tushadi.
+tarjimonni tortsa, `import app.modules.settings.domain.registry` halqaga tushadi.
 
 Katalogning o'zi ilovadan hech nima import qilmaydi, shuning uchun u xavfsiz.
 Tarjimon kerak bo'lsa to'g'ridan-to'g'ri: `from app.i18n.translator import

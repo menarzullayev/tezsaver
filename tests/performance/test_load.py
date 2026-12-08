@@ -24,9 +24,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import DailyLimitReachedError
 from app.models.media import MediaCache
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.cache_service import CacheService
 from app.services.limit_service import LimitService
-from app.services.settings_service import SettingsService
 
 pytestmark = [pytest.mark.slow, pytest.mark.requires_redis]
 

@@ -13,7 +13,6 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.config.registry import REGISTRY
 from app.core.errors import (
     DailyLimitReachedError,
     ExtractorError,
@@ -21,11 +20,12 @@ from app.core.errors import (
     UnsupportedUrlError,
 )
 from app.models.media import Download, DownloadStatus
+from app.modules.settings.domain.registry import REGISTRY
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.cache_service import CacheService
 from app.services.download_service import DownloadService, Outcome, _error_detail
 from app.services.extractor import Extractor
 from app.services.limit_service import LimitService
-from app.services.settings_service import SettingsService
 from app.services.url_parser import parse
 from tests.support.factories import create_placement, create_user
 

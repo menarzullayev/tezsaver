@@ -14,7 +14,7 @@ import structlog
 from arq import create_pool
 from arq.connections import ArqRedis, RedisSettings
 
-from app.services.settings_service import SettingsService
+from app.modules.settings.infrastructure.service import SettingsService
 
 logger = structlog.get_logger(__name__)
 

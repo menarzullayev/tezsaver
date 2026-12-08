@@ -4,9 +4,9 @@ Bu yerda **faqat** bazaga va Redis'ga yetib borish uchun kerak bo'lgan
 qiymatlar qoladi. Ularni bazada saqlab bo'lmaydi — bazaga ulanish uchun
 ularning o'zi kerak (tovuq va tuxum).
 
-Qolgan **barcha** tunable qiymatlar `app.config.registry` da e'lon qilinadi
+Qolgan **barcha** tunable qiymatlar `app.modules.settings.domain.registry` da e'lon qilinadi
 va admin tomonidan ish vaqtida, botni qayta ishga tushirmasdan o'zgartiriladi
-(`app.services.settings_service`).
+(`app.modules.settings.infrastructure.service`).
 
 Modulni import qilish yon ta'sirsiz: qiymatlar faqat `get_settings()`
 chaqirilganda o'qiladi.

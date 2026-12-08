@@ -185,7 +185,7 @@ class TestDoneReaction:
         Telegram reaksiya sifatida faqat o'z to'plamini qabul qiladi, va bu
         jimgina nuqson edi: yuklash o'tdi, faqat belgi qo'yilmadi.
         """
-        from app.config.registry import REACTION_CHOICES, get_spec
+        from app.modules.settings.domain.registry import REACTION_CHOICES, get_spec
 
         spec = get_spec("ui.done_reaction")
         assert spec.default in REACTION_CHOICES

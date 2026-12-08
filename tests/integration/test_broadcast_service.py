@@ -12,12 +12,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.pool import QueuePool
 
-from app.config.registry import REGISTRY
 from app.core.container import Container
 from app.models.user import User
+from app.modules.settings.domain.registry import REGISTRY
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.broadcast.segment import Segment
 from app.services.broadcast_service import BroadcastService
-from app.services.settings_service import SettingsService
 from app.services.user_service import UserService
 from tests.support.factories import create_user, grant_pro
 from tests.support.telegram_server import TelegramState

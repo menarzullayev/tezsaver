@@ -14,9 +14,9 @@ import pytest
 from redis.asyncio import Redis
 
 from app.models.broadcast import CampaignStatus, RecurringKind
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.broadcast.segment import Segment
 from app.services.broadcast_service import BroadcastService
-from app.services.settings_service import SettingsService
 from app.services.user_service import UserService
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]

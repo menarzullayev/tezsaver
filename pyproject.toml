@@ -187,7 +187,7 @@ select = [
 "tests/unit/test_instagram_fallback.py" = ["PT018"]
 "tests/unit/test_settings_registry.py" = ["PT018"]
 # shortcut: production asserts kept as they are (invariant checks); replace with explicit raises in PR2.
-"app/services/settings_service.py" = ["S101"]
+"app/modules/settings/infrastructure/service.py" = ["S101"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -258,3 +258,19 @@ branch = true
 [tool.coverage.report]
 show_missing = true
 exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]
+
+# ---------------------------------------------------------------------------
+# Import contracts (L3, 0007): sozlamalar domeni infratuzilmaga bog'lanmaydi.
+# ---------------------------------------------------------------------------
+[tool.importlinter]
+root_packages = ["app"]
+
+[[tool.importlinter.contracts]]
+name = "settings domain does not depend on infrastructure or presentation"
+type = "forbidden"
+source_modules = ["app.modules.settings.domain"]
+forbidden_modules = [
+    "app.modules.settings.infrastructure",
+    "app.models",
+    "app.handlers",
+]

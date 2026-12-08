@@ -4,7 +4,7 @@ Qiymat topish tartibi:
 
 1. Jarayon ichidagi kesh (Redis'ga ham, bazaga ham murojaat qilmaydi)
 2. `settings` jadvalidagi admin o'zgartirishi
-3. `app.config.registry` dagi boshlang'ich qiymat
+3. `app.modules.settings.domain.registry` dagi boshlang'ich qiymat
 
 Admin qiymatni o'zgartirganda Redis pub/sub orqali **barcha jarayonlar**
 (bot, worker'lar) keshi darhol tozalanadi — qayta ishga tushirish shart emas.
@@ -24,9 +24,9 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.config.registry import REGISTRY, SettingSpec, get_spec
 from app.core.db import session_scope
-from app.models.setting import Setting
+from app.modules.settings.domain.registry import REGISTRY, SettingSpec, get_spec
+from app.modules.settings.infrastructure.model import Setting
 
 logger = structlog.get_logger(__name__)
 

@@ -43,7 +43,6 @@ from aiogram.utils.media_group import MediaGroupBuilder
 from magic_filter import RegexpMode
 from redis.exceptions import RedisError
 
-from app.config.registry import PLATFORM_LABELS
 from app.core.container import Container
 from app.core.errors import (
     DailyLimitReachedError,
@@ -56,6 +55,7 @@ from app.i18n.custom_emoji import decorate
 from app.i18n.translator import BoundTranslator
 from app.keyboards.common import gate_keyboard, quality_keyboard
 from app.models.user import User
+from app.modules.settings.domain.registry import PLATFORM_LABELS
 from app.services import time_range, url_parser
 from app.services.download_service import DownloadBatch, DownloadResult, Outcome
 from app.services.extractor import available_qualities, estimate_quality_sizes

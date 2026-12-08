@@ -16,8 +16,8 @@ import ast
 
 import pytest
 
-from app.config.registry import REGISTRY
 from app.config.settings import BASE_DIR
+from app.modules.settings.domain.registry import REGISTRY
 
 pytestmark = pytest.mark.unit
 

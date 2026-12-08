@@ -14,14 +14,14 @@ from aiogram import Bot, Dispatcher
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.config.registry import PLATFORM_CHOICES, REGISTRY
 from app.core.redis import ping
+from app.modules.settings.domain.registry import PLATFORM_CHOICES, REGISTRY
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.extractor import (
     IMPERSONATE_PLATFORMS,
     QUALITY_FORMATS,
     available_impersonate_targets,
 )
-from app.services.settings_service import SettingsService
 from tests.support.telegram_server import TelegramState
 
 pytestmark = pytest.mark.smoke
@@ -33,7 +33,7 @@ class TestImports:
     @pytest.mark.parametrize(
         "module",
         [
-            "app.config.registry",
+            "app.modules.settings.domain.registry",
             "app.config.settings",
             "app.core.container",
             "app.core.db",
@@ -56,7 +56,7 @@ class TestImports:
             "app.services.limit_service",
             "app.services.media_tools",
             "app.services.pending_store",
-            "app.services.settings_service",
+            "app.modules.settings.infrastructure.service",
             "app.services.telegram_membership",
             "app.services.url_parser",
             "app.services.payment_service",

@@ -24,7 +24,7 @@ from app.models.sponsor import (
     SponsorChannel,
     SubEvent,
 )
-from app.services.settings_service import SettingsService
+from app.modules.settings.infrastructure.service import SettingsService
 
 
 class SlotTakenError(TezSaverError):

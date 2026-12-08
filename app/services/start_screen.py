@@ -13,10 +13,10 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from app.config.registry import PLATFORM_ICON_FALLBACK, PLATFORM_LABELS
 from app.core.container import Container
 from app.i18n.translator import BoundTranslator
 from app.models.user import User
+from app.modules.settings.domain.registry import PLATFORM_ICON_FALLBACK, PLATFORM_LABELS
 
 
 async def start_greeting_kwargs(

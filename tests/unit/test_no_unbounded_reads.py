@@ -41,7 +41,7 @@ pytestmark = pytest.mark.unit
 ALLOWED_UNBOUNDED: dict[str, str] = {
     # --- Sozlamalar va homiylik: qatorlar soni slotlar/kanallar bilan
     #     chegaralangan, foydalanuvchilar soniga bog'liq emas.
-    "settings_service._load": "settings jadvali reyestr hajmida — 80 qator",
+    "service._load": "settings jadvali reyestr hajmida — 80 qator",
     "gate_service.is_known_chat": "faol homiy kanallari — `gate.slots` bilan chegaralangan",
     "gate_service.active_channels": "gate ekranidagi kanallar — `gate.slots` bilan chegaralangan",
     "gate_service.mark_left": "bitta foydalanuvchining bitta kanaldagi hodisalari",
