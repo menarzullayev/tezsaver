@@ -19,7 +19,7 @@ from app.keyboards.common import (
     language_keyboard,
     start_keyboard,
 )
-from app.models.user import User
+from app.modules.users.infrastructure.model import User
 from app.services import url_parser
 from app.services.start_screen import platform_labels, start_greeting_kwargs
 

@@ -36,15 +36,17 @@ from app.core.errors import (
 )
 from app.models import Base
 from app.models.media import Download
-from app.models.user import User
+from app.modules.limits.infrastructure.service import _CONCURRENT_KEY as USER_CONCURRENT_KEY
+from app.modules.limits.infrastructure.service import (
+    _GLOBAL_CONCURRENT_KEY as GLOBAL_CONCURRENT_KEY,
+)
+from app.modules.limits.infrastructure.service import LimitService
 from app.modules.settings.domain.registry import get_spec
 from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.users.infrastructure.model import User
+from app.modules.users.infrastructure.service import UserService
 from app.services.download_service import DownloadService
-from app.services.limit_service import _CONCURRENT_KEY as USER_CONCURRENT_KEY
-from app.services.limit_service import _GLOBAL_CONCURRENT_KEY as GLOBAL_CONCURRENT_KEY
-from app.services.limit_service import LimitService
 from app.services.url_parser import parse
-from app.services.user_service import UserService
 from tests.conftest import BOOTSTRAP_ADMIN_ID, subprocess_env
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_callback, make_message

@@ -27,12 +27,12 @@ from app.models.broadcast import (
     ContentType,
     DeliveryStatus,
 )
-from app.models.user import User
+from app.modules.limits.infrastructure.service import LimitService
 from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.users.infrastructure.model import User
 from app.services.broadcast.campaign import BroadcastCampaignService
 from app.services.broadcast.personalize import build_context, personalize
 from app.services.broadcast.segment import Segment, audience_count, audience_query
-from app.services.limit_service import LimitService
 
 logger = structlog.get_logger(__name__)
 

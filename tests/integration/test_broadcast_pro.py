@@ -9,11 +9,11 @@ from aiogram import Bot
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models.user import User
 from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.users.infrastructure.model import User
+from app.modules.users.infrastructure.service import UserService
 from app.services.broadcast.segment import Segment
 from app.services.broadcast_service import BroadcastService
-from app.services.user_service import UserService
 from tests.support.telegram_server import TelegramState
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]

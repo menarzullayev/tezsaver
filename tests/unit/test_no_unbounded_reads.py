@@ -50,12 +50,12 @@ ALLOWED_UNBOUNDED: dict[str, str] = {
     "sponsor_service.sweep_expired": "faol joylashuvlar — slotlar soni",
     "sponsor_service.list_placements": "joylashuvlar hisoboti — slotlar soni",
     # --- Bitta foydalanuvchi yoki bitta media doirasidagi o'qishlar.
-    "user_service.revoke_pro": "bitta foydalanuvchining faol obunasi",
+    "service.revoke_pro": "bitta foydalanuvchining faol obunasi",
     "cache_service.lookup_group": "karusel elementlari — bitta postda o'nlab",
     "cache_service.invalidate": "bitta media uchun sifat variantlari",
     "download_service.history_titles": "sarlavhalar bitta sahifadagi qatorlar uchun",
     # --- Guruhlangan yig'malar: natija qatorlari emas, guruhlar soni.
-    "user_service.language_counts": "til bo'yicha guruhlangan — katalogdagi tillar soni",
+    "service.language_counts": "til bo'yicha guruhlangan — katalogdagi tillar soni",
     # --- Ataylab chegarasiz.
     "segment.audience_query": (
         "faqat testlar uchun qoldirilgan; ishlab chiqarishda "

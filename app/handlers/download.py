@@ -54,8 +54,8 @@ from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
 from app.i18n.custom_emoji import decorate
 from app.i18n.translator import BoundTranslator
 from app.keyboards.common import gate_keyboard, quality_keyboard
-from app.models.user import User
 from app.modules.settings.domain.registry import PLATFORM_LABELS
+from app.modules.users.infrastructure.model import User
 from app.services import time_range, url_parser
 from app.services.download_service import DownloadBatch, DownloadResult, Outcome
 from app.services.extractor import available_qualities, estimate_quality_sizes

@@ -31,11 +31,11 @@ sys.path.insert(0, "/home/nsn/Telegram/tezsaver")
 
 from app.services.settings_service import SettingsService
 
+from app.modules.users.infrastructure.service import UserService
 from app.services.broadcast.segment import Segment, audience_count, audience_page
 from app.services.cache_service import CacheService
 from app.services.download_service import DownloadService
 from app.services.overview_service import OverviewService
-from app.services.user_service import UserService
 
 env = pathlib.Path("/home/nsn/Telegram/tezsaver/.env").read_text()
 URL = re.sub(

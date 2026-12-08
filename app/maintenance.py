@@ -36,12 +36,12 @@ import structlog
 from app.config.settings import ConfigurationError, get_settings
 from app.core.db import make_engine, make_session_factory
 from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.users.infrastructure.service import UserService
 from app.services.broadcast.campaign import BroadcastCampaignService
 from app.services.cache_service import CacheService
 from app.services.extractor import Extractor
 from app.services.overview_service import OverviewService
 from app.services.payment_service import PaymentService
-from app.services.user_service import UserService
 
 logger = structlog.get_logger(__name__)
 

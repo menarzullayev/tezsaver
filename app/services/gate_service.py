@@ -26,8 +26,8 @@ from sqlalchemy.orm import selectinload
 from app.core.db import session_scope
 from app.core.redis import redis_value
 from app.models.sponsor import Placement, PlacementStatus, SponsorChannel, SubEvent
-from app.models.user import User
 from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.users.infrastructure.model import User
 
 logger = structlog.get_logger(__name__)
 

@@ -5,8 +5,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.models.user import User
-from app.services.limit_service import LimitStatus
+from app.modules.limits.infrastructure.service import LimitStatus
+from app.modules.users.infrastructure.model import User
 
 _TOKEN = re.compile(r"\{(name|remaining|language|username)\}")
 

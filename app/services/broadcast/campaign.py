@@ -23,8 +23,8 @@ from app.models.broadcast import (
     ContentType,
     RecurringKind,
 )
-from app.models.user import User
 from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.users.infrastructure.model import User
 from app.services.broadcast.segment import (
     Segment,
     audience_count,

@@ -8,9 +8,9 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models.user import Subscription, SubscriptionStatus, User
 from app.modules.settings.infrastructure.service import SettingsService
-from app.services.user_service import UserService
+from app.modules.users.infrastructure.model import Subscription, SubscriptionStatus, User
+from app.modules.users.infrastructure.service import UserService
 
 pytestmark = pytest.mark.integration
 

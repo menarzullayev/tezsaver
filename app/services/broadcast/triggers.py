@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.broadcast import BroadcastTrigger, CampaignStatus, TriggerKind
-from app.models.user import Subscription, SubscriptionStatus, User
+from app.modules.users.infrastructure.model import Subscription, SubscriptionStatus, User
 from app.services.broadcast.campaign import BroadcastCampaignService
 from app.services.broadcast.engine import BroadcastEngine
 

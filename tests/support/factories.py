@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.sponsor import Placement, PlacementStatus, Sponsor, SponsorChannel
-from app.models.user import Subscription, SubscriptionStatus, User
+from app.modules.users.infrastructure.model import Subscription, SubscriptionStatus, User
 
 
 async def create_user(

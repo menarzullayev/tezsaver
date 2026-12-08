@@ -26,8 +26,8 @@ from app.core.db import create_all, make_engine, make_session_factory
 from app.models.media import MediaCache
 from app.models.stats import StatsSnapshot
 from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.users.infrastructure.service import UserService
 from app.services.cache_service import CacheService
-from app.services.user_service import UserService
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 

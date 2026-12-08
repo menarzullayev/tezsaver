@@ -15,8 +15,8 @@ from datetime import UTC, datetime
 
 from app.core.container import Container
 from app.i18n.translator import BoundTranslator
-from app.models.user import User
 from app.modules.settings.domain.registry import PLATFORM_ICON_FALLBACK, PLATFORM_LABELS
+from app.modules.users.infrastructure.model import User
 
 
 async def start_greeting_kwargs(
