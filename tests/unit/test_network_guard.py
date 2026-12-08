@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import time
+from pathlib import Path
 
 import pytest
 
@@ -35,7 +36,7 @@ class TestOutboundIsBlocked:
             urllib.request.urlopen("https://www.youtube.com/", timeout=10)
         assert time.perf_counter() - started < 5, "tarmoq bloklanmadi, kutish uzoq"
 
-    async def test_extractor_probe_cannot_reach_youtube(self, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    async def test_extractor_probe_cannot_reach_youtube(self, tmp_path: Path) -> None:
         """Ekstraktor ham chiqa olmasligi kerak — asosiy xavf shu yerda."""
         from app.core.db import create_all, make_engine, make_session_factory
         from app.core.errors import TezSaverError

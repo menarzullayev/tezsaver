@@ -679,15 +679,15 @@ class TestDimensionBackfill:
     """
 
     @staticmethod
-    def _file(path: Path, **kw: object) -> DownloadedFile:
-        defaults: dict[str, object] = {
+    def _file(path: Path, **kw: Any) -> DownloadedFile:
+        defaults: dict[str, Any] = {
             "path": path,
             "size": path.stat().st_size if path.exists() else 1,
             "ext": path.suffix.lstrip("."),
             "title": "sinov",
             "duration_s": 10,
         }
-        return DownloadedFile(**{**defaults, **kw})  # type: ignore[arg-type]
+        return DownloadedFile(**{**defaults, **kw})
 
     async def test_reads_dimensions_when_metadata_is_empty(
         self, extractor: Extractor, sample_video: Path

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from sqlalchemy import select
@@ -22,7 +23,7 @@ FILE_ID = "BAACAgQAAxkBAAEbC0pqmpEBARDaqn0yuvBb"
 
 
 async def _store(cache: CacheService, **overrides: object) -> None:
-    payload: dict[str, object] = {
+    payload: dict[str, Any] = {
         "platform": PLATFORM,
         "media_id": MEDIA_ID,
         "quality": QUALITY,
@@ -33,7 +34,7 @@ async def _store(cache: CacheService, **overrides: object) -> None:
         "duration_s": 44,
     }
     payload.update(overrides)
-    await cache.store(**payload)  # type: ignore[arg-type]
+    await cache.store(**payload)
 
 
 class TestStoreAndLookup:

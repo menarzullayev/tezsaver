@@ -8,6 +8,7 @@ yuklash mumkin emas — faqat keshdagi fayl beriladi.
 from __future__ import annotations
 
 import json
+from typing import cast
 
 import pytest
 from aiogram import Bot, Dispatcher
@@ -28,7 +29,7 @@ def _answers(state: TelegramState) -> list[dict[str, object]]:
 
 def _results(payload: dict[str, object]) -> list[dict[str, object]]:
     raw = payload.get("results") or "[]"
-    return json.loads(raw) if isinstance(raw, str) else raw  # type: ignore[return-value]
+    return json.loads(raw) if isinstance(raw, str) else cast("list[dict[str, object]]", raw)
 
 
 class TestInlineFromCache:

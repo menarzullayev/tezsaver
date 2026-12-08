@@ -7,11 +7,14 @@ deb javob berardi — bu noto'g'ri, chunki havola tanilgan edi.
 
 from __future__ import annotations
 
+from typing import cast
+
 import pytest
 from aiogram import Bot, Dispatcher
 
 from app.core.container import Container
 from app.i18n.catalog import CATALOG
+from app.i18n.translator import BoundTranslator
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message
 
@@ -160,7 +163,9 @@ class TestNoteReachesAFailedDownload:
         def t(key: str, **kw: object) -> str:
             return CATALOG["uz"].get(key, key)
 
-        out = _with_platform_note("xato", "https://www.tiktok.com/@u/video/1", t)  # type: ignore[arg-type]
+        out = _with_platform_note(
+            "xato", "https://www.tiktok.com/@u/video/1", cast("BoundTranslator", t)
+        )
 
         assert out.startswith("xato")
         assert CATALOG["uz"]["platform_note.tiktok"] in out
@@ -171,4 +176,7 @@ class TestNoteReachesAFailedDownload:
         def t(key: str, **kw: object) -> str:
             return CATALOG["uz"].get(key, key)
 
-        assert _with_platform_note("xato", "https://youtu.be/abc", t) == "xato"  # type: ignore[arg-type]
+        assert (
+            _with_platform_note("xato", "https://youtu.be/abc", cast("BoundTranslator", t))
+            == "xato"
+        )
