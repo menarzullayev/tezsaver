@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import maintenance
 from app.config.settings import BootstrapSettings, ConfigurationError
@@ -35,7 +35,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 @pytest.fixture
 async def maintenance_db(
     bootstrap_settings: BootstrapSettings, monkeypatch: pytest.MonkeyPatch
-) -> AsyncIterator[async_sessionmaker]:
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
     """Skriptni test bazasiga qaratadi.
 
     Telegram kerak emas: skript ataylab konteyner qurmaydi, faqat bazaga
@@ -51,7 +51,7 @@ async def maintenance_db(
         await engine.dispose()
 
 
-async def _age_cache_row(factory: async_sessionmaker, *, days: int) -> None:
+async def _age_cache_row(factory: async_sessionmaker[AsyncSession], *, days: int) -> None:
     """Kesh yozuvini orqaga suradi — muddati o'tgan holatga keltiradi."""
     old = datetime.now(UTC) - timedelta(days=days)
     async with factory() as session:
@@ -60,7 +60,9 @@ async def _age_cache_row(factory: async_sessionmaker, *, days: int) -> None:
 
 
 class TestMaintenanceRun:
-    async def test_expired_cache_rows_are_removed(self, maintenance_db: async_sessionmaker) -> None:
+    async def test_expired_cache_rows_are_removed(
+        self, maintenance_db: async_sessionmaker[AsyncSession]
+    ) -> None:
         settings = SettingsService(maintenance_db)
         await settings.set("cache.ttl_days", 30)
         await CacheService(maintenance_db, settings).store(
@@ -73,7 +75,9 @@ class TestMaintenanceRun:
         async with maintenance_db() as session:
             assert (await session.execute(select(MediaCache))).scalars().all() == []
 
-    async def test_fresh_cache_rows_survive(self, maintenance_db: async_sessionmaker) -> None:
+    async def test_fresh_cache_rows_survive(
+        self, maintenance_db: async_sessionmaker[AsyncSession]
+    ) -> None:
         """Tozalash faol keshni yeb qo'ymasligi kerak."""
         settings = SettingsService(maintenance_db)
         await settings.set("cache.ttl_days", 30)
@@ -88,7 +92,9 @@ class TestMaintenanceRun:
         assert [row.file_id for row in rows] == ["F-NEW"]
 
     async def test_leftover_download_is_swept(
-        self, maintenance_db: async_sessionmaker, bootstrap_settings: BootstrapSettings
+        self,
+        maintenance_db: async_sessionmaker[AsyncSession],
+        bootstrap_settings: BootstrapSettings,
     ) -> None:
         """Uzilgan yuklashdan qolgan fayl restartsiz ham o'chirilishi kerak."""
         stale = bootstrap_settings.download_dir / "yarim.mp4"
@@ -100,7 +106,9 @@ class TestMaintenanceRun:
 
         assert not stale.exists()
 
-    async def test_panel_numbers_are_precomputed(self, maintenance_db: async_sessionmaker) -> None:
+    async def test_panel_numbers_are_precomputed(
+        self, maintenance_db: async_sessionmaker[AsyncSession]
+    ) -> None:
         """Panel jonli hisoblasa 30M yuklashda 133 soniya oladi — shuning uchun snapshot."""
         settings = SettingsService(maintenance_db)
         await UserService(maintenance_db, settings).get_or_create(700_601)

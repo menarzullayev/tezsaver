@@ -718,7 +718,7 @@ def _gate_token(state: TelegramState, chat_id: int) -> str:
             for button in row:
                 callback = button.get("callback_data", "")
                 if callback.startswith("gate:check:"):
-                    return callback.rsplit(":", 1)[-1]
+                    return str(callback.rsplit(":", 1)[-1])
     raise AssertionError("gate tokeni topilmadi")
 
 

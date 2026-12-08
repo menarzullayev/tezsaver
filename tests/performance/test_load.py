@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import gc
 import time
+from collections.abc import Awaitable
 from dataclasses import dataclass
 
 import pytest
@@ -43,7 +44,7 @@ class Measurement:
         return self.operations / self.seconds if self.seconds else 0.0
 
 
-async def _measure(coroutines: list, *, label: str) -> Measurement:
+async def _measure(coroutines: list[Awaitable[object]], *, label: str) -> Measurement:
     """Korutinalarni parallel bajarib, natijani o'lchaydi."""
     started = time.perf_counter()
     results = await asyncio.gather(*coroutines, return_exceptions=True)

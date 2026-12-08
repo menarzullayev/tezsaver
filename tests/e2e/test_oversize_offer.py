@@ -8,6 +8,7 @@ foydalanuvchi o'zi tanlaydi.
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import pytest
 from aiogram import Bot
@@ -48,7 +49,7 @@ class TestLowerQuality:
 class TestOversizeOffer:
     async def _fail_with_oversize(
         self, bot: Bot, container: Container, telegram_state: TelegramState, quality: str
-    ) -> dict:
+    ) -> dict[str, Any]:
         user = await container.users.get_or_create(USER)
         notice_update = make_message("⏳", tg_id=USER)
         assert notice_update.message is not None
