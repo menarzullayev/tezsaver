@@ -1548,7 +1548,7 @@ def _instagram_ies() -> tuple[type[Any], ...]:
     from yt_dlp.extractor.instagram import InstagramIE, InstagramStoryIE
 
     def patched(base: Any) -> type[Any]:
-        class _Patched(base):
+        class _Patched(base):  # type: ignore[misc]  # yt_dlp ships no type stubs; subclassing its Any base is intended
             IE_NAME = base.IE_NAME
 
             @classmethod
