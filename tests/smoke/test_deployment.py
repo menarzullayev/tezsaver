@@ -14,7 +14,6 @@ from aiogram import Bot, Dispatcher
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.core.redis import ping
 from app.modules.download.infrastructure.extractor import (
     IMPERSONATE_PLATFORMS,
     QUALITY_FORMATS,
@@ -22,6 +21,7 @@ from app.modules.download.infrastructure.extractor import (
 )
 from app.modules.settings.domain.registry import PLATFORM_CHOICES, REGISTRY
 from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.core.redis import ping
 from tests.support.telegram_server import TelegramState
 
 pytestmark = pytest.mark.smoke
@@ -34,20 +34,20 @@ class TestImports:
         "module",
         [
             "app.modules.settings.domain.registry",
-            "app.config.settings",
-            "app.core.container",
-            "app.core.db",
-            "app.core.errors",
-            "app.core.redis",
+            "app.shared.config.settings",
+            "app.shared.core.container",
+            "app.shared.core.db",
+            "app.shared.core.errors",
+            "app.shared.core.redis",
             "app.handlers.admin",
             "app.handlers.common",
             "app.modules.download.presentation.handlers",
-            "app.handlers.user_settings",
-            "app.i18n.catalog",
-            "app.i18n.translator",
+            "app.modules.users.presentation.handlers",
+            "app.shared.i18n.catalog",
+            "app.shared.i18n.translator",
             "app.keyboards.common",
             "app.main",
-            "app.middlewares.context",
+            "app.shared.middlewares.context",
             "app.models",
             "app.services.cache_service",
             "app.modules.download.infrastructure.download_service",
@@ -70,7 +70,7 @@ class TestImports:
 
     def test_importing_does_not_require_env(self) -> None:
         """Import paytida `.env` o'qilmasligi kerak — aks holda CI yiqiladi."""
-        module = importlib.import_module("app.config.settings")
+        module = importlib.import_module("app.shared.config.settings")
         assert hasattr(module, "get_settings")
 
 

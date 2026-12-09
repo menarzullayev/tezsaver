@@ -18,7 +18,7 @@ from pathlib import Path
 
 import structlog
 
-from app.core.errors import TezSaverError
+from app.shared.core.errors import TezSaverError
 
 logger = structlog.get_logger(__name__)
 

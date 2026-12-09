@@ -21,8 +21,8 @@ from enum import StrEnum
 from typing import Any
 
 from app.constants import RICK_ROLL_URL
-from app.core.errors import SettingValidationError
-from app.i18n.catalog import CATALOG
+from app.shared.core.errors import SettingValidationError
+from app.shared.i18n.catalog import CATALOG
 
 
 class SettingType(StrEnum):
@@ -1207,7 +1207,7 @@ def get_spec(key: str) -> SettingSpec:
     Raises:
         SettingNotRegisteredError: kalit reyestrda yo'q.
     """
-    from app.core.errors import SettingNotRegisteredError
+    from app.shared.core.errors import SettingNotRegisteredError
 
     try:
         return REGISTRY[key]

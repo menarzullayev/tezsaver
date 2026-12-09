@@ -23,8 +23,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
-from app.core.db import session_scope
-from app.core.redis import redis_value
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.sponsors.infrastructure.model import (
     Placement,
@@ -33,6 +31,8 @@ from app.modules.sponsors.infrastructure.model import (
     SubEvent,
 )
 from app.modules.users.infrastructure.model import User
+from app.shared.core.db import session_scope
+from app.shared.core.redis import redis_value
 
 logger = structlog.get_logger(__name__)
 

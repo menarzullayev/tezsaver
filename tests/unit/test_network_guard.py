@@ -38,10 +38,10 @@ class TestOutboundIsBlocked:
 
     async def test_extractor_probe_cannot_reach_youtube(self, tmp_path: Path) -> None:
         """Ekstraktor ham chiqa olmasligi kerak — asosiy xavf shu yerda."""
-        from app.core.db import create_all, make_engine, make_session_factory
-        from app.core.errors import TezSaverError
         from app.modules.download.infrastructure.extractor import Extractor
         from app.modules.settings.infrastructure.service import SettingsService
+        from app.shared.core.db import create_all, make_engine, make_session_factory
+        from app.shared.core.errors import TezSaverError
 
         engine = make_engine("sqlite+aiosqlite:///:memory:")
         await create_all(engine)

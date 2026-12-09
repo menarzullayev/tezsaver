@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.utils.media_metadata import (
+from app.shared.utils.media_metadata import (
     format_caption_meta,
     format_channel_label,
     format_view_count,

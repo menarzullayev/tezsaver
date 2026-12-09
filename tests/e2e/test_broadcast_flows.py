@@ -7,7 +7,7 @@ import asyncio
 import pytest
 from aiogram import Bot, Dispatcher
 
-from app.core.container import Container
+from app.shared.core.container import Container
 from tests.conftest import BOOTSTRAP_ADMIN_ID, wait_for
 from tests.support.factories import grant_pro
 from tests.support.telegram_server import TelegramState

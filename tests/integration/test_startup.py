@@ -11,10 +11,10 @@ from __future__ import annotations
 import pytest
 from aiogram import Bot
 
-from app.config.settings import BootstrapSettings
-from app.core.container import Container
 from app.main import startup
 from app.services.bot_profile_service import ADMIN_COMMANDS, USER_COMMANDS
+from app.shared.config.settings import BootstrapSettings
+from app.shared.core.container import Container
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.telegram_server import TelegramState
 

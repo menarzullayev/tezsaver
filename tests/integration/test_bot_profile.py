@@ -13,8 +13,6 @@ from typing import ClassVar, cast
 import pytest
 from aiogram import Bot
 
-from app.i18n.catalog import CATALOG
-from app.i18n.translator import Translator
 from app.modules.settings.infrastructure.service import SettingsService
 from app.services.bot_profile_service import (
     ADMIN_COMMANDS,
@@ -22,6 +20,8 @@ from app.services.bot_profile_service import (
     USER_COMMANDS,
     BotProfileService,
 )
+from app.shared.i18n.catalog import CATALOG
+from app.shared.i18n.translator import Translator
 from tests.support.telegram_server import TelegramState
 
 pytestmark = pytest.mark.integration

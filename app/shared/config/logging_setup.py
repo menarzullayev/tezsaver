@@ -15,7 +15,7 @@ from typing import Any, TextIO
 
 import structlog
 
-from app.config.log_rotation import CompressingRotatingFileHandler
+from app.shared.config.log_rotation import CompressingRotatingFileHandler
 
 __all__ = ["configure_structlog", "level_number", "setup_logging"]
 

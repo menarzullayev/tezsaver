@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, inspect
 
-from app.config.settings import BASE_DIR
 from app.models import Base
+from app.shared.config.settings import BASE_DIR
 from tests.conftest import subprocess_env
 
 pytestmark = pytest.mark.integration

@@ -15,11 +15,11 @@ from pathlib import Path
 import pytest
 from aiogram import Bot
 
-from app.core.container import Container
-from app.i18n.translator import BoundTranslator, Translator
 from app.modules.download.infrastructure.download_service import DownloadBatch, DownloadResult
 from app.modules.download.infrastructure.url_parser import parse
 from app.modules.download.presentation.handlers import send_batch
+from app.shared.core.container import Container
+from app.shared.i18n.translator import BoundTranslator, Translator
 from tests.support.telegram_server import TelegramState
 
 pytestmark = [pytest.mark.e2e, pytest.mark.requires_redis]

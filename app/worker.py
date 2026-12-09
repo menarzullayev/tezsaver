@@ -22,11 +22,11 @@ from aiogram import Bot
 from arq import cron
 from arq.connections import RedisSettings
 
-from app.config.settings import BootstrapSettings, get_settings
-from app.core.container import QUEUE_NAME, Container, build_container
-from app.core.errors import TezSaverError
 from app.main import make_bot
 from app.modules.download.infrastructure.url_parser import ParsedUrl
+from app.shared.config.settings import BootstrapSettings, get_settings
+from app.shared.core.container import QUEUE_NAME, Container, build_container
+from app.shared.core.errors import TezSaverError
 
 logger = structlog.get_logger(__name__)
 

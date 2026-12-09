@@ -13,10 +13,10 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.errors import SettingNotRegisteredError, SettingValidationError
 from app.modules.settings.domain.registry import REGISTRY, get_spec
 from app.modules.settings.infrastructure.model import Setting
 from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.core.errors import SettingNotRegisteredError, SettingValidationError
 from tests.conftest import wait_for
 
 pytestmark = pytest.mark.integration

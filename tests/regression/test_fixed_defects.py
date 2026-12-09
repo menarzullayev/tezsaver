@@ -26,14 +26,6 @@ from sqlalchemy.dialects import mysql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.schema import CreateTable
 
-from app.config.settings import BASE_DIR, BootstrapSettings, setup_logging
-from app.core.container import Container
-from app.core.errors import (
-    BotBusyError,
-    ConcurrencyLimitError,
-    DailyLimitReachedError,
-    UnsupportedUrlError,
-)
 from app.models import Base
 from app.modules.download.infrastructure.download_service import DownloadService
 from app.modules.download.infrastructure.model import Download
@@ -47,6 +39,14 @@ from app.modules.settings.domain.registry import get_spec
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.model import User
 from app.modules.users.infrastructure.service import UserService
+from app.shared.config.settings import BASE_DIR, BootstrapSettings, setup_logging
+from app.shared.core.container import Container
+from app.shared.core.errors import (
+    BotBusyError,
+    ConcurrencyLimitError,
+    DailyLimitReachedError,
+    UnsupportedUrlError,
+)
 from tests.conftest import BOOTSTRAP_ADMIN_ID, subprocess_env
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_callback, make_message
@@ -110,7 +110,7 @@ class TestImportSideEffects:
 
     def test_importing_settings_does_not_exit(self, tmp_path: Path) -> None:
         result = subprocess.run(
-            [sys.executable, "-c", "import app.config.settings"],
+            [sys.executable, "-c", "import app.shared.config.settings"],
             cwd=tmp_path,
             env=subprocess_env(project_root=BASE_DIR),
             capture_output=True,
@@ -120,7 +120,8 @@ class TestImportSideEffects:
         assert result.returncode == 0, result.stderr
 
     @pytest.mark.parametrize(
-        "module", ["app.config.settings", "app.worker", "app.main", "app.core.container"]
+        "module",
+        ["app.shared.config.settings", "app.worker", "app.main", "app.shared.core.container"],
     )
     def test_module_imports_without_env(self, module: str, tmp_path: Path) -> None:
         """Modul darajasida `get_settings()` chaqirilsa import `.env` ni talab qilardi."""
@@ -136,7 +137,7 @@ class TestImportSideEffects:
 
     def test_no_module_calls_sys_exit_at_import(self) -> None:
         """Hech bir modul import paytida jarayonni to'xtatmasligi kerak."""
-        from app.config import settings as settings_module
+        from app.shared.config import settings as settings_module
 
         source = inspect.getsource(settings_module)
         assert "exit(" not in source.replace("SystemExit", "")
@@ -177,7 +178,7 @@ class TestLoggingSetup:
     """Ikkita konsol handler qo'shilgani uchun har xabar ikki marta chiqardi."""
 
     def test_setup_is_idempotent(self, tmp_path: Path) -> None:
-        from app.config.settings import setup_logging
+        from app.shared.config.settings import setup_logging
 
         log_file = tmp_path / "bot.log"
         setup_logging("INFO", log_file)
@@ -190,7 +191,7 @@ class TestLoggingSetup:
 
     def test_diagnose_off_keeps_secrets_out_of_logs(self, tmp_path: Path) -> None:
         """`diagnose=True` traceback ichidagi tokenlarni log fayliga yozardi."""
-        from app.config.settings import setup_logging
+        from app.shared.config.settings import setup_logging
 
         log_file = tmp_path / "bot.log"
         setup_logging("DEBUG", log_file, diagnose=False)
@@ -295,8 +296,9 @@ class TestRouterReuse:
     """Modul darajasidagi `Router` ikkinchi `Dispatcher` ga ulanmas edi."""
 
     def test_each_call_returns_a_fresh_router(self) -> None:
-        from app.handlers import admin, common, user_settings
+        from app.handlers import admin, common
         from app.modules.download.presentation import handlers as download
+        from app.modules.users.presentation import handlers as user_settings
 
         for module in (admin, common, download, user_settings):
             first = module.build_router()

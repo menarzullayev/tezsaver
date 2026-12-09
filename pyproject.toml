@@ -130,7 +130,7 @@ select = [
 # Testlarda maxfiy ma'lumot ko'rinishidagi konstantalar (soxta tokenlar) normal.
 "tests/**" = ["S101", "S105", "S106"]
 # Tarjima katalogida kirill harflari va emoji — bu maqsadli matn, xato emas.
-"app/i18n/catalog.py" = ["RUF001", "RUF002", "RUF003", "E501"]
+"app/shared/i18n/catalog.py" = ["RUF001", "RUF002", "RUF003", "E501"]
 # Xavfsizlik testlari ataylab gomograf domenlarni ishlatadi.
 "tests/security/*" = ["S105", "S106", "RUF001", "RUF002", "RUF003"]
 
@@ -160,7 +160,7 @@ select = [
 "tests/unit/test_registry_is_wired.py" = ["SIM102"]
 "app/modules/download/presentation/handlers.py" = ["SIM102", "S101"]
 # shortcut: naive local time kept on purpose (same as before); move to an aware clock in PR2.
-"app/config/log_rotation.py" = ["DTZ005"]
+"app/shared/config/log_rotation.py" = ["DTZ005"]
 # shortcut: composite assertions in existing tests (PT018) are split into single asserts in PR2.
 "tests/e2e/test_carousel_flow.py" = ["PT018"]
 "tests/e2e/test_fresh_upload.py" = ["PT018"]

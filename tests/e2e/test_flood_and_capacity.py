@@ -15,9 +15,9 @@ from __future__ import annotations
 import pytest
 from aiogram import Bot, Dispatcher
 
-from app.core.container import Container
-from app.core.errors import BotBusyError, ConcurrencyLimitError
 from app.modules.limits.infrastructure.service import LimitService
+from app.shared.core.container import Container
+from app.shared.core.errors import BotBusyError, ConcurrencyLimitError
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message
 

@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.errors import (
+from app.modules.download.infrastructure.extractor import _classify, _YtdlpLog
+from app.shared.core.errors import (
     AuthRequiredError,
     ExtractorError,
     MediaNotFoundError,
     PlatformRateLimitError,
 )
-from app.modules.download.infrastructure.extractor import _classify, _YtdlpLog
 
 pytestmark = pytest.mark.unit
 

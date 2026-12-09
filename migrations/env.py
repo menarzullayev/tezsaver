@@ -15,7 +15,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from app.config.settings import BootstrapSettings
+from app.shared.config.settings import BootstrapSettings
 from app.models import Base
 
 config = context.config

@@ -15,8 +15,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
-from app.core.db import session_scope
-from app.core.errors import TezSaverError
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.sponsors.infrastructure.model import (
     Placement,
@@ -25,6 +23,8 @@ from app.modules.sponsors.infrastructure.model import (
     SponsorChannel,
     SubEvent,
 )
+from app.shared.core.db import session_scope
+from app.shared.core.errors import TezSaverError
 
 
 class SlotTakenError(TezSaverError):

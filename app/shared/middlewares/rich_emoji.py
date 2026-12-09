@@ -22,8 +22,8 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import Response, TelegramMethod
 from aiogram.methods.base import TelegramType
 
-from app.i18n.custom_emoji import decorate, split_icon
 from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.i18n.custom_emoji import decorate, split_icon
 
 logger = structlog.get_logger(__name__)
 

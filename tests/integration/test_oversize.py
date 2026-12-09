@@ -20,9 +20,9 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from app.core.errors import MediaTooLargeError
 from app.modules.download.infrastructure.extractor import Extractor
 from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.core.errors import MediaTooLargeError
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 

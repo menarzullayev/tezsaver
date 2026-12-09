@@ -17,9 +17,9 @@ import pytest
 import structlog
 from pydantic import ValidationError
 
-from app.config.settings import BASE_DIR, BootstrapSettings
-from app.core.errors import ConfigurationError
 from app.main import main, make_bot
+from app.shared.config.settings import BASE_DIR, BootstrapSettings
+from app.shared.core.errors import ConfigurationError
 from tests.conftest import SettingsFactory, subprocess_env
 
 pytestmark = pytest.mark.unit
@@ -40,7 +40,7 @@ class TestImportSafety:
     def test_import_without_env_file_does_not_exit(self, tmp_path: Path) -> None:
         """`.env` bo'lmagan papkadan import qilish muvaffaqiyatli tugashi kerak."""
         result = subprocess.run(
-            [sys.executable, "-c", "import app.config.settings as m; print(m.BASE_DIR)"],
+            [sys.executable, "-c", "import app.shared.config.settings as m; print(m.BASE_DIR)"],
             cwd=tmp_path,
             env=subprocess_env(project_root=BASE_DIR),
             capture_output=True,
@@ -68,7 +68,7 @@ class TestImportSafety:
         """
         script = "\n".join(
             [
-                "from app.config.settings import ConfigurationError, get_settings",
+                "from app.shared.config.settings import ConfigurationError, get_settings",
                 "try:",
                 "    get_settings()",
                 "except ConfigurationError as exc:",
@@ -322,7 +322,7 @@ class TestTokenValidation:
         yozilgan token o'sha yerda qolib ketardi. CLAUDE.md xavfsizlik qoidasi
         buni taqiqlaydi.
         """
-        from app.config.settings import ConfigurationError, get_settings
+        from app.shared.config.settings import ConfigurationError, get_settings
 
         secret = "MAXFIY-QIYMAT-KORINMASIN"
         monkeypatch.setenv("BOT_TOKEN", secret)
@@ -360,7 +360,7 @@ class TestDiagnoseIsOffByDefault:
 
     def test_secrets_stay_out_of_the_log_file(self, tmp_path: Path) -> None:
         """Sukut sozlamada istisno yozilganda parol log faylida bo'lmasligi kerak."""
-        from app.config.settings import setup_logging
+        from app.shared.config.settings import setup_logging
 
         log_file = tmp_path / "bot.log"
         setup_logging("DEBUG", log_file, diagnose=False)
@@ -383,7 +383,7 @@ class TestDiagnoseIsOffByDefault:
     def test_enabling_diagnose_does_expose_values(self, tmp_path: Path) -> None:
         """Kalit yoqilganda qiymatlar ko'rinadi — ya'ni xavf haqiqiy, shuning
         uchun sukut o'chiq."""
-        from app.config.settings import setup_logging
+        from app.shared.config.settings import setup_logging
 
         log_file = tmp_path / "bot.log"
         setup_logging("DEBUG", log_file, diagnose=True)

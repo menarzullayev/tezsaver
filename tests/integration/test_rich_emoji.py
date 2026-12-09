@@ -15,9 +15,9 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from app.i18n.custom_emoji import decorate, icon_id, split_icon
-from app.middlewares.rich_emoji import RichEmojiMiddleware
 from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.i18n.custom_emoji import decorate, icon_id, split_icon
+from app.shared.middlewares.rich_emoji import RichEmojiMiddleware
 from tests.support.telegram_server import TelegramState
 
 pytestmark = pytest.mark.integration
@@ -117,8 +117,8 @@ class TestPatternCoversTheCatalogue:
     def test_no_symbol_in_the_catalogue_is_skipped(self) -> None:
         import unicodedata as ud
 
-        from app.i18n.catalog import CATALOG
-        from app.i18n.custom_emoji import _PATTERN
+        from app.shared.i18n.catalog import CATALOG
+        from app.shared.i18n.custom_emoji import _PATTERN
 
         missed = set()
         for entries in CATALOG.values():
@@ -152,8 +152,8 @@ class TestPlatformCoverage:
         ko'rdi. Endi katalogda darhol ko'rinadigan variant yoziladi, ya'ni
         kodni o'qigan odam natijani taxmin qilmaydi.
         """
-        from app.i18n.catalog import CATALOG
-        from app.i18n.custom_emoji import _PATTERN, _resolve
+        from app.shared.i18n.catalog import CATALOG
+        from app.shared.i18n.custom_emoji import _PATTERN, _resolve
 
         swapped: dict[str, str] = {}
         for entries in CATALOG.values():
@@ -170,8 +170,8 @@ class TestPlatformCoverage:
         )
 
     def test_all_catalog_emojis_resolve(self) -> None:
-        from app.i18n.catalog import CATALOG
-        from app.i18n.custom_emoji import _PATTERN
+        from app.shared.i18n.catalog import CATALOG
+        from app.shared.i18n.custom_emoji import _PATTERN
 
         missing: list[str] = []
         seen: set[str] = set()
@@ -191,7 +191,7 @@ class TestPlatformCoverage:
     def test_all_app_code_emojis_resolve(self) -> None:
         from pathlib import Path
 
-        from app.i18n.custom_emoji import _PATTERN
+        from app.shared.i18n.custom_emoji import _PATTERN
 
         missing: list[str] = []
         seen: set[str] = set()
@@ -239,7 +239,7 @@ class TestSubstitutionMustStayValid:
 
     def test_every_substitute_is_itself_in_the_pack(self) -> None:
         """Almashtirish nishoni packda bo'lmasa, hech qanday foyda yo'q."""
-        from app.i18n.custom_emoji import _SUBSTITUTES
+        from app.shared.i18n.custom_emoji import _SUBSTITUTES
 
         for src, swap in _SUBSTITUTES.items():
             assert icon_id(swap) is not None, f"{src} → {swap}: nishon packda yo'q"

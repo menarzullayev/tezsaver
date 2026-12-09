@@ -14,7 +14,7 @@ import re
 
 import pytest
 
-from app.i18n.catalog import CATALOG
+from app.shared.i18n.catalog import CATALOG
 
 pytestmark = pytest.mark.unit
 

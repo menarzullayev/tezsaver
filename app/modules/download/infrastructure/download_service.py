@@ -27,8 +27,6 @@ import structlog
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.db import session_scope
-from app.core.errors import DailyLimitReachedError, JobTimeoutError, UnsupportedUrlError
 from app.modules.download.infrastructure import url_parser
 from app.modules.download.infrastructure.extractor import DownloadedFile, Extractor
 from app.modules.download.infrastructure.media_tools import MediaToolError, TrimRequest
@@ -41,6 +39,8 @@ from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.sponsors.infrastructure.gate_service import GateChannel, GateService
 from app.modules.users.infrastructure.model import User
 from app.services.cache_service import CacheService
+from app.shared.core.db import session_scope
+from app.shared.core.errors import DailyLimitReachedError, JobTimeoutError, UnsupportedUrlError
 
 logger = structlog.get_logger(__name__)
 

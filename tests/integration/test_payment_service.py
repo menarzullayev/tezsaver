@@ -8,11 +8,11 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.errors import PaymentError
 from app.modules.payments.infrastructure.model import Payment, PaymentProvider, PaymentStatus
 from app.modules.payments.infrastructure.payment_service import PaymentService
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.service import UserService
+from app.shared.core.errors import PaymentError
 
 pytestmark = pytest.mark.integration
 

@@ -15,10 +15,10 @@ from aiogram import Bot, Dispatcher
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.container import Container
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.model import User
 from app.modules.users.infrastructure.service import UserService
+from app.shared.core.container import Container
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message
 
@@ -218,9 +218,9 @@ class TestQualityIsNotAOneWayDoor:
     async def test_the_keyboard_offers_the_way_back(
         self, settings_service: SettingsService
     ) -> None:
-        from app.i18n.catalog import FALLBACK_LANGUAGE
-        from app.i18n.translator import BoundTranslator, Translator
         from app.keyboards.common import quality_choice_keyboard
+        from app.shared.i18n.catalog import FALLBACK_LANGUAGE
+        from app.shared.i18n.translator import BoundTranslator, Translator
 
         bound = BoundTranslator(Translator(settings_service), FALLBACK_LANGUAGE)
         markup = quality_choice_keyboard(["360p", "720p"], bound)

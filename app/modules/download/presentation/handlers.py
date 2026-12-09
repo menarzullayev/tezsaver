@@ -43,16 +43,6 @@ from aiogram.utils.media_group import MediaGroupBuilder
 from magic_filter import RegexpMode
 from redis.exceptions import RedisError
 
-from app.core.container import Container
-from app.core.errors import (
-    DailyLimitReachedError,
-    ExtractorError,
-    MediaTooLargeError,
-    TezSaverError,
-)
-from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
-from app.i18n.custom_emoji import decorate
-from app.i18n.translator import BoundTranslator
 from app.keyboards.common import gate_keyboard, quality_keyboard
 from app.modules.download.infrastructure import time_range, url_parser
 from app.modules.download.infrastructure.download_service import (
@@ -70,7 +60,17 @@ from app.modules.settings.domain.registry import PLATFORM_LABELS
 from app.modules.users.infrastructure.model import User
 from app.services.pending_store import PendingRequest, PendingStore
 from app.services.start_screen import platform_labels
-from app.utils.media_metadata import format_caption_meta, quote_text, truncate_description
+from app.shared.core.container import Container
+from app.shared.core.errors import (
+    DailyLimitReachedError,
+    ExtractorError,
+    MediaTooLargeError,
+    TezSaverError,
+)
+from app.shared.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
+from app.shared.i18n.custom_emoji import decorate
+from app.shared.i18n.translator import BoundTranslator
+from app.shared.utils.media_metadata import format_caption_meta, quote_text, truncate_description
 
 logger = structlog.get_logger(__name__)
 

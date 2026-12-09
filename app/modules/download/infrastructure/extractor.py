@@ -31,7 +31,15 @@ import structlog
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from app.core.errors import (
+from app.modules.download.infrastructure.media_tools import (
+    MediaToolError,
+    make_compatible,
+    probe_dimensions,
+    to_jpeg,
+)
+from app.modules.download.infrastructure.url_parser import instagram_profile
+from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.core.errors import (
     AuthRequiredError,
     ExtractorError,
     GeoBlockedError,
@@ -41,14 +49,6 @@ from app.core.errors import (
     NoDiskSpaceError,
     PlatformRateLimitError,
 )
-from app.modules.download.infrastructure.media_tools import (
-    MediaToolError,
-    make_compatible,
-    probe_dimensions,
-    to_jpeg,
-)
-from app.modules.download.infrastructure.url_parser import instagram_profile
-from app.modules.settings.infrastructure.service import SettingsService
 
 logger = structlog.get_logger(__name__)
 

@@ -6,7 +6,6 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.core.errors import TezSaverError
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.sponsors.infrastructure.gate_service import GateService
 from app.modules.sponsors.infrastructure.model import PlacementStatus
@@ -15,6 +14,7 @@ from app.modules.sponsors.infrastructure.sponsor_service import (
     SlotTakenError,
     SponsorService,
 )
+from app.shared.core.errors import TezSaverError
 from tests.support.factories import create_user
 
 pytestmark = pytest.mark.integration
