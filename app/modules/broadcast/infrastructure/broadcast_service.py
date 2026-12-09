@@ -13,16 +13,16 @@ from aiogram import Bot
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models.broadcast import BroadcastCampaign
-from app.modules.limits.infrastructure.service import LimitService
-from app.modules.settings.infrastructure.service import SettingsService
-from app.services.broadcast.campaign import BroadcastCampaignService
-from app.services.broadcast.engine import (
+from app.modules.broadcast.infrastructure.model import BroadcastCampaign
+from app.modules.broadcast.infrastructure.pipeline.campaign import BroadcastCampaignService
+from app.modules.broadcast.infrastructure.pipeline.engine import (
     FREE_MESSAGES_PER_SECOND,
     BroadcastEngine,
     BroadcastResult,
 )
-from app.services.broadcast.segment import Segment
+from app.modules.broadcast.infrastructure.pipeline.segment import Segment
+from app.modules.limits.infrastructure.service import LimitService
+from app.modules.settings.infrastructure.service import SettingsService
 
 __all__ = ["FREE_MESSAGES_PER_SECOND", "BroadcastResult", "BroadcastService", "Segment"]
 

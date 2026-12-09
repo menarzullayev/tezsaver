@@ -121,9 +121,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.db import create_all, drop_all, make_engine, make_session_factory  # noqa: E402
 from app.core.redis import make_redis, ping  # noqa: E402
+from app.modules.broadcast.infrastructure.broadcast_service import BroadcastService  # noqa: E402
 from app.modules.limits.infrastructure.service import LimitService  # noqa: E402
 from app.modules.settings.infrastructure.service import SettingsService  # noqa: E402
-from app.services.broadcast_service import BroadcastService  # noqa: E402
 from app.services.cache_service import CacheService  # noqa: E402
 
 #: Testlar uchun Redis manzili. CI'da `TEST_REDIS_URL` orqali almashtiriladi.

@@ -13,7 +13,7 @@ from sqlalchemy import delete, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.redis import redis_value
-from app.models.broadcast import (
+from app.modules.broadcast.infrastructure.model import (
     BroadcastCampaign,
     BroadcastClick,
     BroadcastDelivery,
@@ -23,13 +23,13 @@ from app.models.broadcast import (
     ContentType,
     RecurringKind,
 )
-from app.modules.settings.infrastructure.service import SettingsService
-from app.modules.users.infrastructure.model import User
-from app.services.broadcast.segment import (
+from app.modules.broadcast.infrastructure.pipeline.segment import (
     Segment,
     audience_count,
     audience_page,
 )
+from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.users.infrastructure.model import User
 
 #: Bitta tranzaksiyada o'chiriladigan qator soni (texnik parametr).
 _PURGE_BATCH = 10_000

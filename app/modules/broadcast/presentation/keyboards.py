@@ -7,7 +7,11 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from app.i18n.catalog import CATALOG
 from app.i18n.translator import BoundTranslator
-from app.models.broadcast import BroadcastCampaign, BroadcastDraft, CampaignStatus
+from app.modules.broadcast.infrastructure.model import (
+    BroadcastCampaign,
+    BroadcastDraft,
+    CampaignStatus,
+)
 
 
 def main_menu(t: BoundTranslator) -> InlineKeyboardMarkup:

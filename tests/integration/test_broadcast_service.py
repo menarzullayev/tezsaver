@@ -13,12 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.pool import QueuePool
 
 from app.core.container import Container
+from app.modules.broadcast.infrastructure.broadcast_service import BroadcastService
+from app.modules.broadcast.infrastructure.pipeline.segment import Segment
 from app.modules.settings.domain.registry import REGISTRY
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.model import User
 from app.modules.users.infrastructure.service import UserService
-from app.services.broadcast.segment import Segment
-from app.services.broadcast_service import BroadcastService
 from tests.support.factories import create_user, grant_pro
 from tests.support.telegram_server import TelegramState
 
@@ -274,8 +274,8 @@ class TestAudienceIsStreamed:
         2026-09-10 dan keyin hech kim ishlatmaydigan funksiyaga aylandi,
         ya'ni test o'zidan boshqa hech narsani himoya qilmasdi.
         """
-        from app.services.broadcast.campaign import BroadcastCampaignService
-        from app.services.broadcast.segment import Segment, audience_count
+        from app.modules.broadcast.infrastructure.pipeline.campaign import BroadcastCampaignService
+        from app.modules.broadcast.infrastructure.pipeline.segment import Segment, audience_count
 
         for i in range(7):
             await container.users.get_or_create(5_500_000 + i)
@@ -308,7 +308,7 @@ class TestAudienceIsStreamed:
           async mashinasini buzardi — 2026-09-10 da bitta pytest
           ishchisidagi 508 ta test shu sababdan setup'da yiqildi.
         """
-        from app.services.broadcast.campaign import BroadcastCampaignService
+        from app.modules.broadcast.infrastructure.pipeline.campaign import BroadcastCampaignService
 
         for i in range(5):
             await container.users.get_or_create(5_700_000 + i)
@@ -330,7 +330,11 @@ class TestAudienceIsStreamed:
 
     async def test_the_count_matches_the_list(self, container: Container) -> None:
         """Sanash va o'qish bir xil segmentni ko'rishi kerak."""
-        from app.services.broadcast.segment import Segment, audience_count, audience_query
+        from app.modules.broadcast.infrastructure.pipeline.segment import (
+            Segment,
+            audience_count,
+            audience_query,
+        )
 
         await container.users.get_or_create(5_600_001)
         async with container.session_factory() as session:

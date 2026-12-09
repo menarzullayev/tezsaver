@@ -10,7 +10,12 @@ from __future__ import annotations
 import pytest
 
 from app.i18n.translator import BoundTranslator, Translator
-from app.keyboards.broadcast import (
+from app.modules.broadcast.infrastructure.model import (
+    BroadcastCampaign,
+    BroadcastDraft,
+    CampaignStatus,
+)
+from app.modules.broadcast.presentation.keyboards import (
     campaign_detail,
     campaigns_list,
     drafts_list,
@@ -18,7 +23,6 @@ from app.keyboards.broadcast import (
     preview_actions,
     segment_picker,
 )
-from app.models.broadcast import BroadcastCampaign, BroadcastDraft, CampaignStatus
 from app.modules.settings.infrastructure.service import SettingsService
 
 pytestmark = pytest.mark.unit

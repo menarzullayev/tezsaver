@@ -10,10 +10,10 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models.broadcast import BroadcastTrigger, CampaignStatus, TriggerKind
+from app.modules.broadcast.infrastructure.model import BroadcastTrigger, CampaignStatus, TriggerKind
+from app.modules.broadcast.infrastructure.pipeline.campaign import BroadcastCampaignService
+from app.modules.broadcast.infrastructure.pipeline.engine import BroadcastEngine
 from app.modules.users.infrastructure.model import Subscription, SubscriptionStatus, User
-from app.services.broadcast.campaign import BroadcastCampaignService
-from app.services.broadcast.engine import BroadcastEngine
 
 logger = structlog.get_logger(__name__)
 

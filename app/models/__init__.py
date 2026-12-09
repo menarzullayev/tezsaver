@@ -5,7 +5,9 @@ import qilinadi.
 """
 
 from app.models.base import Base, TimestampMixin, utcnow
-from app.models.broadcast import (
+from app.models.media import Download, DownloadStatus, MediaCache
+from app.models.stats import StatsSnapshot
+from app.modules.broadcast.infrastructure.model import (
     BroadcastCampaign,
     BroadcastClick,
     BroadcastDelivery,
@@ -17,8 +19,6 @@ from app.models.broadcast import (
     RecurringKind,
     TriggerKind,
 )
-from app.models.media import Download, DownloadStatus, MediaCache
-from app.models.stats import StatsSnapshot
 from app.modules.payments.infrastructure.model import (
     Payment,
     PaymentProvider,

@@ -41,7 +41,7 @@ async def broadcast_task(ctx: dict[str, Any], *, campaign_id: int) -> str:
 
 async def broadcast_sweep(ctx: dict[str, Any]) -> str:
     """Rejalashtirilgan, takroriy, API va trigger kampaniyalarni tekshiradi."""
-    from app.services.broadcast.triggers import (
+    from app.modules.broadcast.infrastructure.pipeline.triggers import (
         process_api_queue,
         process_recurring,
         process_scheduled,

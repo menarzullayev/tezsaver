@@ -34,7 +34,7 @@ import structlog
 from app.config.settings import ConfigurationError, get_settings
 from app.core.container import build_container
 from app.main import make_bot
-from app.services.broadcast.triggers import (
+from app.modules.broadcast.infrastructure.pipeline.triggers import (
     process_api_queue,
     process_recurring,
     process_scheduled,

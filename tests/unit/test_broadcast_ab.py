@@ -14,8 +14,8 @@ from typing import cast
 
 import pytest
 
-from app.models.broadcast import BroadcastCampaign, ContentType
-from app.services.broadcast.engine import BroadcastEngine
+from app.modules.broadcast.infrastructure.model import BroadcastCampaign, ContentType
+from app.modules.broadcast.infrastructure.pipeline.engine import BroadcastEngine
 
 pytestmark = pytest.mark.unit
 

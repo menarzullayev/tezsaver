@@ -13,11 +13,11 @@ from pathlib import Path
 import pytest
 from redis.asyncio import Redis
 
-from app.models.broadcast import CampaignStatus, RecurringKind
+from app.modules.broadcast.infrastructure.broadcast_service import BroadcastService
+from app.modules.broadcast.infrastructure.model import CampaignStatus, RecurringKind
+from app.modules.broadcast.infrastructure.pipeline.segment import Segment
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.service import UserService
-from app.services.broadcast.segment import Segment
-from app.services.broadcast_service import BroadcastService
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 
