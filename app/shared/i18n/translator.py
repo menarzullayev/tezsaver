@@ -19,7 +19,7 @@ import structlog
 
 from app.shared.core.ports import SettingsReader
 from app.shared.i18n.catalog import CATALOG, FALLBACK_LANGUAGE, LANGUAGES
-from app.shared.i18n.fluent_bundles import bundle, fluent_id, raw_text
+from app.shared.i18n.fluent_bundles import bundle, find_message, raw_text
 
 logger = structlog.get_logger(__name__)
 
@@ -74,9 +74,9 @@ class Translator:
         bilan bir xil chiqish).
         """
         lang = language if language in LANGUAGES else FALLBACK_LANGUAGE
-        message = bundle(lang).get_message(fluent_id(key))
+        message = find_message(lang, key)
         if message is None or message.value is None:
-            message = bundle(FALLBACK_LANGUAGE).get_message(fluent_id(key))
+            message = find_message(FALLBACK_LANGUAGE, key)
             if message is None or message.value is None:
                 logger.warning("translation_key_missing", key=key)
                 return key

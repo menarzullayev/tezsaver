@@ -15,6 +15,7 @@ from functools import cache
 from pathlib import Path
 
 from fluent.runtime import FluentBundle, FluentResource, resolver
+from fluent.runtime.resolver import Message
 from fluent.syntax import FluentParser, FluentSerializer
 from fluent.syntax import ast as fluent_ast
 
@@ -54,6 +55,13 @@ def message_ids(language: str) -> list[str]:
 _VARIABLE = re.compile(r"\$([a-z_]+)")
 
 
+def find_message(language: str, key: str) -> Message | None:
+    """Xabar yoki None (kalit yo'q bo'lsa). fluent.runtime `get_message` KeyError beradi."""
+    mid = fluent_id(key)
+    current = bundle(language)
+    return current.get_message(mid) if current.has_message(mid) else None
+
+
 @cache
 def _variable_names(language: str) -> dict[str, tuple[str, ...]]:
     """Har xabarning o'zgaruvchilari (`$name`), kalit bo'yicha."""
@@ -69,7 +77,7 @@ def _variable_names(language: str) -> dict[str, tuple[str, ...]]:
 
 def raw_text(language: str, key: str) -> str | None:
     """Shablon matni, o'zgaruvchilar o'rniga `{name}` bilan (eski JSON katalogdagi ko'rinish)."""
-    message = bundle(language).get_message(fluent_id(key))
+    message = find_message(language, key)
     if message is None or message.value is None:
         return None
     names = _variable_names(language).get(fluent_id(key), ())
