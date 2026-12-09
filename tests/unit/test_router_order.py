@@ -43,9 +43,12 @@ def _router_order(source: str) -> list[str]:
         if not node.args or not isinstance(node.args[0], ast.Call):
             continue
         builder = node.args[0].func
-        if isinstance(builder, ast.Attribute) and builder.attr == "build_router":
-            if isinstance(builder.value, ast.Name):
-                order.append(builder.value.id)
+        if (
+            isinstance(builder, ast.Attribute)
+            and builder.attr == "build_router"
+            and isinstance(builder.value, ast.Name)
+        ):
+            order.append(builder.value.id)
     return order
 
 
