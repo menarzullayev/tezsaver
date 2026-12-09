@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from functools import cache
 from pathlib import Path
 from typing import Any, cast
 
@@ -50,14 +51,21 @@ def _translator() -> Translator:
     return Translator(cast(Any, None))
 
 
-def _variables(message_id: str, language: str) -> list[str]:
+@cache
+def _variable_index(language: str) -> dict[str, list[str]]:
+    """Har xabarning o'zgaruvchilari: fayl bir marta parse qilinadi (testlar sekin bo'lmasin)."""
     source = (LOCALES_DIR / language / "bot.ftl").read_text(encoding="utf-8")
-    resource = FluentParser().parse(source)
     serializer = FluentSerializer()
-    for entry in resource.body:
-        if isinstance(entry, fluent_ast.Message) and entry.id.name == message_id:
-            return sorted(set(re.findall(r"\$([a-z_]+)", serializer.serialize_entry(entry))))
-    return []
+    index: dict[str, list[str]] = {}
+    for entry in FluentParser().parse(source).body:
+        if isinstance(entry, fluent_ast.Message):
+            found = re.findall(r"\$([a-z_]+)", serializer.serialize_entry(entry))
+            index[entry.id.name] = sorted(set(found))
+    return index
+
+
+def _variables(message_id: str, language: str) -> list[str]:
+    return _variable_index(language).get(message_id, [])
 
 
 def test_golden_parity_for_every_key_language_and_sample() -> None:
