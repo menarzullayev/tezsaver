@@ -144,7 +144,7 @@ select = [
 "scripts/ytdlp_freshness.py" = ["T201"]
 "test.py" = ["T201", "E501"]
 # shortcut: long Uzbek message strings and the catalog literal; wrap in PR2.
-"app/handlers/broadcast.py" = ["E501"]
+"app/modules/broadcast/presentation/handlers.py" = ["E501"]
 # shortcut: pytest.raises/composite assertions kept as written; split in PR2.
 "tests/abuse/test_limit_abuse.py" = ["PT011"]
 "tests/integration/test_trim_flow.py" = ["PT011", "PT018"]

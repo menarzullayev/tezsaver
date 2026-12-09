@@ -425,7 +425,7 @@ class TestScheduleUsesTheAdminTimezone:
     ) -> None:
         from sqlalchemy import select
 
-        from app.models.broadcast import BroadcastCampaign
+        from app.modules.broadcast.infrastructure.model import BroadcastCampaign
 
         await container.settings.set("ads.default_timezone", "Asia/Tashkent")
         await dispatcher.feed_update(

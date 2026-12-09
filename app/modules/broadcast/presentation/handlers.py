@@ -18,7 +18,9 @@ from aiogram.types import CallbackQuery, FSInputFile, Message
 from app.core.container import Container
 from app.i18n.catalog import CATALOG
 from app.i18n.translator import BoundTranslator
-from app.keyboards.broadcast import (
+from app.modules.broadcast.infrastructure.model import CampaignStatus, ContentType, RecurringKind
+from app.modules.broadcast.infrastructure.pipeline.segment import Segment
+from app.modules.broadcast.presentation.keyboards import (
     _cancel_only,
     campaign_detail,
     campaigns_list,
@@ -27,8 +29,6 @@ from app.keyboards.broadcast import (
     preview_actions,
     segment_picker,
 )
-from app.models.broadcast import CampaignStatus, ContentType, RecurringKind
-from app.services.broadcast.segment import Segment
 from app.utils.message_html import command_payload_html, reply_html
 
 logger = structlog.get_logger(__name__)

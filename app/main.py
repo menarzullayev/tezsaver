@@ -24,7 +24,6 @@ from app.core.container import Container, build_container
 from app.core.db import create_all
 from app.handlers import (
     admin,
-    broadcast,
     common,
     download,
     errors,
@@ -35,6 +34,7 @@ from app.handlers import (
 )
 from app.middlewares import ContextMiddleware, MaintenanceMiddleware
 from app.middlewares.rich_emoji import RichEmojiMiddleware
+from app.modules.broadcast.presentation import handlers as broadcast
 from app.services.bot_profile_service import BotProfileService
 
 logger = structlog.get_logger(__name__)
