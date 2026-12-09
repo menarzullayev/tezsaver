@@ -26,6 +26,11 @@ def _texts(state: TelegramState, chat_id: int) -> list[str]:
     ]
 
 
+def _campaign_finished(state: TelegramState, chat_id: int) -> bool:
+    """Hisobot yuborilgach kampaniya (fon task) tugagan — teardown DROP bilan to'qnashmaydi."""
+    return any("yakunlandi" in t.lower() for t in _texts(state, chat_id))
+
+
 async def _register(dispatcher: Dispatcher, bot: Bot, *tg_ids: int) -> None:
     """Foydalanuvchilarni bazaga kiritadi."""
     for tg_id in tg_ids:
@@ -83,6 +88,9 @@ class TestBroadcastCommand:
             )
 
         assert await wait_for(both_received, limit=10.0), "reklama yetib bormadi"
+        assert await wait_for(
+            lambda: _campaign_finished(telegram_state, BOOTSTRAP_ADMIN_ID), limit=10.0
+        ), "kampaniya tugamadi"
 
     async def test_custom_emoji_survives_broadcast(
         self,
@@ -115,6 +123,9 @@ class TestBroadcastCommand:
             return False
 
         assert await wait_for(delivered, limit=10.0), "custom emoji yo'qolgan"
+        assert await wait_for(
+            lambda: _campaign_finished(telegram_state, BOOTSTRAP_ADMIN_ID), limit=10.0
+        ), "kampaniya tugamadi"
 
     async def test_admin_gets_a_summary(
         self,
