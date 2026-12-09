@@ -19,7 +19,7 @@ import structlog
 
 from app.shared.core.ports import SettingsReader
 from app.shared.i18n.catalog import CATALOG, FALLBACK_LANGUAGE, LANGUAGES
-from app.shared.i18n.fluent_bundles import bundle, fluent_id
+from app.shared.i18n.fluent_bundles import bundle, fluent_id, raw_text
 
 logger = structlog.get_logger(__name__)
 
@@ -81,11 +81,15 @@ class Translator:
                 logger.warning("translation_key_missing", key=key)
                 return key
             lang = FALLBACK_LANGUAGE
+        if not params:
+            # Argumentsiz chaqiruv: shablon o'zi qaytadi (eski xatti-harakat), ogohlantirish bilan.
+            return _warn_if_templated(key, raw_text(lang, key) or key)
         args = {name: str(value) for name, value in params.items()}
         text, errors = bundle(lang).format_pattern(message.value, args)
         if errors:
-            # Parametr yetishmasa xabar umuman ketmay qolmasin.
+            # Parametr yetishmasa shablon o'zi qaytadi, eski `str.format` xatti-harakati kabi.
             logger.warning("translation_template_unfilled", key=key, error=str(errors[0]))
+            return _warn_if_templated(key, raw_text(lang, key) or key)
         return _warn_if_templated(key, str(text))
 
     async def for_user(

@@ -10,11 +10,12 @@ yuklanganda ko'tariladi (0008.11c).
 
 from __future__ import annotations
 
+import re
 from functools import cache
 from pathlib import Path
 
 from fluent.runtime import FluentBundle, FluentResource, resolver
-from fluent.syntax import FluentParser
+from fluent.syntax import FluentParser, FluentSerializer
 from fluent.syntax import ast as fluent_ast
 
 resolver.MAX_PART_LENGTH = 1_000_000
@@ -48,3 +49,31 @@ def message_ids(language: str) -> list[str]:
         for entry in resource.body
         if isinstance(entry, fluent_ast.Message)
     )
+
+
+_VARIABLE = re.compile(r"\$([a-z_]+)")
+
+
+@cache
+def _variable_names(language: str) -> dict[str, tuple[str, ...]]:
+    """Har xabarning o'zgaruvchilari (`$name`), kalit bo'yicha."""
+    source = (LOCALES_DIR / f"{language}.ftl").read_text(encoding="utf-8")
+    serializer = FluentSerializer()
+    names: dict[str, tuple[str, ...]] = {}
+    for entry in FluentParser().parse(source).body:
+        if isinstance(entry, fluent_ast.Message):
+            found = sorted(set(_VARIABLE.findall(serializer.serialize_entry(entry))))
+            names[entry.id.name] = tuple(found)
+    return names
+
+
+def raw_text(language: str, key: str) -> str | None:
+    """Shablon matni, o'zgaruvchilar o'rniga `{name}` bilan (eski JSON katalogdagi ko'rinish)."""
+    message = bundle(language).get_message(fluent_id(key))
+    if message is None or message.value is None:
+        return None
+    names = _variable_names(language).get(fluent_id(key), ())
+    text, _errors = bundle(language).format_pattern(
+        message.value, {name: "{" + name + "}" for name in names}
+    )
+    return str(text)

@@ -1,8 +1,8 @@
 """Fluent matnlari: golden parity, argument limiti, fayl sog'lomligi va tillar tengligi.
 
-`tests/fixtures/i18n_golden.json` — JSON katalogdan (Fluent'gacha) render qilingan matnlarning
-sha256 digest'lari, har kalit x til x argument namunasi uchun. Shu sababli `uz` baytma-bayt bir
-xil, `ru`/`en`/`tg` esa o'zgarmagan.
+`tests/fixtures/i18n_golden.json` — eski JSON katalog tarjimoni (bbff0a8) chiqargan matnlarning
+sha256 digest'lari: har kalit x 4 til x 14 argument namunasi. Shu sababli hamma tillar baytma-bayt
+bir xil bo'lishi shart (uz, ru, en, tg).
 """
 
 from __future__ import annotations
@@ -26,13 +26,22 @@ pytestmark = pytest.mark.unit
 GOLDEN = json.loads(
     (Path(__file__).parents[1] / "fixtures" / "i18n_golden.json").read_text(encoding="utf-8")
 )
-# Generator (tests/fixtures/make_i18n_golden.py) bilan bir xil namunalar.
-SAMPLES: dict[str, str] = {
+# Namunalar: eski tarjimon bilan (bbff0a8) xuddi shu qiymatlar bilan olingan digest'lar.
+SAMPLES: dict[str, Any] = {
     "plain": "Ali",
     "empty": "",
-    "html": "<b>&\"'</b>",
     "long": "ab" * 3000,
-    "number": "1234567",
+    "brace_open": "{",
+    "brace_close": "}",
+    "lt": "<",
+    "amp": "&",
+    "quotes": '"it\'s"',
+    "newline": "line1\nline2",
+    "lead_trail": "  spaced  ",
+    "emoji": "👍🏽 🇺🇿 ✅",
+    "int_big": 1000,
+    "int_zero": 0,
+    "none": None,
 }
 
 

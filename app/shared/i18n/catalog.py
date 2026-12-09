@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from typing import Final
 
-from app.shared.i18n.fluent_bundles import bundle, dotted_key, fluent_id, message_ids
+from app.shared.i18n.fluent_bundles import dotted_key, message_ids, raw_text
 
 #: Til tartibi `LANGUAGE_CHOICES` uchun muhim (uz birinchi).
 LANGUAGES: Final[tuple[str, ...]] = ("uz", "ru", "en", "tg")
@@ -26,11 +26,10 @@ class _Texts(Mapping[str, str]):
         self._language = language
 
     def __getitem__(self, key: str) -> str:
-        message = bundle(self._language).get_message(fluent_id(key))
-        if message is None or message.value is None:
+        text = raw_text(self._language, key)
+        if text is None:
             raise KeyError(key)
-        text, _errors = bundle(self._language).format_pattern(message.value, {})
-        return str(text)
+        return text
 
     def __iter__(self) -> Iterator[str]:
         return iter(message_ids(self._language))
