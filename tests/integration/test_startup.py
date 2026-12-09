@@ -12,7 +12,7 @@ import pytest
 from aiogram import Bot
 
 from app.main import startup
-from app.services.bot_profile_service import ADMIN_COMMANDS, USER_COMMANDS
+from app.modules.admin.infrastructure.bot_profile_service import ADMIN_COMMANDS, USER_COMMANDS
 from app.shared.config.settings import BootstrapSettings
 from app.shared.core.container import Container
 from tests.conftest import BOOTSTRAP_ADMIN_ID

@@ -218,9 +218,9 @@ class TestQualityIsNotAOneWayDoor:
     async def test_the_keyboard_offers_the_way_back(
         self, settings_service: SettingsService
     ) -> None:
-        from app.keyboards.common import quality_choice_keyboard
         from app.shared.i18n.catalog import FALLBACK_LANGUAGE
         from app.shared.i18n.translator import BoundTranslator, Translator
+        from app.shared.presentation.keyboards import quality_choice_keyboard
 
         bound = BoundTranslator(Translator(settings_service), FALLBACK_LANGUAGE)
         markup = quality_choice_keyboard(["360p", "720p"], bound)

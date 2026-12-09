@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.modules.limits.infrastructure.service import LimitService
 from app.modules.settings.infrastructure.service import SettingsService
-from app.services.cache_service import CacheService
+from app.shared.core.cache_service import CacheService
 from tests.conftest import wait_for
 
 pytestmark = [pytest.mark.chaos, pytest.mark.requires_redis]

@@ -25,8 +25,8 @@ from app.models.stats import StatsSnapshot
 from app.modules.download.infrastructure.model import MediaCache
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.service import UserService
-from app.services.cache_service import CacheService
 from app.shared.config.settings import BootstrapSettings, ConfigurationError
+from app.shared.core.cache_service import CacheService
 from app.shared.core.db import create_all, make_engine, make_session_factory
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]

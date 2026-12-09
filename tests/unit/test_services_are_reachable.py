@@ -32,20 +32,25 @@ USER_FACING = {
 }
 
 
+def _presentation_files() -> list[pathlib.Path]:
+    # Bo'sh glob jim o'tib ketmasligi uchun: presentatsiya fayllari topilishi shart.
+    files = [
+        *(APP / "modules").rglob("presentation/*.py"),
+        *(APP / "shared" / "presentation").glob("*.py"),
+    ]
+    assert files, "presentatsiya fayllari topilmadi — yo'l o'zgargan bo'lishi mumkin"
+    return files
+
+
 def _handler_source() -> str:
     # keyboards.py kiritilmaydi: tugma yaratuvchi fayl handler sifatida sanalmasin.
-    paths = [
-        *(APP / "handlers").glob("*.py"),
-        *(p for p in (APP / "modules").rglob("presentation/*.py") if p.name != "keyboards.py"),
-    ]
+    paths = [p for p in _presentation_files() if p.name != "keyboards.py"]
     return "\n".join(path.read_text(encoding="utf-8") for path in paths)
 
 
 def _keyboard_source() -> str:
-    paths = [
-        *(APP / "keyboards").glob("*.py"),
-        *(APP / "modules").rglob("presentation/keyboards.py"),
-    ]
+    paths = [p for p in _presentation_files() if p.name == "keyboards.py"]
+    assert paths, "klaviatura fayllari topilmadi"
     return "\n".join(path.read_text(encoding="utf-8") for path in paths)
 
 
@@ -58,7 +63,9 @@ def _missing_prefixes(keyboards: str, handlers: str) -> list[str]:
 
 
 def _class_methods(class_name: str) -> set[str]:
-    for path in [*(APP / "services").glob("*.py"), *(APP / "modules").rglob("*.py")]:
+    sources = [*(APP / "shared").rglob("*.py"), *(APP / "modules").rglob("*.py")]
+    assert sources, "xizmat manbalari topilmadi"
+    for path in sources:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.ClassDef) and node.name == class_name:

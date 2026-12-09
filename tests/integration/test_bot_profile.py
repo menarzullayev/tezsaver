@@ -13,13 +13,13 @@ from typing import ClassVar, cast
 import pytest
 from aiogram import Bot
 
-from app.modules.settings.infrastructure.service import SettingsService
-from app.services.bot_profile_service import (
+from app.modules.admin.infrastructure.bot_profile_service import (
     ADMIN_COMMANDS,
     BOT_DISPLAY_NAME,
     USER_COMMANDS,
     BotProfileService,
 )
+from app.modules.settings.infrastructure.service import SettingsService
 from app.shared.i18n.catalog import CATALOG
 from app.shared.i18n.translator import Translator
 from tests.support.telegram_server import TelegramState

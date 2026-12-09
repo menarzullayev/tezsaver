@@ -16,7 +16,7 @@ from app.modules.payments.infrastructure.paid_media_service import PaidMediaServ
 from app.modules.payments.infrastructure.payment_service import PaymentService
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.model import User
-from app.services.cache_service import CacheService
+from app.shared.core.cache_service import CacheService
 
 pytestmark = pytest.mark.integration
 

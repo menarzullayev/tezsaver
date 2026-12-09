@@ -272,5 +272,11 @@ source_modules = ["app.modules.settings.domain"]
 forbidden_modules = [
     "app.modules.settings.infrastructure",
     "app.models",
-    "app.handlers",
+    "app.shared.presentation",
+    "app.modules.admin.presentation",
+    "app.modules.users.presentation",
+    "app.modules.download.presentation",
+    "app.modules.payments.presentation",
+    "app.modules.sponsors.presentation",
+    "app.modules.broadcast.presentation",
 ]

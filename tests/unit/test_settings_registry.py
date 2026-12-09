@@ -257,11 +257,14 @@ class TestRegistryUsage:
         allowed = {0, 1, 2, 1024, 1_048_576, 1000, 60, 3600, 24}
         offenders: list[str] = []
 
-        # L3 modullari ham servis kodi: ko'chirilgan fayllar tekshiruvdan tushib qolmasin.
+        # Servis kodi: asl `app/services` to'plami (cache_service, start_screen ko'chgan)
+        # va modullarning infrastructure qatlami. Utilitalar va db.py bu tekshiruvga kirmaydi.
         service_paths = [
-            *(BASE_DIR / "app" / "services").rglob("*.py"),
+            BASE_DIR / "app" / "shared" / "core" / "cache_service.py",
+            BASE_DIR / "app" / "shared" / "presentation" / "start_screen.py",
             *(BASE_DIR / "app" / "modules").rglob("infrastructure/*.py"),
         ]
+        assert service_paths, "servis manbalari topilmadi"
         for path in service_paths:
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):

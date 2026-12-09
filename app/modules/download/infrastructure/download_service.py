@@ -38,7 +38,7 @@ from app.modules.limits.infrastructure.service import LimitService
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.sponsors.infrastructure.gate_service import GateChannel, GateService
 from app.modules.users.infrastructure.model import User
-from app.services.cache_service import CacheService
+from app.shared.core.cache_service import CacheService
 from app.shared.core.db import session_scope
 from app.shared.core.errors import DailyLimitReachedError, JobTimeoutError, UnsupportedUrlError
 
