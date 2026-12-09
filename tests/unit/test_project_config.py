@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 import yaml
 
-from app.config.settings import BASE_DIR
+from app.shared.config.settings import BASE_DIR
 
 pytestmark = pytest.mark.unit
 

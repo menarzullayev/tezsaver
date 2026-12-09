@@ -31,12 +31,12 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-from app.config.logging_setup import setup_logging
-from app.core.errors import ConfigurationError
+from app.shared.config.logging_setup import setup_logging
+from app.shared.core.errors import ConfigurationError
 
 logger = structlog.get_logger(__name__)
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
 
 __all__ = ["BASE_DIR", "BootstrapSettings", "ConfigurationError", "get_settings", "setup_logging"]
 
@@ -263,7 +263,7 @@ def get_settings() -> BootstrapSettings:
 
 
 def __getattr__(name: str) -> Any:
-    """`from app.config.settings import settings` uchun dangasa yuklash."""
+    """`from app.shared.config.settings import settings` uchun dangasa yuklash."""
     if name == "settings":
         return get_settings()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

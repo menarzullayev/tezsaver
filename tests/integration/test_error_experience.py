@@ -13,8 +13,9 @@ import json
 import pytest
 from aiogram import Bot, Dispatcher
 
-from app.core.container import Container
-from app.core.errors import (
+from app.modules.download.infrastructure.extractor import _classify
+from app.shared.core.container import Container
+from app.shared.core.errors import (
     AuthRequiredError,
     ExtractorError,
     GeoBlockedError,
@@ -26,8 +27,7 @@ from app.core.errors import (
     TezSaverError,
     UnsupportedUrlError,
 )
-from app.i18n.catalog import CATALOG
-from app.modules.download.infrastructure.extractor import _classify
+from app.shared.i18n.catalog import CATALOG
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message
 

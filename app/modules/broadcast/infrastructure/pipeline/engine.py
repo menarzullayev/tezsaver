@@ -19,7 +19,6 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.db import session_scope
 from app.modules.broadcast.infrastructure.model import (
     BroadcastCampaign,
     BroadcastDelivery,
@@ -37,6 +36,7 @@ from app.modules.broadcast.infrastructure.pipeline.segment import (
 from app.modules.limits.infrastructure.service import LimitService
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.model import User
+from app.shared.core.db import session_scope
 
 logger = structlog.get_logger(__name__)
 

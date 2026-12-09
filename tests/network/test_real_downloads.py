@@ -17,9 +17,9 @@ from pathlib import Path
 
 import pytest
 
-from app.core.errors import ExtractorError, MediaNotFoundError
 from app.modules.download.infrastructure.extractor import Extractor, MediaInfo
 from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.core.errors import ExtractorError, MediaNotFoundError
 
 # Haqiqiy yuklash 120 soniyalik umumiy chegaraga sig'maydi: sekin kanalda
 # bitta video bir necha daqiqa ketishi mumkin. Chegara olib tashlanmaydi,

@@ -8,7 +8,7 @@ from enum import StrEnum
 from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, BigIntPk, TimestampMixin, UTCDateTime
+from app.shared.core.orm import Base, BigIntPk, TimestampMixin, UTCDateTime
 
 
 class SubscriptionStatus(StrEnum):

@@ -19,23 +19,18 @@ from aiogram.client.telegram import TelegramAPIServer
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
 
-from app.config.settings import BootstrapSettings, ConfigurationError, get_settings
-from app.core.container import Container, build_container
-from app.core.db import create_all
-from app.handlers import (
-    admin,
-    common,
-    errors,
-    inline,
-    payments,
-    sponsors,
-    user_settings,
-)
-from app.middlewares import ContextMiddleware, MaintenanceMiddleware
-from app.middlewares.rich_emoji import RichEmojiMiddleware
+from app.handlers import admin, common, errors, inline
 from app.modules.broadcast.presentation import handlers as broadcast
 from app.modules.download.presentation import handlers as download
+from app.modules.payments.presentation import handlers as payments
+from app.modules.sponsors.presentation import handlers as sponsors
+from app.modules.users.presentation import handlers as user_settings
 from app.services.bot_profile_service import BotProfileService
+from app.shared.config.settings import BootstrapSettings, ConfigurationError, get_settings
+from app.shared.core.container import Container, build_container
+from app.shared.core.db import create_all
+from app.shared.middlewares import ContextMiddleware, MaintenanceMiddleware
+from app.shared.middlewares.rich_emoji import RichEmojiMiddleware
 
 logger = structlog.get_logger(__name__)
 

@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.i18n.translator import BoundTranslator, Translator
 from app.keyboards.common import LANGUAGE_COLUMNS, LANGUAGE_PAGE_SIZE, language_keyboard
+from app.shared.i18n.translator import BoundTranslator, Translator
 
 pytestmark = pytest.mark.unit
 

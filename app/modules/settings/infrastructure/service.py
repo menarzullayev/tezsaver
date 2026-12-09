@@ -24,9 +24,9 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.db import session_scope
 from app.modules.settings.domain.registry import REGISTRY, SettingSpec, get_spec
 from app.modules.settings.infrastructure.model import Setting
+from app.shared.core.db import session_scope
 
 logger = structlog.get_logger(__name__)
 

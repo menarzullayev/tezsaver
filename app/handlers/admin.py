@@ -20,16 +20,16 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from app.config.settings import setup_logging
-from app.core.container import Container
-from app.core.errors import SettingValidationError
-from app.i18n.translator import BoundTranslator
 from app.modules.settings.domain.registry import (
     CATEGORIES,
     SettingSpec,
     get_spec,
     specs_by_category,
 )
+from app.shared.config.settings import setup_logging
+from app.shared.core.container import Container
+from app.shared.core.errors import SettingValidationError
+from app.shared.i18n.translator import BoundTranslator
 
 logger = structlog.get_logger(__name__)
 

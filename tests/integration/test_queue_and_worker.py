@@ -14,11 +14,11 @@ import pytest
 from aiogram import Bot
 from redis.asyncio import Redis
 
-from app.config.settings import BootstrapSettings
-from app.core.container import QUEUE_NAME, Container
 from app.modules.download.infrastructure.queue_service import QueueService
 from app.modules.download.infrastructure.url_parser import parse
 from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.config.settings import BootstrapSettings
+from app.shared.core.container import QUEUE_NAME, Container
 from app.worker import download_task
 from tests.conftest import TEST_REDIS_URL
 from tests.support.factories import create_user
@@ -242,7 +242,7 @@ class TestWorkerLifecycle:
 
         # Ishlab chiqarishda sxemani alembic yoki bot yaratadi — worker uni
         # mavjud deb hisoblaydi.
-        from app.core.db import create_all, make_engine
+        from app.shared.core.db import create_all, make_engine
 
         schema_engine = make_engine(bootstrap_settings.DB_URL)
         await create_all(schema_engine)

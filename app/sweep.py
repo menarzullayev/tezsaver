@@ -31,8 +31,6 @@ import sys
 
 import structlog
 
-from app.config.settings import ConfigurationError, get_settings
-from app.core.container import build_container
 from app.main import make_bot
 from app.modules.broadcast.infrastructure.pipeline.triggers import (
     process_api_queue,
@@ -40,6 +38,8 @@ from app.modules.broadcast.infrastructure.pipeline.triggers import (
     process_scheduled,
     process_triggers,
 )
+from app.shared.config.settings import ConfigurationError, get_settings
+from app.shared.core.container import build_container
 
 logger = structlog.get_logger(__name__)
 

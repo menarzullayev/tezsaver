@@ -16,8 +16,8 @@ import structlog
 from aiogram import Bot, Dispatcher
 
 from app.constants import RICK_ROLL_MEDIA_ID, RICK_ROLL_URL
-from app.core.container import Container
 from app.services.pending_store import PendingRequest, PendingStore
+from app.shared.core.container import Container
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_callback, make_message
 

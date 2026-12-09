@@ -19,12 +19,6 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 from redis.asyncio import Redis
 
-from app.core.errors import (
-    AuthRequiredError,
-    ExtractorError,
-    MediaNotFoundError,
-    PlatformRateLimitError,
-)
 from app.modules.download.infrastructure.extractor import (
     Extractor,
     _avatar_url,
@@ -34,6 +28,12 @@ from app.modules.download.infrastructure.extractor import (
     _instagram_user_id,
 )
 from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.core.errors import (
+    AuthRequiredError,
+    ExtractorError,
+    MediaNotFoundError,
+    PlatformRateLimitError,
+)
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 

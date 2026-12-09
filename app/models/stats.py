@@ -27,7 +27,7 @@ from typing import Any
 from sqlalchemy import JSON, Float
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, BigIntPk, TimestampMixin, UTCDateTime
+from app.shared.core.orm import Base, BigIntPk, TimestampMixin, UTCDateTime
 
 
 class StatsSnapshot(Base, TimestampMixin):

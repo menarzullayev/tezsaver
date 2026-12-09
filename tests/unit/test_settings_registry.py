@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.errors import SettingNotRegisteredError, SettingValidationError
 from app.modules.settings.domain.registry import (
     CATEGORIES,
     LANGUAGE_CHOICES,
@@ -19,6 +18,7 @@ from app.modules.settings.domain.registry import (
     get_spec,
     specs_by_category,
 )
+from app.shared.core.errors import SettingNotRegisteredError, SettingValidationError
 
 pytestmark = pytest.mark.unit
 
@@ -230,7 +230,7 @@ class TestRegistryUsage:
     @staticmethod
     def _app_source() -> str:
 
-        from app.config.settings import BASE_DIR
+        from app.shared.config.settings import BASE_DIR
 
         return "\n".join(
             path.read_text(encoding="utf-8") for path in (BASE_DIR / "app").rglob("*.py")
@@ -251,7 +251,7 @@ class TestRegistryUsage:
         """
         import ast
 
-        from app.config.settings import BASE_DIR
+        from app.shared.config.settings import BASE_DIR
 
         # Vaqt va o'lcham birliklari — bularni sozlamaga chiqarish ortiqcha.
         allowed = {0, 1, 2, 1024, 1_048_576, 1000, 60, 3600, 24}

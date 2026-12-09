@@ -4,7 +4,6 @@ Alembic va `Base.metadata` to'liq bo'lishi uchun modellar shu yerda
 import qilinadi.
 """
 
-from app.models.base import Base, TimestampMixin, utcnow
 from app.models.stats import StatsSnapshot
 from app.modules.broadcast.infrastructure.model import (
     BroadcastCampaign,
@@ -34,6 +33,7 @@ from app.modules.sponsors.infrastructure.model import (
     SubEvent,
 )
 from app.modules.users.infrastructure.model import Subscription, SubscriptionStatus, User
+from app.shared.core.orm import Base, TimestampMixin, utcnow
 
 __all__ = [
     "Base",

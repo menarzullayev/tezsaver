@@ -17,8 +17,6 @@ import structlog
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.db import session_scope
-from app.core.errors import PaymentError
 from app.modules.payments.infrastructure.model import (
     Payment,
     PaymentProvider,
@@ -28,6 +26,8 @@ from app.modules.payments.infrastructure.model import (
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.model import User
 from app.modules.users.infrastructure.service import UserService
+from app.shared.core.db import session_scope
+from app.shared.core.errors import PaymentError
 
 logger = structlog.get_logger(__name__)
 

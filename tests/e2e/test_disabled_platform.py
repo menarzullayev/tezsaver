@@ -12,9 +12,9 @@ from typing import cast
 import pytest
 from aiogram import Bot, Dispatcher
 
-from app.core.container import Container
-from app.i18n.catalog import CATALOG
-from app.i18n.translator import BoundTranslator
+from app.shared.core.container import Container
+from app.shared.i18n.catalog import CATALOG
+from app.shared.i18n.translator import BoundTranslator
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message
 

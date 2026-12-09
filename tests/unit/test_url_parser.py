@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.errors import UnsupportedUrlError
 from app.modules.download.infrastructure.url_parser import (
     encode_instagram_deeplink,
     find_urls,
@@ -15,6 +14,7 @@ from app.modules.download.infrastructure.url_parser import (
     parse,
     strip_tracking,
 )
+from app.shared.core.errors import UnsupportedUrlError
 
 pytestmark = pytest.mark.unit
 
@@ -235,7 +235,7 @@ class TestInstagramShapes:
     )
     def test_audio_page_is_refused_with_its_own_message(self, url: str) -> None:
         """Ilgari `media_id="audio"` — hamma musiqa sahifasi bitta kesh kaliti edi."""
-        from app.core.errors import InstagramAudioPageError
+        from app.shared.core.errors import InstagramAudioPageError
 
         with pytest.raises(InstagramAudioPageError):
             parse(url)

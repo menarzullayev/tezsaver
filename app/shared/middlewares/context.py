@@ -17,7 +17,7 @@ from aiogram import BaseMiddleware
 from aiogram.types import CallbackQuery, Message, TelegramObject
 from aiogram.types import User as TgUser
 
-from app.core.container import Container
+from app.shared.core.container import Container
 
 
 class ContextMiddleware(BaseMiddleware):

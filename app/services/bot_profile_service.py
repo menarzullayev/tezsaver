@@ -21,8 +21,8 @@ from aiogram.types import (
     ChatAdministratorRights,
 )
 
-from app.i18n.catalog import FALLBACK_LANGUAGE
-from app.i18n.translator import Translator
+from app.shared.i18n.catalog import FALLBACK_LANGUAGE
+from app.shared.i18n.translator import Translator
 
 logger = structlog.get_logger(__name__)
 

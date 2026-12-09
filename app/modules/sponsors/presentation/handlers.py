@@ -15,9 +15,9 @@ from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, ChatJoinRequest, ChatMemberUpdated, Message
 
-from app.core.container import Container
-from app.core.errors import TezSaverError
-from app.i18n.translator import BoundTranslator
+from app.shared.core.container import Container
+from app.shared.core.errors import TezSaverError
+from app.shared.i18n.translator import BoundTranslator
 
 logger = structlog.get_logger(__name__)
 

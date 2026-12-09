@@ -17,10 +17,10 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from app.core.errors import MediaTooLargeError
 from app.modules.download.infrastructure.extractor import Extractor, _image_url, _instagram_ies
 from app.modules.download.infrastructure.media_tools import ffmpeg_path, probe_dimensions, to_jpeg
 from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.core.errors import MediaTooLargeError
 
 pytestmark = [pytest.mark.unit, pytest.mark.integration]
 

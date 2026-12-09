@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import ParseResult, parse_qs, urlparse
 
-from app.core.errors import InstagramAudioPageError, UnsupportedUrlError
+from app.shared.core.errors import InstagramAudioPageError, UnsupportedUrlError
 
 
 @dataclass(frozen=True, slots=True)

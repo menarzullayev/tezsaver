@@ -17,7 +17,7 @@ import structlog
 from aiogram import Router
 from aiogram.types import ErrorEvent
 
-from app.core.container import Container
+from app.shared.core.container import Container
 
 logger = structlog.get_logger(__name__)
 

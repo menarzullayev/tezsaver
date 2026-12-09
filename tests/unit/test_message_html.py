@@ -8,7 +8,7 @@ import pytest
 from aiogram.enums import MessageEntityType
 from aiogram.types import Chat, Message, MessageEntity, User
 
-from app.utils.message_html import command_payload_html, reply_html
+from app.shared.utils.message_html import command_payload_html, reply_html
 
 pytestmark = pytest.mark.unit
 

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import pytest
 
-from app.i18n.translator import BoundTranslator, Translator
 from app.modules.broadcast.infrastructure.model import (
     BroadcastCampaign,
     BroadcastDraft,
@@ -24,6 +23,7 @@ from app.modules.broadcast.presentation.keyboards import (
     segment_picker,
 )
 from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.i18n.translator import BoundTranslator, Translator
 
 pytestmark = pytest.mark.unit
 

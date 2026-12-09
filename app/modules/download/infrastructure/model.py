@@ -22,7 +22,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, BigIntPk, TimestampMixin, UTCDateTime
+from app.shared.core.orm import Base, BigIntPk, TimestampMixin, UTCDateTime
 
 
 class DownloadStatus(StrEnum):

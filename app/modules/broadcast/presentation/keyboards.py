@@ -5,13 +5,13 @@ from __future__ import annotations
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from app.i18n.catalog import CATALOG
-from app.i18n.translator import BoundTranslator
 from app.modules.broadcast.infrastructure.model import (
     BroadcastCampaign,
     BroadcastDraft,
     CampaignStatus,
 )
+from app.shared.i18n.catalog import CATALOG
+from app.shared.i18n.translator import BoundTranslator
 
 
 def main_menu(t: BoundTranslator) -> InlineKeyboardMarkup:

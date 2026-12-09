@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from app.config.log_rotation import CompressingRotatingFileHandler
+from app.shared.config.log_rotation import CompressingRotatingFileHandler
 
 
 def _record(text: str) -> logging.LogRecord:
@@ -47,7 +47,7 @@ def test_a_repeating_clock_never_overwrites_an_archive(
 ) -> None:
     from datetime import datetime
 
-    from app.config import log_rotation
+    from app.shared.config import log_rotation
 
     class FrozenClock(datetime):
         @classmethod

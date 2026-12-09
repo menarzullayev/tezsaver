@@ -10,9 +10,6 @@ from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import CallbackQuery, ChatMemberUpdated, LinkPreviewOptions, Message
 
-from app.core.container import Container
-from app.i18n.catalog import CATALOG
-from app.i18n.translator import BoundTranslator
 from app.keyboards.common import (
     help_keyboard,
     invite_keyboard,
@@ -22,6 +19,9 @@ from app.keyboards.common import (
 from app.modules.download.infrastructure import url_parser
 from app.modules.users.infrastructure.model import User
 from app.services.start_screen import platform_labels, start_greeting_kwargs
+from app.shared.core.container import Container
+from app.shared.i18n.catalog import CATALOG
+from app.shared.i18n.translator import BoundTranslator
 
 logger = structlog.get_logger(__name__)
 

@@ -12,7 +12,6 @@ from redis.asyncio import Redis
 from sqlalchemy import delete, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.redis import redis_value
 from app.modules.broadcast.infrastructure.model import (
     BroadcastCampaign,
     BroadcastClick,
@@ -30,6 +29,7 @@ from app.modules.broadcast.infrastructure.pipeline.segment import (
 )
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.model import User
+from app.shared.core.redis import redis_value
 
 #: Bitta tranzaksiyada o'chiriladigan qator soni (texnik parametr).
 _PURGE_BATCH = 10_000

@@ -12,8 +12,8 @@ from urllib.parse import quote
 from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from app.i18n.translator import BoundTranslator
 from app.modules.sponsors.infrastructure.gate_service import GateChannel
+from app.shared.i18n.translator import BoundTranslator
 
 
 def start_keyboard(

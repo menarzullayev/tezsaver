@@ -15,13 +15,13 @@ from types import TracebackType
 
 from redis.asyncio import Redis
 
-from app.core.errors import (
+from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.core.errors import (
     BotBusyError,
     ConcurrencyLimitError,
     DailyLimitReachedError,
     RateLimitedError,
 )
-from app.modules.settings.infrastructure.service import SettingsService
 
 _DAILY_KEY = "limit:daily:{user_id}:{day}"
 #: Guruh hisoblagichi — shaxsiydan alohida, chunki bir odam bir necha

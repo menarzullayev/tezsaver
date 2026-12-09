@@ -13,12 +13,6 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.errors import (
-    DailyLimitReachedError,
-    ExtractorError,
-    RateLimitedError,
-    UnsupportedUrlError,
-)
 from app.modules.download.infrastructure.download_service import (
     DownloadService,
     Outcome,
@@ -31,6 +25,12 @@ from app.modules.limits.infrastructure.service import LimitService
 from app.modules.settings.domain.registry import REGISTRY
 from app.modules.settings.infrastructure.service import SettingsService
 from app.services.cache_service import CacheService
+from app.shared.core.errors import (
+    DailyLimitReachedError,
+    ExtractorError,
+    RateLimitedError,
+    UnsupportedUrlError,
+)
 from tests.support.factories import create_placement, create_user
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]

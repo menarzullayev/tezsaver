@@ -28,7 +28,7 @@ import ast
 
 import pytest
 
-from app.config.settings import BASE_DIR
+from app.shared.config.settings import BASE_DIR
 
 pytestmark = pytest.mark.unit
 

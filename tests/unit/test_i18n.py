@@ -10,12 +10,12 @@ from typing import ClassVar
 import pytest
 import structlog
 
-from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
-from app.i18n.custom_emoji import decorate
-from app.i18n.translator import BoundTranslator, Translator
 from app.modules.download.presentation.handlers import _quoted_caption, _titled_caption
 from app.modules.settings.domain.registry import get_spec
 from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
+from app.shared.i18n.custom_emoji import decorate
+from app.shared.i18n.translator import BoundTranslator, Translator
 
 pytestmark = pytest.mark.unit
 
@@ -137,7 +137,7 @@ class TestCatalogIntegrity:
         """Har bir xatolik sinfining `message_key` si katalogda bo'lishi shart."""
         import inspect
 
-        from app.core import errors
+        from app.shared.core import errors
 
         for _, obj in inspect.getmembers(errors, inspect.isclass):
             if issubclass(obj, errors.TezSaverError) and obj is not errors.TezSaverError:
