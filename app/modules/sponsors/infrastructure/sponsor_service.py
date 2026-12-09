@@ -17,14 +17,14 @@ from sqlalchemy.orm import selectinload
 
 from app.core.db import session_scope
 from app.core.errors import TezSaverError
-from app.models.sponsor import (
+from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.sponsors.infrastructure.model import (
     Placement,
     PlacementStatus,
     Sponsor,
     SponsorChannel,
     SubEvent,
 )
-from app.modules.settings.infrastructure.service import SettingsService
 
 
 class SlotTakenError(TezSaverError):

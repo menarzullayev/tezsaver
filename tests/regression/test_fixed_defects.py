@@ -284,7 +284,7 @@ class TestGateFailureHandling:
     """Keng `except Exception` gate'ni jimgina butunlay o'chirib qo'yardi."""
 
     def test_only_transport_errors_fail_open(self) -> None:
-        from app.services import gate_service
+        from app.modules.sponsors.infrastructure import gate_service
 
         source = inspect.getsource(gate_service.GateService._is_member_cached)
         assert "TelegramAPIError" in source, "tarmoq xatosi aniq ko'rsatilishi kerak"

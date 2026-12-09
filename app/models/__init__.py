@@ -19,15 +19,15 @@ from app.models.broadcast import (
 )
 from app.models.media import Download, DownloadStatus, MediaCache
 from app.models.payment import Payment, PaymentProvider, PaymentPurpose, PaymentStatus
-from app.models.sponsor import (
+from app.models.stats import StatsSnapshot
+from app.modules.settings.infrastructure.model import Setting
+from app.modules.sponsors.infrastructure.model import (
     Placement,
     PlacementStatus,
     Sponsor,
     SponsorChannel,
     SubEvent,
 )
-from app.models.stats import StatsSnapshot
-from app.modules.settings.infrastructure.model import Setting
 from app.modules.users.infrastructure.model import Subscription, SubscriptionStatus, User
 
 __all__ = [

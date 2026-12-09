@@ -9,7 +9,12 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models.sponsor import Placement, PlacementStatus, Sponsor, SponsorChannel
+from app.modules.sponsors.infrastructure.model import (
+    Placement,
+    PlacementStatus,
+    Sponsor,
+    SponsorChannel,
+)
 from app.modules.users.infrastructure.model import Subscription, SubscriptionStatus, User
 
 

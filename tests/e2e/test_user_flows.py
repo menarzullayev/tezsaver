@@ -551,7 +551,7 @@ class TestGateFlow:
         telegram_state: TelegramState,
     ) -> None:
         """Homiyga hisobot berish uchun obuna hodisasi yozilishi kerak."""
-        from app.models.sponsor import SubEvent
+        from app.modules.sponsors.infrastructure.model import SubEvent
 
         await create_placement(session_factory, chat_id=CHANNEL, slot_no=1)
         await container.cache.store(
