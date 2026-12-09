@@ -429,8 +429,9 @@ async def _sweep_sponsor_slots(message: Message, container: Container) -> None:
         report = await container.sponsors.report(placement_id)
         if report is None:  # pragma: no cover — hozirgina o'qilgan
             continue
+        title = html.escape(report.channel_title, quote=False)
         text = (
-            f"⏳ <b>{report.channel_title}</b> — slot #{report.slot_no} muddati tugadi.\n"
+            f"⏳ <b>{title}</b> — slot #{report.slot_no} muddati tugadi.\n"
             f"Obunachi: {report.subscribers} (jami {report.ever_subscribed}).\n"
             f"Uzaytirish taklif qilinsinmi?"
         )

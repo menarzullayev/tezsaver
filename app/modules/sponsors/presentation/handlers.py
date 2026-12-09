@@ -72,7 +72,8 @@ async def channel_mode(
 
     state = "avtomatik tasdiqlanadi" if channel.auto_approve else "qo'lda tasdiqlanadi"
     await message.answer(
-        f"✅ <b>{channel.title}</b> — kirish so'rovlari {state}.", parse_mode="HTML"
+        f"✅ <b>{html.escape(channel.title, quote=False)}</b> — kirish so'rovlari {state}.",
+        parse_mode="HTML",
     )
 
 
@@ -108,8 +109,8 @@ async def track_bot_access(update: ChatMemberUpdated, container: Container) -> N
     await _alert_admins(
         update,
         container,
-        f"⚠️ <b>{channel.title}</b> kanalida bot huquqini yo'qotdi.\n"
-        f"Homiy: {channel.sponsor.name}\n"
+        f"⚠️ <b>{html.escape(channel.title, quote=False)}</b> kanalida bot huquqini yo'qotdi.\n"
+        f"Homiy: {html.escape(channel.sponsor.name, quote=False)}\n"
         f"Kanal gate'dan olib tashlandi — qolgan botlar ishlashda davom etmoqda.\n"
         f"Slot bekor qilinmadi.",
     )
@@ -141,8 +142,10 @@ async def _channel_problem(message: Message, chat_id: int) -> str | None:
         return f"❌ A'zolikni tekshirib bo'lmadi: {exc.message}"
 
     if member.status != "administrator":
+        chat_title = html.escape(str(chat.title), quote=False)
+        status = html.escape(str(member.status), quote=False)
         return (
-            f"❌ Bot <b>{chat.title}</b> kanalida admin emas (holati: {member.status}).\n"
+            f"❌ Bot <b>{chat_title}</b> kanalida admin emas (holati: {status}).\n"
             "A'zolikni faqat admin o'qiy oladi — gate ishlamaydi."
         )
     return None
@@ -236,10 +239,13 @@ async def list_sponsors(
 
     lines = [t("admin.sponsor_list", count=len(sponsors)), ""]
     for sponsor in sponsors:
-        lines.append(f"<b>#{sponsor.id} {sponsor.name}</b> · {sponsor.contact or '—'}")
+        name = html.escape(sponsor.name, quote=False)
+        contact = html.escape(sponsor.contact or "—", quote=False)
+        lines.append(f"<b>#{sponsor.id} {name}</b> · {contact}")
         for channel in sponsor.channels:
             state = "✅" if channel.is_active else "⏸"
-            lines.append(f"   {state} #{channel.id} {channel.title} ({channel.chat_id})")
+            title = html.escape(channel.title, quote=False)
+            lines.append(f"   {state} #{channel.id} {title} ({channel.chat_id})")
     await message.answer("\n".join(lines), parse_mode="HTML")
 
 

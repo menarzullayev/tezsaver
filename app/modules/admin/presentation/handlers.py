@@ -99,7 +99,9 @@ async def show_changed(
             value = await container.settings.get(key)
             shown = t("admin.secret_masked") if spec.secret else _format(value)
             default = t("admin.secret_masked") if spec.secret else _format(spec.copy_default())
-            lines.append(f"• <code>{key}</code> = <b>{shown}</b>  <i>({default})</i>")
+            shown_html = html.escape(shown, quote=False)
+            default_html = html.escape(default, quote=False)
+            lines.append(f"• <code>{key}</code> = <b>{shown_html}</b>  <i>({default_html})</i>")
             builder.row(
                 InlineKeyboardButton(text=f"{key} · {_clip(shown)}", callback_data=f"adm:key:{key}")
             )
