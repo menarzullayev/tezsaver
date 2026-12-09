@@ -11,6 +11,7 @@ qilmaymiz).
 
 from __future__ import annotations
 
+import html
 from datetime import UTC, datetime
 
 from app.infrastructure.container import Container
@@ -50,7 +51,7 @@ async def start_greeting_kwargs(
     pro_pitch = "" if is_pro else t("start.pro_pitch")
 
     return {
-        "name": user.full_name or "",
+        "name": html.escape(user.full_name or "", quote=False),
         "demo_url": demo_url or "https://youtu.be/…",
         "platforms": platforms,
         "extras": _join_blocks(social, inline_hint, music, pro_pitch),

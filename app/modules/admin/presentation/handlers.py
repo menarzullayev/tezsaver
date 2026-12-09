@@ -295,7 +295,7 @@ async def _render_setting(
                 "admin.setting_prompt",
                 key=key,
                 description="\n".join(description),
-                value=shown,
+                value=html.escape(shown, quote=False),
             ),
             parse_mode="HTML",
             reply_markup=builder.as_markup(),
@@ -320,7 +320,7 @@ async def set_from_button(
     await callback.answer(t("settings.saved"))
     if isinstance(callback.message, Message):
         await callback.message.edit_text(
-            t("admin.setting_updated", key=key, value=_format(value)),
+            t("admin.setting_updated", key=key, value=html.escape(_format(value), quote=False)),
             parse_mode="HTML",
             reply_markup=_after_change_keyboard(key, t),
         )
@@ -398,7 +398,7 @@ async def receive_value(
 
     await state.clear()
     await message.answer(
-        t("admin.setting_updated", key=key, value=_format(value)),
+        t("admin.setting_updated", key=key, value=html.escape(_format(value), quote=False)),
         parse_mode="HTML",
         reply_markup=_after_change_keyboard(key, t),
     )

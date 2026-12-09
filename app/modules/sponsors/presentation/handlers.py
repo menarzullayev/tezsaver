@@ -264,7 +264,8 @@ async def add_sponsor(
     contact = parts[1] if len(parts) > 1 else None
     sponsor = await container.sponsors.add_sponsor(name=name, contact=contact)
     await message.answer(
-        t("admin.sponsor_added", name=sponsor.name, id=sponsor.id), parse_mode="HTML"
+        t("admin.sponsor_added", name=html.escape(sponsor.name, quote=False), id=sponsor.id),
+        parse_mode="HTML",
     )
 
 
@@ -303,7 +304,8 @@ async def add_channel(
     # yangilanishlari kesh muddati tugagunicha e'tiborsiz qolardi.
     await container.gate.forget_known_chats()
     await message.answer(
-        t("admin.channel_added", title=channel.title, id=channel.id), parse_mode="HTML"
+        t("admin.channel_added", title=html.escape(channel.title, quote=False), id=channel.id),
+        parse_mode="HTML",
     )
 
 
@@ -427,7 +429,7 @@ async def slot_report(
         t(
             "admin.slot_report",
             slot=report.slot_no,
-            channel=report.channel_title,
+            channel=html.escape(report.channel_title, quote=False),
             status=t("admin.slot_active") if report.is_active else t("admin.slot_expired"),
             starts=report.starts_at.strftime("%Y-%m-%d"),
             ends=report.ends_at.strftime("%Y-%m-%d"),
