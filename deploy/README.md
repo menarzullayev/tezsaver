@@ -153,3 +153,9 @@ docker rm -f tezsaver-botapi
 ```
 
 `logOut` dan keyin **10 daqiqa** ikkinchi tomonga o'tib bo'lmaydi.
+
+### Probe portlari (monitoring)
+
+Bot `127.0.0.1:9110`, worker `127.0.0.1:9111` da `/health`, `/ready`, `/metrics` beradi.
+Port band bo'lsa jarayon ishlashda davom etadi, `probe_server_failed` xatosi Sentry'ga ham boradi.
+`8081` va `8082` boshqa xizmatlarga berilgan (`README` yuqorida), shuning uchun bu portlar tanlangan.

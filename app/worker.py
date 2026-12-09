@@ -167,7 +167,12 @@ async def startup(ctx: dict[str, Any]) -> None:
         slug="tezsaver-worker",
         port=bootstrap.WORKER_PROBE_PORT,
     )
-    await monitoring.start()
+    try:
+        await monitoring.start()
+    except BaseException:
+        await container.aclose()
+        await bot.session.close()
+        raise
     ctx["monitoring"] = monitoring
     await container.extractor.sweep_temp_files()
     logger.info("worker_starting", app_env=bootstrap.APP_ENV)

@@ -148,9 +148,8 @@ async def run() -> None:
         slug="tezsaver-bot",
         port=bootstrap.PROBE_PORT,
     )
-    await monitoring.start()
-
     try:
+        await monitoring.start()
         await bot.delete_webhook(drop_pending_updates=False)
         await dispatcher.start_polling(bot, allowed_updates=dispatcher.resolve_used_update_types())
     finally:

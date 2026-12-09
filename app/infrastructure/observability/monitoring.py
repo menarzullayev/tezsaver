@@ -8,12 +8,15 @@ from __future__ import annotations
 
 from typing import Any
 
+import structlog
 from aiogram import Bot
 from aiohttp import web
 
 from app.infrastructure.observability.heartbeat import start_heartbeat, stop_heartbeat
 from app.infrastructure.observability.probes import make_app, start_probes
 from app.infrastructure.observability.readiness import TelegramHealth, readiness
+
+logger = structlog.get_logger(__name__)
 
 
 class Monitoring:
@@ -50,7 +53,11 @@ class Monitoring:
             self._ping_key, self._slug, is_ready=self._is_ready, pulse=self._pulse
         )
         app = make_app(engine=self._engine, redis=self._redis, telegram=self.telegram)
-        self._runner = await start_probes(app, self._port)
+        try:
+            self._runner = await start_probes(app, self._port)
+        except OSError as error:
+            # Band port botni to'xtatmasin: heartbeat ishlayveradi, xato Sentry'ga boradi.
+            logger.error("probe_server_failed", port=self._port, error_type=type(error).__name__)
 
     async def stop(self) -> None:
         await stop_heartbeat(self._heartbeat)

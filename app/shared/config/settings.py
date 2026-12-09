@@ -113,8 +113,12 @@ class BootstrapSettings(BaseSettings):
         "",
         description="Healthchecks.io ping kaliti. Bo'sh bo'lsa ping yuborilmaydi (tsikl ishlaydi).",
     )
-    PROBE_PORT: int = Field(8080, description="Bot probe porti (127.0.0.1).")
-    WORKER_PROBE_PORT: int = Field(8081, description="Worker probe porti (127.0.0.1).")
+    PROBE_PORT: int = Field(
+        9110, description="Bot probe porti (127.0.0.1). Band bo'lsa bot baribir ishlaydi."
+    )
+    WORKER_PROBE_PORT: int = Field(
+        9111, description="Worker probe porti (127.0.0.1). Band bo'lsa worker baribir ishlaydi."
+    )
     SENTRY_DSN: str | None = Field(
         None, description="Sentry DSN. Bo'sh bo'lsa xato hisoboti o'chiq."
     )

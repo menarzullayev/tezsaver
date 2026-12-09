@@ -133,9 +133,11 @@ async def test_probe_endpoints_report_readiness() -> None:
         assert ready.status == 200
         body = await ready.json()
         assert body == {"ready": True, "db": True, "redis": True, "telegram": True}
-        text = await (await client.get("/metrics")).text()
-        assert "tezsaver_ready 1" in text
-        assert "tezsaver_telegram_up 1" in text
+        metrics = await client.get("/metrics")
+        assert metrics.content_type == "text/plain"
+        text = await metrics.text()
+        assert "tezsaver_ready 1.0" in text
+        assert "tezsaver_telegram_up 1.0" in text
     await engine.dispose()
 
 
@@ -145,7 +147,7 @@ async def test_ready_is_503_when_redis_is_down() -> None:
     async with TestClient(TestServer(app)) as client:
         assert (await client.get("/ready")).status == 503
         text = await (await client.get("/metrics")).text()
-        assert "tezsaver_redis_up 0" in text
+        assert "tezsaver_redis_up 0.0" in text
         assert "telegram" not in text
     await engine.dispose()
 
