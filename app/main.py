@@ -21,6 +21,7 @@ from aiogram.fsm.storage.redis import RedisStorage
 
 from app.infrastructure.container import Container, build_container
 from app.infrastructure.observability.errors import init_error_reporting
+from app.infrastructure.observability.monitoring import Monitoring
 from app.modules.admin.infrastructure.bot_profile_service import BotProfileService
 from app.modules.admin.presentation import handlers as admin
 from app.modules.broadcast.presentation import handlers as broadcast
@@ -139,11 +140,21 @@ async def run() -> None:
 
     dispatcher = build_dispatcher(container)
     logger.info("app_starting", app_env=bootstrap.APP_ENV)
+    monitoring = Monitoring(
+        bot=bot,
+        engine=container.engine,
+        redis=container.redis,
+        ping_key=bootstrap.HC_PING_KEY,
+        slug="tezsaver-bot",
+        port=bootstrap.PROBE_PORT,
+    )
+    await monitoring.start()
 
     try:
         await bot.delete_webhook(drop_pending_updates=False)
         await dispatcher.start_polling(bot, allowed_updates=dispatcher.resolve_used_update_types())
     finally:
+        await monitoring.stop()
         await container.aclose()
         await bot.session.close()
         logger.info("app_stopped")

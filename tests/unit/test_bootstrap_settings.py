@@ -238,6 +238,9 @@ class TestScope:
             "LOG_DIAGNOSE",
             "LOG_FORMAT",
             "SENTRY_DSN",
+            "HC_PING_KEY",
+            "PROBE_PORT",
+            "WORKER_PROBE_PORT",
         }
         assert set(BootstrapSettings.model_fields) == allowed
 

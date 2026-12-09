@@ -24,6 +24,7 @@ from arq.connections import RedisSettings
 
 from app.infrastructure.container import QUEUE_NAME, Container, build_container
 from app.infrastructure.observability.errors import init_error_reporting
+from app.infrastructure.observability.monitoring import Monitoring
 from app.main import make_bot
 from app.modules.download.infrastructure.url_parser import ParsedUrl
 from app.shared.config.settings import BootstrapSettings, get_settings
@@ -158,12 +159,25 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["bootstrap"] = bootstrap
     ctx["bot"] = bot
     ctx["container"] = container
+    monitoring = Monitoring(
+        bot=bot,
+        engine=container.engine,
+        redis=container.redis,
+        ping_key=bootstrap.HC_PING_KEY,
+        slug="tezsaver-worker",
+        port=bootstrap.WORKER_PROBE_PORT,
+    )
+    await monitoring.start()
+    ctx["monitoring"] = monitoring
     await container.extractor.sweep_temp_files()
     logger.info("worker_starting", app_env=bootstrap.APP_ENV)
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
     """Worker to'xtaganda ulanishlarni yopadi."""
+    monitoring: Monitoring | None = ctx.get("monitoring")
+    if monitoring is not None:
+        await monitoring.stop()
     container: Container | None = ctx.get("container")
     bot: Bot | None = ctx.get("bot")
     if container is not None:
