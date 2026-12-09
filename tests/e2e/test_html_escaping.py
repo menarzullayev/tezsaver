@@ -15,7 +15,7 @@ from aiogram.types import Chat, Message, Update
 from aiogram.types import User as TgUser
 
 from tests.support.telegram_server import TelegramState
-from tests.support.updates import make_message
+from tests.support.updates import make_callback, make_message
 
 pytestmark = [pytest.mark.e2e, pytest.mark.requires_redis]
 
@@ -43,6 +43,12 @@ def _start_with_first_name(first_name: str) -> Update:
     return Update(update_id=USER + 2, message=message)
 
 
+async def _choose_language(dispatcher: Dispatcher, bot: Bot) -> None:
+    """Til tanlangach, `/start` tabrik ekranini to'g'ridan-to'g'ri beradi."""
+    await dispatcher.feed_update(bot, make_message("/start", tg_id=USER))
+    await dispatcher.feed_update(bot, make_callback("lang:uz", tg_id=USER))
+
+
 def _texts(state: TelegramState) -> list[str]:
     return [
         str(m.payload.get("text") or m.payload.get("caption") or "")
@@ -54,6 +60,8 @@ class TestGreetingName:
     async def test_name_with_markup_characters_is_escaped_and_delivered(
         self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
     ) -> None:
+        await _choose_language(dispatcher, bot)
+        telegram_state.sent.clear()
         await dispatcher.feed_update(bot, _start_with_first_name(HOSTILE_NAME))
 
         texts = _texts(telegram_state)
@@ -63,6 +71,8 @@ class TestGreetingName:
     async def test_plain_name_is_unchanged(
         self, dispatcher: Dispatcher, bot: Bot, telegram_state: TelegramState
     ) -> None:
+        await _choose_language(dispatcher, bot)
+        telegram_state.sent.clear()
         await dispatcher.feed_update(bot, _start_with_first_name("Ali"))
 
         texts = _texts(telegram_state)
