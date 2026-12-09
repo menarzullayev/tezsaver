@@ -159,3 +159,59 @@ docker rm -f tezsaver-botapi
 Bot `127.0.0.1:9110`, worker `127.0.0.1:9111` da `/health`, `/ready`, `/metrics` beradi.
 Port band bo'lsa jarayon ishlashda davom etadi, `probe_server_failed` xatosi Sentry'ga ham boradi.
 `8081` va `8082` boshqa xizmatlarga berilgan (`README` yuqorida), shuning uchun bu portlar tanlangan.
+
+## Deploy eslatmasi: hozir ishlayotgan versiyadan keyin nima o'zgaradi
+
+Ishlayotgan versiyadan keyingi o'zgarishlar (PR1–PR4 ro'yxati: `CHANGELOG.md`).
+
+**Yangi muhit o'zgaruvchilari (`.env`):**
+- `LOG_FORMAT` — `json` (standart). `console` faqat mahalliy uchun.
+- `SENTRY_DSN` — bo'sh qoldirish mumkin (xato hisoboti o'chiq).
+- `HC_PING_KEY` — bo'sh qoldirish mumkin (heartbeat tsikli ishlaydi, ping yuborilmaydi).
+- `PROBE_PORT=9110` (bot), `WORKER_PROBE_PORT=9111` (worker) — faqat `127.0.0.1`.
+
+**Ishlatilmaydigan (olib tashlangan):** `LOG_FILE_PATH` — eski `.env` da qolsa ham start to'xtamaydi
+(e'tiborsiz qoldiriladi). Eski `logs/` fayllari egasi tomonidan o'chiriladi.
+
+**Loglar:** stdout → `journald`. Saqlash muddati `journald` ning `SystemMaxUse` sozlamasiga bog'liq
+(kun soni emas). Ogohlantirish va xatolarni filtrlash (`-p warning` bizning darajalarni ushlamaydi):
+
+```bash
+journalctl -u tezsaver -o cat | grep -E '"level": ?"(warning|error|critical)"'
+```
+
+**Portlar:** 9110 (bot) va 9111 (worker) band bo'lsa jarayon baribir ishlaydi, `probe_server_failed`
+xatosi yoziladi.
+
+**sops:** `secrets/README.md`. Serverda sops versiyasini tekshiring (`age1pq...` qabul qiluvchi).
+
+**Start'dan keyin tekshiruv (ishlatilgan buyruqlar):**
+
+```bash
+systemctl status tezsaver --no-pager
+curl -fsS http://127.0.0.1:9110/health        # tirik
+curl -fsS http://127.0.0.1:9110/ready         # tayyor (baza, Redis, getMe)
+curl -fsS http://127.0.0.1:9110/metrics | head
+journalctl -u tezsaver -n 50 -o cat
+```
+
+Worker uchun `9111` portini ishlating. `/ready` 503 bersa, javobdagi maydonlarni ko'ring (`db`, `redis`, `telegram`).
+
+**Ochiq qaror (0008.x, egasi tasdiqlashi kerak):** kampaniya yuborish jarayonida bot to'xtasa,
+kampaniya `RUNNING` holatida qoladi va hech qachon davom ettirilmaydi (hozirgi xatti-harakat
+o'zgartirilmagan). Yarim yuborilgan kampaniya uchun admin qo'lda qayta boshlashi yoki bekor qilishi
+kerak; avtomatik davom ettirish keyingi PR da, egasi qarori bilan.
+
+**Orqaga qaytarish (rollback):** oldingi ishlaydigan commit'ni (`git log` da) tekshirib, deploy qiling:
+
+```bash
+cd /media/nsn/Shared/Linux/Telegram/tezsaver
+git checkout <oldingi-commit-sha>          # yoki: git revert <merge-sha> (tarix saqlanadi)
+systemctl restart tezsaver tezsaver-sweep tezsaver-maintenance 2>/dev/null || systemctl restart tezsaver
+```
+
+Rollback'dan keyin `LOG_FILE_PATH` va eski log fayllari o'zgarmaydi; `journalctl` dagi loglar saqlanadi.
+Rollback'ni bajarishdan oldin `.env` ni o'zgartirmang (yangi kalitlar eski kodga zarar qilmaydi).
+
+_Eslatma: bu buyruqlarning bir qismi ushbu PR da lokal ishga tushirilmagan (serverda emas). Ishga tushirilgani
+va ishlamagani PR body'da belgilangan._

@@ -257,7 +257,7 @@ class TestRegistryUsage:
         allowed = {0, 1, 2, 1024, 1_048_576, 1000, 60, 3600, 24}
         offenders: list[str] = []
 
-        # Servis kodi: asl `app/services` to'plami (cache_service, start_screen ko'chgan)
+        # Servis kodi: eski `services` to'plami endi modullar ichida (infrastructure qatlami).
         # va modullarning infrastructure qatlami. Utilitalar va db.py bu tekshiruvga kirmaydi.
         service_paths = [
             BASE_DIR / "app" / "modules" / "users" / "presentation" / "start_screen.py",

@@ -11,7 +11,7 @@
 | Navbat / FSM / rate-limit | **Redis** + **`arq`** (ADR-016) | ⬜ qo'shilishi kerak |
 | Ekstraktor | `yt-dlp[curl-cffi]` | ✅ o'rnatilgan, 31 impersonate target |
 | Media | `ffmpeg` (trim, mux) | ⬜ tizimda tekshirilishi kerak |
-| Log | `loguru` + `rich` | ✅ |
+| Log | `structlog` (stdout JSON, `LOG_FORMAT`) | ✅ |
 | i18n | `aiogram.utils.i18n` + gettext (uz/ru/en) | ⬜ |
 | Katta fayl | **`telegram-bot-api`** (docker, lokal) | ⬜ ADR-004 |
 | Mini App | v2 (tarix UI, mijoz kabineti) | ⬜ kechiktirildi |

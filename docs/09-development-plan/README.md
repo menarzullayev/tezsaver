@@ -54,6 +54,6 @@ Ketma-ketlik ichki bog'liqlik bo'yicha, chiqarish esa bir marta.
 
 ## Hozirgi holat
 
-`master` da mavjud: konfiguratsiya (`app/config/settings.py`), testlar,
+`master` da mavjud: konfiguratsiya (`app/shared/config/settings.py`), testlar,
 CI, agent infratuzilmasi. **Handler, model va migratsiya hali yo'q** —
 Blok A birinchi ish.

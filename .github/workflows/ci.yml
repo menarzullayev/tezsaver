@@ -39,14 +39,16 @@ jobs:
       alembic-roundtrip: true
       alembic-url-var: "DATABASE_URL"
       # 0008.16: PR1 only changes tooling; diff coverage is measured and restored to 80 in PR3.
-      diff-cover-min: 0
+      # Diff coverage 80% (0008.16, PR4): yangi qatorlar kamida 80% qoplanishi shart.
+      diff-cover-min: 80
       coverage-source: "app"
       test-command: "pytest -q"
       env-json: '{"TEST_REDIS_URL": "redis://127.0.0.1:6399/15", "PYTHONNOUSERSITE": "1"}'
       import-linter: true
       # Logging smoke (0008.79): configure_logging() stdout'ga JSON chiqarishini tekshiradi.
       logging-smoke-required: true
-      required-files: false
+      # Tier-A hujjatlar (README, AGENTS, SECURITY, LICENSE, .env.example, .gitignore, .editorconfig).
+      required-files: true
       fluent-check: true
 
   slow-tests:
