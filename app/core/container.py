@@ -7,7 +7,8 @@ konteyner boshqa baza va Redis bilan quriladi.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import asyncio
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from aiogram import Bot
@@ -59,9 +60,23 @@ class Container:
     paid_media: PaidMediaService
     broadcast: BroadcastService
     translator: Translator
+    #: Navbatsiz ishlaydigan fon vazifalar (broadcast kampaniyasi). Shutdown'da bekor qilinadi.
+    background: set[asyncio.Task[None]] = field(default_factory=set)
+
+    async def cancel_background(self, grace_seconds: float = 10.0) -> None:
+        """Fon vazifalarni bekor qiladi va chegaralangan vaqt ichida tugashini kutadi.
+
+        Kampaniya uzoq davom etishi mumkin, shuning uchun kutish `grace_seconds` bilan cheklangan.
+        """
+        tasks = list(self.background)
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.wait(tasks, timeout=grace_seconds)
 
     async def aclose(self) -> None:
         """Barcha ulanishlarni yopadi."""
+        await self.cancel_background()
         await self.settings.stop_listener()
         await self.queue.aclose()
         await self.redis.aclose()

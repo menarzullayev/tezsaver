@@ -299,9 +299,11 @@ async def _launch_campaign(
         )
         return
 
-    asyncio.create_task(  # noqa: RUF006
+    task = asyncio.create_task(
         _run_campaign(bot, container, chat_id=chat_id, campaign_id=campaign.id, t=t)
     )
+    container.background.add(task)
+    task.add_done_callback(container.background.discard)
 
 
 async def _run_campaign(
