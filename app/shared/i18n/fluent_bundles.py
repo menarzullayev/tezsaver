@@ -35,7 +35,7 @@ def dotted_key(message_id: str) -> str:
 @cache
 def bundle(language: str) -> FluentBundle:
     """Tilning bundle'i. Fayl yo'q bo'lsa xato: til ro'yxati va fayllar mos kelishi kerak."""
-    source = (LOCALES_DIR / f"{language}.ftl").read_text(encoding="utf-8")
+    source = (LOCALES_DIR / language / "bot.ftl").read_text(encoding="utf-8")
     result = FluentBundle([language], use_isolating=False)
     result.add_resource(FluentResource(source))
     return result
@@ -43,7 +43,7 @@ def bundle(language: str) -> FluentBundle:
 
 def message_ids(language: str) -> list[str]:
     """Tildagi kalitlar (nuqta ko'rinishida), tartib bilan."""
-    source = (LOCALES_DIR / f"{language}.ftl").read_text(encoding="utf-8")
+    source = (LOCALES_DIR / language / "bot.ftl").read_text(encoding="utf-8")
     resource = FluentParser().parse(source)
     return sorted(
         dotted_key(entry.id.name)
@@ -65,7 +65,7 @@ def find_message(language: str, key: str) -> Message | None:
 @cache
 def _variable_names(language: str) -> dict[str, tuple[str, ...]]:
     """Har xabarning o'zgaruvchilari (`$name`), kalit bo'yicha."""
-    source = (LOCALES_DIR / f"{language}.ftl").read_text(encoding="utf-8")
+    source = (LOCALES_DIR / language / "bot.ftl").read_text(encoding="utf-8")
     serializer = FluentSerializer()
     names: dict[str, tuple[str, ...]] = {}
     for entry in FluentParser().parse(source).body:

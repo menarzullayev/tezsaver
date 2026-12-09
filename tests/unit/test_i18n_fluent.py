@@ -51,7 +51,7 @@ def _translator() -> Translator:
 
 
 def _variables(message_id: str, language: str) -> list[str]:
-    source = (LOCALES_DIR / f"{language}.ftl").read_text(encoding="utf-8")
+    source = (LOCALES_DIR / language / "bot.ftl").read_text(encoding="utf-8")
     resource = FluentParser().parse(source)
     serializer = FluentSerializer()
     for entry in resource.body:
@@ -83,7 +83,9 @@ def test_six_thousand_character_argument_renders_complete() -> None:
 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_ftl_files_parse_without_junk(language: str) -> None:
-    resource = FluentParser().parse((LOCALES_DIR / f"{language}.ftl").read_text(encoding="utf-8"))
+    resource = FluentParser().parse(
+        (LOCALES_DIR / language / "bot.ftl").read_text(encoding="utf-8")
+    )
     junk = [entry for entry in resource.body if isinstance(entry, fluent_ast.Junk)]
     assert junk == []
 
