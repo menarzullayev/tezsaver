@@ -35,11 +35,12 @@ jobs:
       redis-port: "6399"
       # Off during the rollout (0008.117): tests and the Alembic round trip run on SQLite only.
       # PostgreSQL 18 and MySQL 8.4 (production) are tested in the final phase, before any deploy (0008.120).
+      # db-matrix o'chiq: rollout qarori 0008.117 (egasi, chat); PR lar faqat SQLite da tekshiriladi.
       db-matrix: false
       alembic-roundtrip: true
       alembic-url-var: "DATABASE_URL"
       # 0008.16: PR1 only changes tooling; diff coverage is measured and restored to 80 in PR3.
-      # Diff coverage 80% (0008.16, PR4): yangi qatorlar kamida 80% qoplanishi shart.
+      # Diff coverage 80%: o'zgargan qatorlar kamida 80% testdan o'tishi shart (PR4).
       diff-cover-min: 80
       coverage-source: "app"
       test-command: "pytest -q"

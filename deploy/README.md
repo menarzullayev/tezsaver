@@ -197,7 +197,7 @@ journalctl -u tezsaver -n 50 -o cat
 
 Worker uchun `9111` portini ishlating. `/ready` 503 bersa, javobdagi maydonlarni ko'ring (`db`, `redis`, `telegram`).
 
-**Ochiq qaror (0008.x, egasi tasdiqlashi kerak):** kampaniya yuborish jarayonida bot to'xtasa,
+**Ochiq qaror (egasi tasdiqlashi kerak):** kampaniya yuborish jarayonida bot to'xtasa,
 kampaniya `RUNNING` holatida qoladi va hech qachon davom ettirilmaydi (hozirgi xatti-harakat
 o'zgartirilmagan). Yarim yuborilgan kampaniya uchun admin qo'lda qayta boshlashi yoki bekor qilishi
 kerak; avtomatik davom ettirish keyingi PR da, egasi qarori bilan.
