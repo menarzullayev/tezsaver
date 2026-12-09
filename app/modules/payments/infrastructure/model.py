@@ -8,7 +8,7 @@ from enum import StrEnum
 from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, BigIntPk, TimestampMixin, UTCDateTime
+from app.shared.core.orm import Base, BigIntPk, TimestampMixin, UTCDateTime
 
 
 class PaymentProvider(StrEnum):

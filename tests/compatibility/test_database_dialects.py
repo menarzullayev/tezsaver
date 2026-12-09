@@ -65,7 +65,7 @@ class TestPrimaryKeyPortability:
 
     def test_pk_type_variant_is_declared_once(self) -> None:
         """Tur bitta joyda e'lon qilingan bo'lsin — nusxa ko'chirilmasin."""
-        from app.models.base import BigIntPk
+        from app.shared.core.orm import BigIntPk
 
         assert isinstance(
             BigIntPk.dialect_impl(sqlite.dialect()), type(Integer().dialect_impl(sqlite.dialect()))
@@ -99,6 +99,6 @@ class TestTimezoneHandling:
                     )
 
     def test_utcnow_returns_aware_datetime(self) -> None:
-        from app.models.base import utcnow
+        from app.shared.core.orm import utcnow
 
         assert utcnow().tzinfo is not None

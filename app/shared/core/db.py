@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.models.base import Base
+from app.shared.core.orm import Base
 
 
 def make_engine(

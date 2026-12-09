@@ -26,7 +26,7 @@ _._disable_unsafe_flags_in_production  # unused method (app/shared/config/settin
 __getattr__  # unused function (app/shared/config/settings.py:336)
 RICK_ROLL_MEDIA_ID  # unused variable (app/constants.py:7)
 __call__  # unused function (app/shared/i18n/translator.py:108)
-updated_at  # unused variable (app/models/base.py:46)
+updated_at  # unused variable (app/shared/core/orm.py:46)
 PAUSED  # unused variable (app/modules/broadcast/infrastructure/model.py:18)
 BLOCKED  # unused variable (app/modules/broadcast/infrastructure/model.py:34)
 AB_VARIANT  # unused variable (app/modules/broadcast/infrastructure/model.py:36)
