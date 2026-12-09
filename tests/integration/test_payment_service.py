@@ -9,10 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import PaymentError
-from app.models.payment import Payment, PaymentProvider, PaymentStatus
+from app.modules.payments.infrastructure.model import Payment, PaymentProvider, PaymentStatus
+from app.modules.payments.infrastructure.payment_service import PaymentService
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.service import UserService
-from app.services.payment_service import PaymentService
 
 pytestmark = pytest.mark.integration
 

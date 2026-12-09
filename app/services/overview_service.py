@@ -18,8 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.media import Download, DownloadStatus
-from app.models.payment import Payment, PaymentProvider, PaymentStatus
 from app.models.stats import StatsSnapshot
+from app.modules.payments.infrastructure.model import Payment, PaymentProvider, PaymentStatus
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.sponsors.infrastructure.model import Placement, PlacementStatus
 from app.modules.users.infrastructure.model import User

@@ -59,7 +59,7 @@ class TestImports:
             "app.modules.settings.infrastructure.service",
             "app.modules.sponsors.infrastructure.telegram_membership",
             "app.services.url_parser",
-            "app.services.payment_service",
+            "app.modules.payments.infrastructure.payment_service",
             "app.services.queue_service",
             "app.modules.users.infrastructure.service",
             "app.worker",
