@@ -14,8 +14,8 @@ import pytest
 from app.modules.broadcast.infrastructure.pipeline.personalize import build_context, personalize
 from app.modules.limits.infrastructure.service import LimitStatus
 from app.modules.users.infrastructure.model import User
+from app.modules.users.presentation.start_screen import _format_count, _join_blocks
 from app.shared.config.logging_setup import level_number
-from app.shared.presentation.start_screen import _format_count, _join_blocks
 
 pytestmark = pytest.mark.unit
 

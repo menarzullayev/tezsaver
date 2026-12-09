@@ -37,6 +37,7 @@ def _presentation_files() -> list[pathlib.Path]:
     files = [
         *(APP / "modules").rglob("presentation/*.py"),
         *(APP / "shared" / "presentation").glob("*.py"),
+        *(APP / "presentation").glob("*.py"),
     ]
     assert files, "presentatsiya fayllari topilmadi — yo'l o'zgargan bo'lishi mumkin"
     return files
@@ -63,7 +64,11 @@ def _missing_prefixes(keyboards: str, handlers: str) -> list[str]:
 
 
 def _class_methods(class_name: str) -> set[str]:
-    sources = [*(APP / "shared").rglob("*.py"), *(APP / "modules").rglob("*.py")]
+    sources = [
+        *(APP / "shared").rglob("*.py"),
+        *(APP / "infrastructure").rglob("*.py"),
+        *(APP / "modules").rglob("*.py"),
+    ]
     assert sources, "xizmat manbalari topilmadi"
     for path in sources:
         tree = ast.parse(path.read_text(encoding="utf-8"))

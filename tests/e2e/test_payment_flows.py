@@ -15,8 +15,8 @@ from aiogram.types import Chat, Message, PhotoSize, Update
 from aiogram.types import User as TgUser
 from sqlalchemy import select
 
+from app.infrastructure.container import Container
 from app.modules.payments.infrastructure.model import Payment, PaymentProvider, PaymentStatus
-from app.shared.core.container import Container
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import (

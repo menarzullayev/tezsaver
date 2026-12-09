@@ -12,7 +12,7 @@ from typing import cast
 import pytest
 from aiogram import Bot, Dispatcher
 
-from app.shared.core.container import Container
+from app.infrastructure.container import Container
 from app.shared.i18n.catalog import CATALOG
 from app.shared.i18n.translator import BoundTranslator
 from tests.support.telegram_server import TelegramState

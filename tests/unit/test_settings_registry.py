@@ -260,8 +260,7 @@ class TestRegistryUsage:
         # Servis kodi: asl `app/services` to'plami (cache_service, start_screen ko'chgan)
         # va modullarning infrastructure qatlami. Utilitalar va db.py bu tekshiruvga kirmaydi.
         service_paths = [
-            BASE_DIR / "app" / "shared" / "core" / "cache_service.py",
-            BASE_DIR / "app" / "shared" / "presentation" / "start_screen.py",
+            BASE_DIR / "app" / "modules" / "users" / "presentation" / "start_screen.py",
             *(BASE_DIR / "app" / "modules").rglob("infrastructure/*.py"),
         ]
         assert service_paths, "servis manbalari topilmadi"

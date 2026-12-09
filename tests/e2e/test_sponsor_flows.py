@@ -10,8 +10,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from aiogram import Bot, Dispatcher
 
+from app.infrastructure.container import Container
 from app.modules.sponsors.infrastructure.model import Placement
-from app.shared.core.container import Container
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import (

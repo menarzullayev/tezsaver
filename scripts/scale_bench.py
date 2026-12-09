@@ -35,10 +35,10 @@ from app.modules.broadcast.infrastructure.pipeline.segment import (
     audience_count,
     audience_page,
 )
+from app.modules.download.infrastructure.cache_service import CacheService
 from app.modules.download.infrastructure.download_service import DownloadService
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.service import UserService
-from app.shared.core.cache_service import CacheService
 
 env = pathlib.Path("/home/nsn/Telegram/tezsaver/.env").read_text()
 URL = re.sub(

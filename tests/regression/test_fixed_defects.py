@@ -26,6 +26,7 @@ from sqlalchemy.dialects import mysql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.schema import CreateTable
 
+from app.infrastructure.container import Container
 from app.models import Base
 from app.modules.download.infrastructure.download_service import DownloadService
 from app.modules.download.infrastructure.model import Download
@@ -40,7 +41,6 @@ from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.model import User
 from app.modules.users.infrastructure.service import UserService
 from app.shared.config.settings import BASE_DIR, BootstrapSettings, setup_logging
-from app.shared.core.container import Container
 from app.shared.core.errors import (
     BotBusyError,
     ConcurrencyLimitError,
@@ -121,7 +121,7 @@ class TestImportSideEffects:
 
     @pytest.mark.parametrize(
         "module",
-        ["app.shared.config.settings", "app.worker", "app.main", "app.shared.core.container"],
+        ["app.shared.config.settings", "app.worker", "app.main", "app.infrastructure.container"],
     )
     def test_module_imports_without_env(self, module: str, tmp_path: Path) -> None:
         """Modul darajasida `get_settings()` chaqirilsa import `.env` ni talab qilardi."""

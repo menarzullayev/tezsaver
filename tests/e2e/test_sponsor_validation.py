@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 from aiogram import Bot, Dispatcher
 
-from app.shared.core.container import Container
+from app.infrastructure.container import Container
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message

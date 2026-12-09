@@ -12,6 +12,7 @@ from typing import Any, ClassVar
 
 import pytest
 
+from app.infrastructure.container import Container
 from app.modules.download.infrastructure.extractor import (
     QUALITY_FORMATS,
     QUALITY_SORT,
@@ -20,7 +21,6 @@ from app.modules.download.infrastructure.extractor import (
     MediaInfo,
 )
 from app.modules.settings.infrastructure.service import SettingsService
-from app.shared.core.container import Container
 from app.shared.core.errors import NoDiskSpaceError
 
 pytestmark = [pytest.mark.unit, pytest.mark.integration]

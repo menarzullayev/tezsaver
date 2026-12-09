@@ -13,12 +13,12 @@ from pathlib import Path
 
 import pytest
 
+from app.infrastructure.container import Container
 from app.modules.download.infrastructure.download_service import DownloadService
 from app.modules.download.infrastructure.extractor import DownloadedFile
 from app.modules.download.infrastructure.media_tools import probe_duration
 from app.modules.download.infrastructure.time_range import TimeRange
 from app.modules.download.infrastructure.url_parser import parse
-from app.shared.core.container import Container
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 

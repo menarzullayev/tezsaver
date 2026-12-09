@@ -16,8 +16,8 @@ import structlog
 from aiogram import Bot, Dispatcher
 
 from app.constants import RICK_ROLL_MEDIA_ID, RICK_ROLL_URL
+from app.infrastructure.container import Container
 from app.modules.download.infrastructure.pending_store import PendingRequest, PendingStore
-from app.shared.core.container import Container
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_callback, make_message
 
@@ -269,7 +269,7 @@ class TestNoticeEditingIsForgiving:
         2026-09-09 gacha bu xato `feed_update` dan tashqariga chiqardi va
         test shuni tekshirardi. Ishlab chiqarishda esa uni aiogram bir
         qavat yuqorida ushlab, standart `logging` ga yozardi — ya'ni
-        "bilmay qolamiz" aynan yuz berardi. Endi `app.shared.presentation.errors`
+        "bilmay qolamiz" aynan yuz berardi. Endi `app.presentation.errors`
         uni ushlaydi: log ham qoladi, odam ham javob oladi. Test shu
         maqsadning o'zini tekshiradi, uning eski mexanizmini emas.
         """

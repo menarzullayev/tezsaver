@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.modules.download.infrastructure.cache_service import CacheService
 from app.modules.download.infrastructure.download_service import (
     DownloadService,
     Outcome,
@@ -24,7 +25,6 @@ from app.modules.download.infrastructure.url_parser import parse
 from app.modules.limits.infrastructure.service import LimitService
 from app.modules.settings.domain.registry import REGISTRY
 from app.modules.settings.infrastructure.service import SettingsService
-from app.shared.core.cache_service import CacheService
 from app.shared.core.errors import (
     DailyLimitReachedError,
     ExtractorError,

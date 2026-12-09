@@ -280,3 +280,30 @@ forbidden_modules = [
     "app.modules.sponsors.presentation",
     "app.modules.broadcast.presentation",
 ]
+
+[[tool.importlinter.contracts]]
+name = "domain imports nothing from outer layers"
+type = "forbidden"
+source_modules = ["app.modules.*.domain"]
+forbidden_modules = [
+    "app.modules.*.application",
+    "app.modules.*.infrastructure",
+    "app.infrastructure",
+    "app.presentation",
+]
+
+[[tool.importlinter.contracts]]
+name = "application does not import infrastructure or presentation"
+type = "forbidden"
+source_modules = ["app.modules.*.application"]
+forbidden_modules = [
+    "app.modules.*.infrastructure",
+    "app.infrastructure",
+    "app.presentation",
+]
+
+[[tool.importlinter.contracts]]
+name = "shared imports no module"
+type = "forbidden"
+source_modules = ["app.shared"]
+forbidden_modules = ["app.modules"]

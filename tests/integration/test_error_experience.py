@@ -13,8 +13,8 @@ import json
 import pytest
 from aiogram import Bot, Dispatcher
 
+from app.infrastructure.container import Container
 from app.modules.download.infrastructure.extractor import _classify
-from app.shared.core.container import Container
 from app.shared.core.errors import (
     AuthRequiredError,
     ExtractorError,

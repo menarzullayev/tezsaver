@@ -13,8 +13,8 @@ import asyncio
 import pytest
 from aiogram import Bot, Dispatcher
 
+from app.infrastructure.container import Container
 from app.modules.download.infrastructure.extractor import _progress_hook
-from app.shared.core.container import Container
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message
 

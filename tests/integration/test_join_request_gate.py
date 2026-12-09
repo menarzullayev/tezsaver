@@ -15,6 +15,7 @@ from aiogram import Bot, Dispatcher
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.infrastructure.container import Container
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.sponsors.infrastructure.gate_service import GateService
 from app.modules.sponsors.infrastructure.model import (
@@ -26,7 +27,6 @@ from app.modules.sponsors.infrastructure.model import (
 )
 from app.modules.sponsors.infrastructure.sponsor_service import SponsorService
 from app.modules.users.infrastructure.model import User
-from app.shared.core.container import Container
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_join_request, make_my_chat_member

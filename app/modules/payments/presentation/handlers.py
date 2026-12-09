@@ -23,10 +23,10 @@ from aiogram.types import (
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
+from app.infrastructure.container import Container
 from app.modules.payments.infrastructure.model import PaymentProvider
 from app.modules.payments.infrastructure.payment_service import SUBSCRIPTION_PERIOD
 from app.modules.users.infrastructure.model import User
-from app.shared.core.container import Container
 from app.shared.core.errors import PaymentError
 from app.shared.i18n.translator import BoundTranslator
 

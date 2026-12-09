@@ -10,9 +10,9 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.modules.download.infrastructure.cache_service import CacheService
 from app.modules.download.infrastructure.model import MediaCache
 from app.modules.settings.infrastructure.service import SettingsService
-from app.shared.core.cache_service import CacheService
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 

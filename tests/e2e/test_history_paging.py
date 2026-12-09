@@ -11,8 +11,8 @@ import json
 import pytest
 from aiogram import Bot, Dispatcher
 
+from app.infrastructure.container import Container
 from app.modules.download.infrastructure.model import Download, DownloadStatus
-from app.shared.core.container import Container
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_callback, make_message
 
