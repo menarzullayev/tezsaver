@@ -23,8 +23,8 @@ from app.models.sponsor import (
     SponsorChannel,
     SubEvent,
 )
-from app.models.user import User
 from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.users.infrastructure.model import User
 from app.services.gate_service import GateService
 from app.services.sponsor_service import SponsorService
 from tests.conftest import BOOTSTRAP_ADMIN_ID

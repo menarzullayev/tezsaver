@@ -11,7 +11,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.media import Download, DownloadStatus
-from app.models.user import Subscription, SubscriptionStatus, User
+from app.modules.users.infrastructure.model import Subscription, SubscriptionStatus, User
 
 #: `apply` kiruvchi tanlov turini o'zgartirmasdan qaytaradi.
 _SelectT = TypeVar("_SelectT", bound=Select[Any, Any, Any])

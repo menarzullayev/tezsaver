@@ -9,8 +9,8 @@ from sqlalchemy import CursorResult, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import session_scope
-from app.models.user import Subscription, SubscriptionStatus, User
 from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.users.infrastructure.model import Subscription, SubscriptionStatus, User
 
 
 class UserService:

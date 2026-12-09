@@ -20,12 +20,12 @@ from app.core.errors import (
     UnsupportedUrlError,
 )
 from app.models.media import Download, DownloadStatus
+from app.modules.limits.infrastructure.service import LimitService
 from app.modules.settings.domain.registry import REGISTRY
 from app.modules.settings.infrastructure.service import SettingsService
 from app.services.cache_service import CacheService
 from app.services.download_service import DownloadService, Outcome, _error_detail
 from app.services.extractor import Extractor
-from app.services.limit_service import LimitService
 from app.services.url_parser import parse
 from tests.support.factories import create_placement, create_user
 

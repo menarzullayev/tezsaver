@@ -21,8 +21,8 @@ from app.models.media import Download, DownloadStatus
 from app.models.payment import Payment, PaymentProvider, PaymentStatus
 from app.models.sponsor import Placement, PlacementStatus
 from app.models.stats import StatsSnapshot
-from app.models.user import User
 from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.users.infrastructure.model import User
 
 logger = structlog.get_logger(__name__)
 

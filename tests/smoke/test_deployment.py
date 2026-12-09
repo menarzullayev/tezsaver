@@ -53,7 +53,7 @@ class TestImports:
             "app.services.download_service",
             "app.services.extractor",
             "app.services.gate_service",
-            "app.services.limit_service",
+            "app.modules.limits.infrastructure.service",
             "app.services.media_tools",
             "app.services.pending_store",
             "app.modules.settings.infrastructure.service",
@@ -61,7 +61,7 @@ class TestImports:
             "app.services.url_parser",
             "app.services.payment_service",
             "app.services.queue_service",
-            "app.services.user_service",
+            "app.modules.users.infrastructure.service",
             "app.worker",
         ],
     )

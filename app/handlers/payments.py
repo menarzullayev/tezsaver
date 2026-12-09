@@ -27,7 +27,7 @@ from app.core.container import Container
 from app.core.errors import PaymentError
 from app.i18n.translator import BoundTranslator
 from app.models.payment import PaymentProvider
-from app.models.user import User
+from app.modules.users.infrastructure.model import User
 from app.services.payment_service import SUBSCRIPTION_PERIOD
 
 logger = structlog.get_logger(__name__)
@@ -427,7 +427,7 @@ async def _notify_user(
         return
 
     async with container.session_factory() as session:
-        from app.models.user import User as UserModel
+        from app.modules.users.infrastructure.model import User as UserModel
 
         user = await session.get(UserModel, user_db_id)
 

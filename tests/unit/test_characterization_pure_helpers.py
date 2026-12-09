@@ -12,9 +12,9 @@ import logging
 import pytest
 
 from app.config.logging_setup import level_number
-from app.models.user import User
+from app.modules.limits.infrastructure.service import LimitStatus
+from app.modules.users.infrastructure.model import User
 from app.services.broadcast.personalize import build_context, personalize
-from app.services.limit_service import LimitStatus
 from app.services.start_screen import _format_count, _join_blocks
 
 pytestmark = pytest.mark.unit

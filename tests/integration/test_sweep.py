@@ -21,8 +21,8 @@ from app.config.settings import BootstrapSettings, ConfigurationError
 from app.core.db import create_all, make_engine, make_session_factory
 from app.models.broadcast import CampaignStatus
 from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.users.infrastructure.service import UserService
 from app.services.broadcast.campaign import BroadcastCampaignService
-from app.services.user_service import UserService
 from tests.support.telegram_server import TelegramState
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]

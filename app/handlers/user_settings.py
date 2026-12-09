@@ -17,7 +17,7 @@ from app.keyboards.common import (
     quality_choice_keyboard,
     settings_keyboard,
 )
-from app.models.user import User
+from app.modules.users.infrastructure.model import User
 
 
 async def open_settings(

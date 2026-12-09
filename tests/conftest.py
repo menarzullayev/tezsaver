@@ -121,10 +121,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.db import create_all, drop_all, make_engine, make_session_factory  # noqa: E402
 from app.core.redis import make_redis, ping  # noqa: E402
+from app.modules.limits.infrastructure.service import LimitService  # noqa: E402
 from app.modules.settings.infrastructure.service import SettingsService  # noqa: E402
 from app.services.broadcast_service import BroadcastService  # noqa: E402
 from app.services.cache_service import CacheService  # noqa: E402
-from app.services.limit_service import LimitService  # noqa: E402
 
 #: Testlar uchun Redis manzili. CI'da `TEST_REDIS_URL` orqali almashtiriladi.
 _BASE_REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:6399/15")
@@ -307,7 +307,7 @@ async def limit_service(
     settings_service: SettingsService,
 ) -> LimitService:
     """Haqiqiy Redis va haqiqiy sozlamalar bilan limit xizmati."""
-    from app.services.limit_service import LimitService
+    from app.modules.limits.infrastructure.service import LimitService
 
     return LimitService(redis_client, settings_service)
 
@@ -334,12 +334,12 @@ from aiogram import Bot  # noqa: E402
 from aiogram.client.telegram import TelegramAPIServer  # noqa: E402
 from aiohttp.test_utils import TestServer  # noqa: E402
 
+from app.modules.users.infrastructure.service import UserService  # noqa: E402
 from app.services.download_service import DownloadService  # noqa: E402
 from app.services.gate_service import GateService  # noqa: E402
 from app.services.payment_service import PaymentService  # noqa: E402
 from app.services.sponsor_service import SponsorService  # noqa: E402
 from app.services.telegram_membership import BotMembershipChecker  # noqa: E402
-from app.services.user_service import UserService  # noqa: E402
 from tests.support.telegram_server import FastClosingSession, TelegramState, build_app  # noqa: E402
 
 TEST_BOT_TOKEN = "424242:TEST-BOT-TOKEN"

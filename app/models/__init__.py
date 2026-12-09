@@ -27,8 +27,8 @@ from app.models.sponsor import (
     SubEvent,
 )
 from app.models.stats import StatsSnapshot
-from app.models.user import Subscription, SubscriptionStatus, User
 from app.modules.settings.infrastructure.model import Setting
+from app.modules.users.infrastructure.model import Subscription, SubscriptionStatus, User
 
 __all__ = [
     "Base",
