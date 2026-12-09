@@ -220,9 +220,12 @@ class SettingsService:
         if self._listener is None:
             return
         self._listener.cancel()
+        # Chegara: tinglovchi Redis javobini kutib qolsa, to'xtatish osilib qolmasligi kerak.
+        # shortcut: 5s bound on listener shutdown, upgrade when redis pubsub cancel is verified safe
         try:
-            await self._listener
-        except asyncio.CancelledError:
+            async with asyncio.timeout(5):
+                await self._listener
+        except (asyncio.CancelledError, TimeoutError):
             pass
         finally:
             self._listener = None
@@ -246,9 +249,11 @@ class SettingsService:
             # Ulanish allaqachon o'lgan bo'lishi mumkin — tozalash yopilishni
             # to'xtatmasligi kerak.
             with suppress(Exception):
-                await pubsub.unsubscribe(INVALIDATION_CHANNEL)
+                async with asyncio.timeout(2):
+                    await pubsub.unsubscribe(INVALIDATION_CHANNEL)
             with suppress(Exception):
-                await pubsub.aclose()  # type: ignore[no-untyped-call]  # shortcut: redis 5.3 PubSub.aclose is unannotated; remove when redis is typed
+                async with asyncio.timeout(2):
+                    await pubsub.aclose()  # type: ignore[no-untyped-call]  # shortcut: redis 5.3 PubSub.aclose is unannotated; remove when redis is typed
 
     # ------------------------------------------------------------------ meta
 
