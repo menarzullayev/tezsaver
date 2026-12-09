@@ -45,15 +45,13 @@ def _presentation_files() -> list[pathlib.Path]:
 def _handler_source() -> str:
     # keyboards.py kiritilmaydi: tugma yaratuvchi fayl handler sifatida sanalmasin.
     paths = [p for p in _presentation_files() if p.name != "keyboards.py"]
-    return "
-".join(path.read_text(encoding="utf-8") for path in paths)
+    return "\n".join(path.read_text(encoding="utf-8") for path in paths)
 
 
 def _keyboard_source() -> str:
     paths = [p for p in _presentation_files() if p.name == "keyboards.py"]
     assert paths, "klaviatura fayllari topilmadi"
-    return "
-".join(path.read_text(encoding="utf-8") for path in paths)
+    return "\n".join(path.read_text(encoding="utf-8") for path in paths)
 
 
 def _missing_prefixes(keyboards: str, handlers: str) -> list[str]:
