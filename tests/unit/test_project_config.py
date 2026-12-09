@@ -44,7 +44,7 @@ class TestContinuousIntegration:
         assert job["with"]["test-command"].startswith("pytest")
 
     def test_ci_runs_on_sqlite_until_the_final_database_phase(self) -> None:
-        """0008.117: rollout davomida CI faqat SQLite'da; 0008.120: deploy oldidan `True` ga qaytariladi."""
+        """0008.117: rollout davomida CI faqat SQLite'da; 0008.120: deploy oldidan qaytariladi."""
         with_ = _ci()["jobs"]["ci"]["with"]
         assert with_["db-matrix"] is False
         assert with_["alembic-roundtrip"] is True
