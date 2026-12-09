@@ -33,7 +33,7 @@ USER_FACING = {
 
 
 def _handler_source() -> str:
-    # keyboards.py kiritilmaydi: u tugma yaratadi, uning ichidagi prefiks handler sifatida sanalmasin.
+    # keyboards.py kiritilmaydi: tugma yaratuvchi fayl handler sifatida sanalmasin.
     paths = [
         *(APP / "handlers").glob("*.py"),
         *(p for p in (APP / "modules").rglob("presentation/*.py") if p.name != "keyboards.py"),
