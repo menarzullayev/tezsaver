@@ -37,3 +37,8 @@ logs/
 .coverage
 coverage.xml
 htmlcov/
+
+# Sirlar: faqat sops bilan shifrlangan fayllar commit qilinadi (0008.12)
+secrets/*
+!secrets/*.sops.yaml
+!secrets/README.md
