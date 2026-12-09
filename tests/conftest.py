@@ -120,9 +120,9 @@ from redis.asyncio import Redis  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker  # noqa: E402
 
 from app.modules.broadcast.infrastructure.broadcast_service import BroadcastService  # noqa: E402
+from app.modules.download.infrastructure.cache_service import CacheService  # noqa: E402
 from app.modules.limits.infrastructure.service import LimitService  # noqa: E402
 from app.modules.settings.infrastructure.service import SettingsService  # noqa: E402
-from app.shared.core.cache_service import CacheService  # noqa: E402
 from app.shared.core.db import create_all, drop_all, make_engine, make_session_factory  # noqa: E402
 from app.shared.core.redis import make_redis, ping  # noqa: E402
 
@@ -475,8 +475,8 @@ async def download_service(
 from aiogram import Dispatcher  # noqa: E402
 from aiogram.fsm.storage.memory import MemoryStorage  # noqa: E402
 
+from app.infrastructure.container import Container, build_container  # noqa: E402
 from app.main import build_dispatcher  # noqa: E402
-from app.shared.core.container import Container, build_container  # noqa: E402
 
 BOOTSTRAP_ADMIN_ID = 900_001
 

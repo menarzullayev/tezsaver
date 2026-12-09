@@ -28,6 +28,7 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.modules.download.infrastructure import url_parser
+from app.modules.download.infrastructure.cache_service import CacheService
 from app.modules.download.infrastructure.extractor import DownloadedFile, Extractor
 from app.modules.download.infrastructure.media_tools import MediaToolError, TrimRequest
 from app.modules.download.infrastructure.media_tools import trim as trim_media
@@ -38,7 +39,6 @@ from app.modules.limits.infrastructure.service import LimitService
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.sponsors.infrastructure.gate_service import GateChannel, GateService
 from app.modules.users.infrastructure.model import User
-from app.shared.core.cache_service import CacheService
 from app.shared.core.db import session_scope
 from app.shared.core.errors import DailyLimitReachedError, JobTimeoutError, UnsupportedUrlError
 

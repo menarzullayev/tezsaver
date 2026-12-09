@@ -13,9 +13,9 @@ from typing import Any
 import pytest
 from aiogram import Bot
 
+from app.infrastructure.container import Container
 from app.modules.download.infrastructure.pending_store import PendingStore
 from app.modules.download.presentation.handlers import _fail, _lower_quality
-from app.shared.core.container import Container
 from app.shared.core.errors import MediaTooLargeError
 from app.shared.i18n.translator import BoundTranslator, Translator
 from tests.support.telegram_server import TelegramState

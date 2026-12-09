@@ -17,7 +17,7 @@ from typing import Any
 
 import structlog
 
-from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.core.ports import SettingsReader
 from app.shared.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
 
 logger = structlog.get_logger(__name__)
@@ -26,7 +26,7 @@ logger = structlog.get_logger(__name__)
 class Translator:
     """Kalit bo'yicha matn qaytaradi."""
 
-    def __init__(self, settings: SettingsService) -> None:
+    def __init__(self, settings: SettingsReader) -> None:
         self._settings = settings
 
     async def available(self) -> list[str]:

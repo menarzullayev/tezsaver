@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.modules.admin.infrastructure.overview_service import OverviewService
 from app.modules.broadcast.infrastructure.broadcast_service import BroadcastService
+from app.modules.download.infrastructure.cache_service import CacheService
 from app.modules.download.infrastructure.download_service import DownloadService
 from app.modules.download.infrastructure.extractor import Extractor
 from app.modules.download.infrastructure.queue_service import QueueService
@@ -29,7 +30,6 @@ from app.modules.sponsors.infrastructure.sponsor_service import SponsorService
 from app.modules.sponsors.infrastructure.telegram_membership import BotMembershipChecker
 from app.modules.users.infrastructure.service import UserService
 from app.shared.config.settings import BootstrapSettings
-from app.shared.core.cache_service import CacheService
 from app.shared.core.db import make_engine, make_session_factory
 from app.shared.core.redis import make_redis
 from app.shared.i18n.translator import Translator

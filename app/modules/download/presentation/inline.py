@@ -21,8 +21,8 @@ from aiogram.types import (
     InlineQueryResultsButton,
 )
 
+from app.infrastructure.container import Container
 from app.modules.download.infrastructure import url_parser
-from app.shared.core.container import Container
 from app.shared.core.errors import TezSaverError
 from app.shared.i18n.translator import BoundTranslator
 

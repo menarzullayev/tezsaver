@@ -22,7 +22,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import Response, TelegramMethod
 from aiogram.methods.base import TelegramType
 
-from app.modules.settings.infrastructure.service import SettingsService
+from app.shared.core.ports import SettingsReader
 from app.shared.i18n.custom_emoji import decorate, split_icon
 
 logger = structlog.get_logger(__name__)
@@ -33,7 +33,7 @@ __all__ = ["RichEmojiMiddleware"]
 class RichEmojiMiddleware(BaseRequestMiddleware):
     """`text`/`caption` ichidagi emojini `<tg-emoji>` ga o'raydi."""
 
-    def __init__(self, settings: SettingsService) -> None:
+    def __init__(self, settings: SettingsReader) -> None:
         self._settings = settings
 
     async def __call__(

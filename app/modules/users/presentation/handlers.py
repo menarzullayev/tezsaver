@@ -6,8 +6,8 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
 
+from app.infrastructure.container import Container
 from app.modules.users.infrastructure.model import User
-from app.shared.core.container import Container
 from app.shared.i18n.catalog import CATALOG
 from app.shared.i18n.translator import BoundTranslator
 from app.shared.presentation.keyboards import (

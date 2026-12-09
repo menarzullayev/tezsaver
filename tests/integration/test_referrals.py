@@ -15,10 +15,10 @@ from aiogram import Bot, Dispatcher
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.infrastructure.container import Container
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.model import User
 from app.modules.users.infrastructure.service import UserService
-from app.shared.core.container import Container
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message
 

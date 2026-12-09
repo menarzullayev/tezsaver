@@ -1,5 +1,1 @@
-"""Middleware qatlami."""
-
-from app.shared.middlewares.context import ContextMiddleware, MaintenanceMiddleware
-
-__all__ = ["ContextMiddleware", "MaintenanceMiddleware"]
+"""Umumiy middleware: rich emoji. Kontekst va texnik ish middleware'lari app/presentation da."""

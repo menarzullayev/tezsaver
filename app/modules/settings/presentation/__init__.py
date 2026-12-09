@@ -1,0 +1,1 @@
+"""Settings presentatsiyasi: platforma yorliqlari."""

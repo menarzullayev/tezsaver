@@ -15,6 +15,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, FSInputFile, Message
 
+from app.infrastructure.container import Container
 from app.modules.broadcast.infrastructure.model import CampaignStatus, ContentType, RecurringKind
 from app.modules.broadcast.infrastructure.pipeline.segment import Segment
 from app.modules.broadcast.presentation.keyboards import (
@@ -26,7 +27,6 @@ from app.modules.broadcast.presentation.keyboards import (
     preview_actions,
     segment_picker,
 )
-from app.shared.core.container import Container
 from app.shared.i18n.catalog import CATALOG
 from app.shared.i18n.translator import BoundTranslator
 from app.shared.utils.message_html import command_payload_html, reply_html

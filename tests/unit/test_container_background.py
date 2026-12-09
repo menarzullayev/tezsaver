@@ -16,7 +16,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.shared.core.container import Container
+from app.infrastructure.container import Container
 
 pytestmark = pytest.mark.unit
 

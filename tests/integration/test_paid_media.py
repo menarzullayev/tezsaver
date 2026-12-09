@@ -11,12 +11,12 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.modules.download.infrastructure.cache_service import CacheService
 from app.modules.payments.infrastructure.model import Payment, PaymentPurpose, PaymentStatus
 from app.modules.payments.infrastructure.paid_media_service import PaidMediaService
 from app.modules.payments.infrastructure.payment_service import PaymentService
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.model import User
-from app.shared.core.cache_service import CacheService
 
 pytestmark = pytest.mark.integration
 

@@ -43,6 +43,7 @@ from aiogram.utils.media_group import MediaGroupBuilder
 from magic_filter import RegexpMode
 from redis.exceptions import RedisError
 
+from app.infrastructure.container import Container
 from app.modules.download.infrastructure import time_range, url_parser
 from app.modules.download.infrastructure.download_service import (
     DownloadBatch,
@@ -57,8 +58,9 @@ from app.modules.download.infrastructure.pending_store import PendingRequest, Pe
 from app.modules.download.infrastructure.time_range import TimeRange
 from app.modules.download.infrastructure.url_parser import ParsedUrl
 from app.modules.settings.domain.registry import PLATFORM_LABELS
+from app.modules.settings.presentation.platforms import platform_labels
+from app.modules.sponsors.presentation.keyboards import gate_keyboard
 from app.modules.users.infrastructure.model import User
-from app.shared.core.container import Container
 from app.shared.core.errors import (
     DailyLimitReachedError,
     ExtractorError,
@@ -68,8 +70,7 @@ from app.shared.core.errors import (
 from app.shared.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
 from app.shared.i18n.custom_emoji import decorate
 from app.shared.i18n.translator import BoundTranslator
-from app.shared.presentation.keyboards import gate_keyboard, quality_keyboard
-from app.shared.presentation.start_screen import platform_labels
+from app.shared.presentation.keyboards import quality_keyboard
 from app.shared.utils.media_metadata import format_caption_meta, quote_text, truncate_description
 
 logger = structlog.get_logger(__name__)

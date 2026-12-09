@@ -15,10 +15,10 @@ from aiogram import Bot, Dispatcher
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.infrastructure.container import Container
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.model import User
 from app.modules.users.presentation.common import PROMPT_LANGUAGES, _language_sort_key
-from app.shared.core.container import Container
 from app.shared.i18n.catalog import CATALOG
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.factories import create_placement
