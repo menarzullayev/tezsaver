@@ -6,6 +6,7 @@ qilib yasaladi. Kalit va URL'lar ish vaqtida yasaladi.
 
 from __future__ import annotations
 
+import time
 from typing import Any, cast
 
 import pytest
@@ -110,7 +111,7 @@ async def test_db_and_redis_failures_are_reported_not_raised() -> None:
 
 def test_telegram_health_goes_stale(monkeypatch: pytest.MonkeyPatch) -> None:
     clock = [1000.0]
-    monkeypatch.setattr(rd.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
     health = rd.TelegramHealth()
     assert health.healthy() is False
     health.mark()
