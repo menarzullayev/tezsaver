@@ -31,8 +31,15 @@ from app.shared.core.errors import TezSaverError
 logger = structlog.get_logger(__name__)
 
 
+def _bind_job(ctx: dict[str, Any], job: str) -> None:
+    """Arq vazifasi kontekstini bog'laydi (faqat job_id va nomi, 0008.76)."""
+    structlog.contextvars.clear_contextvars()
+    structlog.contextvars.bind_contextvars(job_id=ctx.get("job_id"), job=job)
+
+
 async def broadcast_task(ctx: dict[str, Any], *, campaign_id: int) -> str:
     """Kampaniya tarqatish vazifasi (fon navbat)."""
+    _bind_job(ctx, "broadcast_task")
     container: Container = ctx["container"]
     bot: Bot = ctx["bot"]
     result = await container.broadcast.run_campaign(bot, campaign_id)
@@ -48,6 +55,7 @@ async def broadcast_sweep(ctx: dict[str, Any]) -> str:
         process_triggers,
     )
 
+    _bind_job(ctx, "broadcast_sweep")
     container: Container = ctx["container"]
     bot: Bot = ctx["bot"]
     engine = container.broadcast._engine
@@ -83,6 +91,7 @@ async def download_task(
     Returns:
         Qisqa holat satri (`arq` uni jurnalga yozadi).
     """
+    _bind_job(ctx, "download_task")
     container: Container = ctx["container"]
     bot: Bot = ctx["bot"]
 

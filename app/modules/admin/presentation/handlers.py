@@ -27,7 +27,7 @@ from app.modules.settings.domain.registry import (
     get_spec,
     specs_by_category,
 )
-from app.shared.config.settings import setup_logging
+from app.shared.config.logging_setup import configure_logging
 from app.shared.core.errors import SettingValidationError
 from app.shared.i18n.translator import BoundTranslator
 
@@ -532,7 +532,7 @@ def _apply_log_level(container: Container, key: str, value: object) -> None:
     if key != "service.log_level":
         return
     bootstrap = container.bootstrap
-    setup_logging(str(value), bootstrap.LOG_FILE_PATH, diagnose=bootstrap.LOG_DIAGNOSE)
+    configure_logging(str(value), log_format=bootstrap.LOG_FORMAT, diagnose=bootstrap.LOG_DIAGNOSE)
     logger.info("log_level_changed", new_level=value)
 
 

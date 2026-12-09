@@ -140,7 +140,6 @@ select = [
 "tests/abuse/test_limit_abuse.py" = ["PT011"]
 "tests/integration/test_trim_flow.py" = ["PT011", "PT018"]
 "tests/unit/test_bootstrap_settings.py" = ["PT011", "SIM300"]
-"tests/unit/test_log_rotation.py" = ["PT011"]
 "tests/conftest.py" = ["PT022"]
 "tests/performance/test_load.py" = ["T201", "PT018"]
 "tests/smoke/test_deployment.py" = ["E501", "SIM300"]
@@ -151,7 +150,6 @@ select = [
 "tests/unit/test_registry_is_wired.py" = ["SIM102"]
 "app/modules/download/presentation/handlers.py" = ["SIM102", "S101"]
 # shortcut: naive local time kept on purpose (same as before); move to an aware clock in PR2.
-"app/shared/config/log_rotation.py" = ["DTZ005"]
 # shortcut: composite assertions in existing tests (PT018) are split into single asserts in PR2.
 "tests/e2e/test_carousel_flow.py" = ["PT018"]
 "tests/e2e/test_fresh_upload.py" = ["PT018"]
@@ -303,3 +301,7 @@ forbidden_modules = ["app.modules"]
 # Yuklanadi, lekin nomi bilan import qilinmaydi: drayverlar DATABASE_URL orqali,
 # greenlet SQLAlchemy asyncio uchun, cryptography asyncmy (MySQL 8) autentifikatsiyasi uchun.
 DEP002 = ["asyncpg", "asyncmy", "aiosqlite", "greenlet", "cryptography"]
+
+[tool.tg-standard]
+# CI smoke (0008.79): loglash shu nuqtadan sozlanadi va stdout'ga JSON chiqarishi tekshiriladi.
+logging = "app.shared.config.logging_setup:configure_logging"

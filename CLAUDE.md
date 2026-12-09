@@ -275,7 +275,7 @@ Model o'zgartirsangiz migratsiya yozing; `alembic check` buni tekshiradi va
 ## Xavfsizlik qoidalari
 
 - `.env` faylini hech qachon o'qimang, ko'rsatmang yoki commit qilmang.
-- `setup_logging(..., diagnose=True)` ni ishlab chiqarishda yoqmang — u
+- `configure_logging(..., diagnose=True)` ni ishlab chiqarishda yoqmang — u
   traceback ichidagi tokenlarni log fayliga yozadi.
 - Foydalanuvchidan kelgan qiymatlar (ayniqsa `media_id`) fayl nomiga yoki
   jarayon argumentiga tushishidan oldin qat'iy tekshiriladi.

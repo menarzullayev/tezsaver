@@ -110,8 +110,14 @@ uchun. Tarqatish davomida bot boshqa ishini bajaraveradi.
 ```bash
 systemctl status tezsaver          # ishlayaptimi
 journalctl -u tezsaver -f          # jonli jurnal
-journalctl -u tezsaver -p warning  # faqat muammolar
+journalctl -u tezsaver -o cat | grep -E '"level": ?"(warning|error|critical)"'  # faqat muammolar
 ```
+
+Loglar stdout'ga JSON bo'lib yoziladi (`LOG_FORMAT=json`), shuning uchun systemd ularni
+`info` deb belgilaydi: `journalctl -p warning` bizning `warning`/`error` qatorlarimizni
+**ushlamaydi**. Yuqoridagi buyruq darajani matndan o'qiydi. Jurnal hajmi `journald` ning
+`SystemMaxUse` sozlamasi bilan chegaralanadi (kunlar soni emas). Eski `LOG_FILE_PATH`
+`.env` da qolgan bo'lsa, u e'tiborsiz qoldiriladi; `logs/` dagi eski fayllarni egasi o'chiradi.
 
 Bot yiqilsa `Restart=always` uni qayta ko'taradi **va** `OnFailure=` orqali
 sizga Telegram xabari keladi (vaqt, sabab, oxirgi 8 qator jurnal). Ya'ni

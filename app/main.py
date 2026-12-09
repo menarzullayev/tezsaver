@@ -31,6 +31,7 @@ from app.modules.users.presentation import common
 from app.modules.users.presentation import handlers as user_settings
 from app.presentation import errors
 from app.presentation.context import ContextMiddleware, MaintenanceMiddleware
+from app.presentation.logging_context import HandlerLogContext, UpdateLogContext
 from app.shared.config.settings import BootstrapSettings, ConfigurationError, get_settings
 from app.shared.core.db import create_all
 from app.shared.middlewares.rich_emoji import RichEmojiMiddleware
@@ -80,8 +81,10 @@ def build_dispatcher(container: Container, *, storage: BaseStorage | None = None
         dispatcher.purchased_paid_media,
     ):
         observer.middleware(context)
+        observer.middleware(HandlerLogContext())
     for observer in (dispatcher.message, dispatcher.callback_query):
         observer.middleware(maintenance)
+    dispatcher.update.outer_middleware(UpdateLogContext())
 
     # Xato routeri birinchi ulanadi: u `errors` kuzatuvchisiga yozadi va
     # oddiy yangilanishlar bilan raqobatlashmaydi.

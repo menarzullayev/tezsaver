@@ -16,10 +16,13 @@ UNIT="${2:-tezsaver.service}"
 
 # shellcheck source=deploy/notify.sh
 . "$(dirname "$(readlink -f "$0")")/notify.sh"
+# shellcheck source=deploy/journal_summary.sh
+. "$(dirname "$(readlink -f "$0")")/journal_summary.sh"
 
 STATE="$(systemctl show "$UNIT" -p Result --value 2>/dev/null || echo 'unknown')"
 WHEN="$(date '+%Y-%m-%d %H:%M:%S %Z')"
-TAIL="$(journalctl -u "$UNIT" -n 8 --no-pager -o cat 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | tail -c 600)"
+# JSON qatorlar qisqartiriladi (vaqt, daraja, hodisa, xato turi); qolganlari o'zgarmaydi.
+TAIL="$(journalctl -u "$UNIT" -n 8 --no-pager -o cat 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | summarize_stream | tail -c 600)"
 
 notify_throttled "$ENV_FILE" "$UNIT" "🔴 ${UNIT} ishdan chiqdi
 
