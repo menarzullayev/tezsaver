@@ -26,9 +26,9 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from app.core.container import Container
 from app.core.errors import PaymentError
 from app.i18n.translator import BoundTranslator
-from app.models.payment import PaymentProvider
+from app.modules.payments.infrastructure.model import PaymentProvider
+from app.modules.payments.infrastructure.payment_service import SUBSCRIPTION_PERIOD
 from app.modules.users.infrastructure.model import User
-from app.services.payment_service import SUBSCRIPTION_PERIOD
 
 logger = structlog.get_logger(__name__)
 

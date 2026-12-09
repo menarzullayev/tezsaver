@@ -16,7 +16,7 @@ from aiogram.types import User as TgUser
 from sqlalchemy import select
 
 from app.core.container import Container
-from app.models.payment import Payment, PaymentProvider, PaymentStatus
+from app.modules.payments.infrastructure.model import Payment, PaymentProvider, PaymentStatus
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import (

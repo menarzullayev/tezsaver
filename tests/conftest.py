@@ -334,12 +334,12 @@ from aiogram import Bot  # noqa: E402
 from aiogram.client.telegram import TelegramAPIServer  # noqa: E402
 from aiohttp.test_utils import TestServer  # noqa: E402
 
+from app.modules.payments.infrastructure.payment_service import PaymentService  # noqa: E402
 from app.modules.sponsors.infrastructure.gate_service import GateService  # noqa: E402
 from app.modules.sponsors.infrastructure.sponsor_service import SponsorService  # noqa: E402
 from app.modules.sponsors.infrastructure.telegram_membership import BotMembershipChecker  # noqa: E402
 from app.modules.users.infrastructure.service import UserService  # noqa: E402
 from app.services.download_service import DownloadService  # noqa: E402
-from app.services.payment_service import PaymentService  # noqa: E402
 from tests.support.telegram_server import FastClosingSession, TelegramState, build_app  # noqa: E402
 
 TEST_BOT_TOKEN = "424242:TEST-BOT-TOKEN"
