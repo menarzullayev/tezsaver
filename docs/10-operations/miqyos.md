@@ -6,7 +6,7 @@ o'lchov `scripts/scale_bench.py`.
 
 Raqamlar taxmin emas: shu mashinada (i7-13700F, 31 GB, NVMe, MySQL
 8.0.46, buffer pool 12 GB) **haqiqiy xizmat kodi** bilan olingan — SQL
-qo'lda yozilmagan, `app/services/*` chaqirilgan.
+qo'lda yozilmagan, `app/modules/*/infrastructure/*` chaqirilgan.
 
 ## Nishon bu mashinaga sig'maydi
 
@@ -219,7 +219,7 @@ Narxi: `downloads` indeks hajmi 30M da 0.05 → 4.66 GB, ya'ni 100M da
 
 ### Broadcast — 4.6 kun
 
-`MESSAGES_PER_SECOND = 25` (`app/services/broadcast/engine.py`) qattiq
+`MESSAGES_PER_SECOND = 25` (`app/modules/broadcast/infrastructure/pipeline/engine.py`) qattiq
 yozilgan, sikl ketma-ket:
 
 - 10M foydalanuvchiga tarqatish = 400 000 s = **111 soat = 4.6 kun**;

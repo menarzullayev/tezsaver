@@ -35,18 +35,21 @@ jobs:
       redis-port: "6399"
       # Off during the rollout (0008.117): tests and the Alembic round trip run on SQLite only.
       # PostgreSQL 18 and MySQL 8.4 (production) are tested in the final phase, before any deploy (0008.120).
+      # db-matrix o'chiq: rollout qarori 0008.117 (egasi, chat); PR lar faqat SQLite da tekshiriladi.
       db-matrix: false
       alembic-roundtrip: true
       alembic-url-var: "DATABASE_URL"
       # 0008.16: PR1 only changes tooling; diff coverage is measured and restored to 80 in PR3.
-      diff-cover-min: 0
+      # Diff coverage 80%: o'zgargan qatorlar kamida 80% testdan o'tishi shart (PR4).
+      diff-cover-min: 80
       coverage-source: "app"
       test-command: "pytest -q"
       env-json: '{"TEST_REDIS_URL": "redis://127.0.0.1:6399/15", "PYTHONNOUSERSITE": "1"}'
       import-linter: true
       # Logging smoke (0008.79): configure_logging() stdout'ga JSON chiqarishini tekshiradi.
       logging-smoke-required: true
-      required-files: false
+      # Tier-A hujjatlar (README, AGENTS, SECURITY, LICENSE, .env.example, .gitignore, .editorconfig).
+      required-files: true
       fluent-check: true
 
   slow-tests:

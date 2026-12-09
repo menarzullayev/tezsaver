@@ -128,7 +128,7 @@ ajratadi. Egasi mavzu yaratishni @BotFather orqali cheklashi mumkin.
 ### Allaqachon bor
 
 **`sendMessageDraft` (9.3/9.5)** — yuklash jarayoni endi shu orqali
-ko'rsatiladi (`app/handlers/download.py`, `ui.progress_draft` bilan
+ko'rsatiladi (`app/modules/download/presentation/handlers.py`, `ui.progress_draft` bilan
 o'chiriladi). Ilgari progress `edit_message_text` bilan yangilanardi: har
 yangilanish chat tarixida qolardi va Telegram tahrir chegarasiga urilardi.
 Draft esa "yozmoqda" pufagida native animatsiya beradi; server uni rad
