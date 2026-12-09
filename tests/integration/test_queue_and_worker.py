@@ -240,7 +240,7 @@ class TestWorkerLifecycle:
         # get_settings va make_bot ni test bootstrap'iga yo'naltiramiz.
         monkeypatch.setattr(worker_module, "get_settings", lambda: bootstrap_settings)
         # Birinchi getMe (heartbeat pulse) tarmoqqa chiqmasin: bot real, faqat get_me soxta.
-        real_make_bot = worker_module.make_bot
+        from app.main import make_bot as real_make_bot
 
         def make_bot_with_fake_get_me(settings: BootstrapSettings) -> Any:
             bot = real_make_bot(settings)
