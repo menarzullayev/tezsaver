@@ -1,5 +1,5 @@
-# sops: shared age recipient for every repository (decision 0008.12). The public key is not secret;
-# the private key lives only on the owner's machines and servers and is never typed or read by agents.
+# sops: one shared age recipient for every repository (decision 0008.12). The public key is not secret.
+# The decryption key stays on the owner's machines and servers; agents never read or type it.
 creation_rules:
-  - path_regex: secrets[/\].*\.sops\.yaml$
+  - path_regex: 'secrets[/\\].*\.sops\.yaml$'
     age: age1pq12pfzycz6kv2xtqa8f087adm2ya7yx3h28xhtfzqvgq9q44na5kp66u9vv7qqy0f7e3scja2gr
