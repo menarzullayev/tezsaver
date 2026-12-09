@@ -6,6 +6,8 @@ sotiladi (ADR-003). P2P — chek surati va admin tasdig'i orqali (ADR-015).
 
 from __future__ import annotations
 
+import html
+
 import structlog
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError
@@ -192,8 +194,8 @@ async def start_p2p_payment(
         await callback.message.answer(
             t(
                 "pay.p2p_instructions",
-                card=card,
-                holder=holder or "—",
+                card=html.escape(card, quote=False),
+                holder=html.escape(holder or "—", quote=False),
                 amount=f"{price.uzs:,}".replace(",", " "),
             ),
             parse_mode="HTML",

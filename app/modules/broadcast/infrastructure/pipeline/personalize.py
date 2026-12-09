@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import re
 from dataclasses import dataclass
 
@@ -26,7 +27,7 @@ def build_context(user: User, limits: LimitStatus | None = None) -> PersonalizeC
     if limits is not None and limits.daily_remaining is not None:
         remaining = str(limits.daily_remaining)
     return PersonalizeContext(
-        name=user.full_name or user.username or "do'st",
+        name=html.escape(user.full_name or user.username or "do'st", quote=False),
         remaining=remaining,
         language=user.language or "uz",
         username=f"@{user.username}" if user.username else "",
