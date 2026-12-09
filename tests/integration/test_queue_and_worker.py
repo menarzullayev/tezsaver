@@ -16,8 +16,8 @@ from redis.asyncio import Redis
 
 from app.config.settings import BootstrapSettings
 from app.core.container import QUEUE_NAME, Container
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.queue_service import QueueService
-from app.services.settings_service import SettingsService
 from app.services.url_parser import parse
 from app.worker import download_task
 from tests.conftest import TEST_REDIS_URL
@@ -222,7 +222,7 @@ class TestWorkerSettings:
 
     def test_job_timeout_exceeds_download_timeout(self) -> None:
         """Worker vazifani xizmatning o'z chegarasidan oldin uzmasligi kerak."""
-        from app.config.registry import get_spec
+        from app.modules.settings.domain.registry import get_spec
         from app.worker import WorkerSettings
 
         assert WorkerSettings.job_timeout > get_spec("limits.job_timeout_seconds").default

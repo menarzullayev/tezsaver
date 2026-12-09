@@ -15,13 +15,13 @@ from aiogram import Bot
 
 from app.i18n.catalog import CATALOG
 from app.i18n.translator import Translator
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.bot_profile_service import (
     ADMIN_COMMANDS,
     BOT_DISPLAY_NAME,
     USER_COMMANDS,
     BotProfileService,
 )
-from app.services.settings_service import SettingsService
 from tests.support.telegram_server import TelegramState
 
 pytestmark = pytest.mark.integration

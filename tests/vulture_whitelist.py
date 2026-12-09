@@ -16,7 +16,7 @@ o'lik narsani ochdi — eskirgan `audience_for_campaign` va hech qachon
 ulanmagan `SubscriptionRequiredError`.
 """
 
-requires_restart  # unused variable (app/config/registry.py:53)
+requires_restart  # unused variable (app/modules/settings/domain/registry.py:53)
 model_config  # unused variable (app/config/settings.py:46)
 DB_SYNC_URL  # unused variable (app/config/settings.py:86)
 _._require_real_token  # unused method (app/config/settings.py:130)
@@ -76,9 +76,9 @@ _.reviewed_by  # unused attribute (app/services/payment_service.py:318)
 _.reviewed_at  # unused attribute (app/services/payment_service.py:319)
 _.by_external_id  # unused method (app/services/payment_service.py:379)
 _.purge_old_receipts  # unused method (app/services/payment_service.py:386)
-_.all_effective  # unused method (app/services/settings_service.py:84)
-_.reset_all  # unused method (app/services/settings_service.py:140)
-_.registry  # unused method (app/services/settings_service.py:228)
+_.all_effective  # unused method (app/modules/settings/infrastructure/service.py:84)
+_.reset_all  # unused method (app/modules/settings/infrastructure/service.py:140)
+_.registry  # unused method (app/modules/settings/infrastructure/service.py:228)
 strip_tracking  # unused function (app/services/url_parser.py:278)
 _.expire_stale  # unused method (app/services/user_service.py:184)
 instance  # unused variable (app/worker.py:170)

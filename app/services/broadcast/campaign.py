@@ -24,12 +24,12 @@ from app.models.broadcast import (
     RecurringKind,
 )
 from app.models.user import User
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.broadcast.segment import (
     Segment,
     audience_count,
     audience_page,
 )
-from app.services.settings_service import SettingsService
 
 #: Bitta tranzaksiyada o'chiriladigan qator soni (texnik parametr).
 _PURGE_BATCH = 10_000

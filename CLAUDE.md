@@ -10,7 +10,7 @@ yt-dlp[curl-cffi] + FFmpeg, pydantic-settings, loguru.
 ## Eng muhim tamoyil: sozlamalar kodda emas
 
 `.env` da **faqat** bazaga va Redis'ga yetib borish uchun kerak bo'lgan 17 ta
-qiymat bor. Qolgan **91 ta** tunable qiymat `app/config/registry.py` da
+qiymat bor. Qolgan **91 ta** tunable qiymat `app/modules/settings/domain/registry.py` da
 e'lon qilinadi, `settings` jadvalida saqlanadi va admin panel orqali ish
 vaqtida o'zgartiriladi — botni qayta ishga tushirmasdan.
 
@@ -105,7 +105,7 @@ boshiga chiqadi (tanlov emas, tartib — `_order_languages`).
 Yuqoridagi raqamlar eskiradi. Ishonishdan oldin qayta sanang:
 
 ```bash
-python -c "from app.config.registry import REGISTRY; print(len(REGISTRY))"   # sozlamalar
+python -c "from app.modules.settings.domain.registry import REGISTRY; print(len(REGISTRY))"   # sozlamalar
 python -c "from app.i18n.catalog import CATALOG; print(len(CATALOG['uz']))"  # i18n kalitlari
 pytest -q --collect-only | tail -1                                           # testlar
 ```

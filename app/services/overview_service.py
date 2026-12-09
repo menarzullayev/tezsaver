@@ -22,7 +22,7 @@ from app.models.payment import Payment, PaymentProvider, PaymentStatus
 from app.models.sponsor import Placement, PlacementStatus
 from app.models.stats import StatsSnapshot
 from app.models.user import User
-from app.services.settings_service import SettingsService
+from app.modules.settings.infrastructure.service import SettingsService
 
 logger = structlog.get_logger(__name__)
 

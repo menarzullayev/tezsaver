@@ -25,6 +25,7 @@ from app.core.errors import (
     MediaNotFoundError,
     PlatformRateLimitError,
 )
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.extractor import (
     Extractor,
     _avatar_url,
@@ -33,7 +34,6 @@ from app.services.extractor import (
     _instagram_search_id,
     _instagram_user_id,
 )
-from app.services.settings_service import SettingsService
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 

@@ -18,7 +18,7 @@ from typing import Any
 import structlog
 
 from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
-from app.services.settings_service import SettingsService
+from app.modules.settings.infrastructure.service import SettingsService
 
 logger = structlog.get_logger(__name__)
 

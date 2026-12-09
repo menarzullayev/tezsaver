@@ -17,8 +17,8 @@ from app.models.payment import Payment, PaymentProvider, PaymentPurpose, Payment
 from app.models.sponsor import Placement, PlacementStatus, Sponsor, SponsorChannel
 from app.models.stats import StatsSnapshot
 from app.models.user import User
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.overview_service import OverviewService
-from app.services.settings_service import SettingsService
 
 pytestmark = pytest.mark.integration
 

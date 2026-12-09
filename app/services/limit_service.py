@@ -21,7 +21,7 @@ from app.core.errors import (
     DailyLimitReachedError,
     RateLimitedError,
 )
-from app.services.settings_service import SettingsService
+from app.modules.settings.infrastructure.service import SettingsService
 
 _DAILY_KEY = "limit:daily:{user_id}:{day}"
 #: Guruh hisoblagichi — shaxsiydan alohida, chunki bir odam bir necha

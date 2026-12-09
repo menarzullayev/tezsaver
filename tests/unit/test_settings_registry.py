@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.config.registry import (
+from app.core.errors import SettingNotRegisteredError, SettingValidationError
+from app.modules.settings.domain.registry import (
     CATEGORIES,
     LANGUAGE_CHOICES,
     PLATFORM_CHOICES,
@@ -18,7 +19,6 @@ from app.config.registry import (
     get_spec,
     specs_by_category,
 )
-from app.core.errors import SettingNotRegisteredError, SettingValidationError
 
 pytestmark = pytest.mark.unit
 

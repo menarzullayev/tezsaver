@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.user import Subscription, SubscriptionStatus, User
-from app.services.settings_service import SettingsService
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.user_service import UserService
 
 pytestmark = pytest.mark.integration

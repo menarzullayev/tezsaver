@@ -19,7 +19,6 @@ from app.models.broadcast import (
 )
 from app.models.media import Download, DownloadStatus, MediaCache
 from app.models.payment import Payment, PaymentProvider, PaymentPurpose, PaymentStatus
-from app.models.setting import Setting
 from app.models.sponsor import (
     Placement,
     PlacementStatus,
@@ -29,6 +28,7 @@ from app.models.sponsor import (
 )
 from app.models.stats import StatsSnapshot
 from app.models.user import Subscription, SubscriptionStatus, User
+from app.modules.settings.infrastructure.model import Setting
 
 __all__ = [
     "Base",

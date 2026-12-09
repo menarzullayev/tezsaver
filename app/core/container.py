@@ -18,6 +18,7 @@ from app.config.settings import BootstrapSettings
 from app.core.db import make_engine, make_session_factory
 from app.core.redis import make_redis
 from app.i18n.translator import Translator
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.broadcast_service import BroadcastService
 from app.services.cache_service import CacheService
 from app.services.download_service import DownloadService
@@ -28,7 +29,6 @@ from app.services.overview_service import OverviewService
 from app.services.paid_media_service import PaidMediaService
 from app.services.payment_service import PaymentService
 from app.services.queue_service import QueueService
-from app.services.settings_service import SettingsService
 from app.services.sponsor_service import SponsorService
 from app.services.telegram_membership import BotMembershipChecker
 from app.services.user_service import UserService

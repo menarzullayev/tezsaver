@@ -13,10 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.payment import Payment, PaymentPurpose, PaymentStatus
 from app.models.user import User
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.cache_service import CacheService
 from app.services.paid_media_service import PaidMediaService
 from app.services.payment_service import PaymentService
-from app.services.settings_service import SettingsService
 
 pytestmark = pytest.mark.integration
 

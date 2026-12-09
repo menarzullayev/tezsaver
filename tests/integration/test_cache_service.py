@@ -11,8 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.media import MediaCache
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.cache_service import CacheService
-from app.services.settings_service import SettingsService
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 

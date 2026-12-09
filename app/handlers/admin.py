@@ -2,7 +2,7 @@
 
 Reyestrdagi **har bir** sozlama shu yerdan ko'riladi va o'zgartiriladi.
 Panel qo'lda yozilgan ro'yxatga tayanmaydi: toifalar va maydonlar
-`app.config.registry` dan olinadi, shuning uchun yangi sozlama qo'shilganda
+`app.modules.settings.domain.registry` dan olinadi, shuning uchun yangi sozlama qo'shilganda
 panelga tegish shart emas.
 """
 
@@ -20,11 +20,16 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from app.config.registry import CATEGORIES, SettingSpec, get_spec, specs_by_category
 from app.config.settings import setup_logging
 from app.core.container import Container
 from app.core.errors import SettingValidationError
 from app.i18n.translator import BoundTranslator
+from app.modules.settings.domain.registry import (
+    CATEGORIES,
+    SettingSpec,
+    get_spec,
+    specs_by_category,
+)
 
 logger = structlog.get_logger(__name__)
 

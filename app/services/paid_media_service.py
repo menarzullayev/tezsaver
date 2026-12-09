@@ -12,7 +12,7 @@ fayl uchun nolga teng, yangi fayl uchun esa yuklash xarajati.
 
 from __future__ import annotations
 
-from app.services.settings_service import SettingsService
+from app.modules.settings.infrastructure.service import SettingsService
 
 __all__ = ["PaidMediaService"]
 

@@ -43,6 +43,7 @@ jobs:
       coverage-source: "app"
       test-command: "pytest -q"
       env-json: '{"TEST_REDIS_URL": "redis://127.0.0.1:6399/15", "PYTHONNOUSERSITE": "1"}'
+      import-linter: true
       required-files: false
       fluent-check: false
 

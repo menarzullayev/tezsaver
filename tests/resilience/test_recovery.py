@@ -10,9 +10,9 @@ import pytest
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.gate_service import GateService
 from app.services.limit_service import LimitService
-from app.services.settings_service import SettingsService
 from tests.support.factories import create_placement
 from tests.support.telegram_server import TelegramState
 
@@ -83,7 +83,7 @@ class TestSettingsRecovery:
         session_factory: async_sessionmaker[AsyncSession],
     ) -> None:
         """Buzuq qiymat tuzatilgach, xizmat yangi qiymatni olishi kerak."""
-        from app.models.setting import Setting
+        from app.modules.settings.infrastructure.model import Setting
 
         async with session_factory() as session:
             session.add(Setting(key="gate.slots", value="buzuq"))
@@ -100,7 +100,7 @@ class TestSettingsRecovery:
         session_factory: async_sessionmaker[AsyncSession],
     ) -> None:
         """Baza tashqaridan o'zgartirilsa, `refresh()` uni ko'rishi kerak."""
-        from app.models.setting import Setting
+        from app.modules.settings.infrastructure.model import Setting
 
         assert await settings_service.get("gate.slots") == 3
         async with session_factory() as session:

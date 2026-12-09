@@ -24,8 +24,8 @@ from app.models.sponsor import (
     SubEvent,
 )
 from app.models.user import User
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.gate_service import GateService
-from app.services.settings_service import SettingsService
 from app.services.sponsor_service import SponsorService
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.telegram_server import TelegramState

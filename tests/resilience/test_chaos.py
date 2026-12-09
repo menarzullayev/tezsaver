@@ -15,9 +15,9 @@ from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.cache_service import CacheService
 from app.services.limit_service import LimitService
-from app.services.settings_service import SettingsService
 from tests.conftest import wait_for
 
 pytestmark = [pytest.mark.chaos, pytest.mark.requires_redis]
@@ -162,7 +162,7 @@ class TestPartialFailures:
         session_factory: async_sessionmaker[AsyncSession],
     ) -> None:
         """Bitta buzuq qator butun sozlamalar tizimini yiqitmasligi kerak."""
-        from app.models.setting import Setting
+        from app.modules.settings.infrastructure.model import Setting
 
         async with session_factory() as session:
             session.add(Setting(key="gate.slots", value="buzuq"))
@@ -179,7 +179,7 @@ class TestPartialFailures:
         session_factory: async_sessionmaker[AsyncSession],
     ) -> None:
         """Reyestrdan olib tashlangan eski kalit xatolik bermasligi kerak."""
-        from app.models.setting import Setting
+        from app.modules.settings.infrastructure.model import Setting
 
         async with session_factory() as session:
             session.add(Setting(key="eski.olib_tashlangan", value="1"))

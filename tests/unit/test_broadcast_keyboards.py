@@ -19,7 +19,7 @@ from app.keyboards.broadcast import (
     segment_picker,
 )
 from app.models.broadcast import BroadcastCampaign, BroadcastDraft, CampaignStatus
-from app.services.settings_service import SettingsService
+from app.modules.settings.infrastructure.service import SettingsService
 
 pytestmark = pytest.mark.unit
 

@@ -18,9 +18,9 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 
 from app.core.errors import MediaTooLargeError
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.extractor import Extractor, _image_url, _instagram_ies
 from app.services.media_tools import ffmpeg_path, probe_dimensions, to_jpeg
-from app.services.settings_service import SettingsService
 
 pytestmark = [pytest.mark.unit, pytest.mark.integration]
 

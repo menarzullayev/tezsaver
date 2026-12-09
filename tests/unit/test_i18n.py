@@ -10,12 +10,12 @@ from typing import ClassVar
 import pytest
 import structlog
 
-from app.config.registry import get_spec
 from app.handlers.download import _quoted_caption, _titled_caption
 from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
 from app.i18n.custom_emoji import decorate
 from app.i18n.translator import BoundTranslator, Translator
-from app.services.settings_service import SettingsService
+from app.modules.settings.domain.registry import get_spec
+from app.modules.settings.infrastructure.service import SettingsService
 
 pytestmark = pytest.mark.unit
 

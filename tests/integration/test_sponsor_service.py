@@ -8,8 +8,8 @@ import pytest
 
 from app.core.errors import TezSaverError
 from app.models.sponsor import PlacementStatus
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.gate_service import GateService
-from app.services.settings_service import SettingsService
 from app.services.sponsor_service import (
     SlotOutOfRangeError,
     SlotTakenError,

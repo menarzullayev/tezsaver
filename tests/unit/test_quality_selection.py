@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.extractor import (
     QUALITY_FORMATS,
     QUALITY_SORT,
@@ -20,7 +21,6 @@ from app.services.extractor import (
     available_qualities,
     estimate_quality_sizes,
 )
-from app.services.settings_service import SettingsService
 
 pytestmark = pytest.mark.unit
 

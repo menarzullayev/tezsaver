@@ -21,7 +21,7 @@ from app.core.db import session_scope
 from app.core.errors import PaymentError
 from app.models.payment import Payment, PaymentProvider, PaymentPurpose, PaymentStatus
 from app.models.user import User
-from app.services.settings_service import SettingsService
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.user_service import UserService
 
 logger = structlog.get_logger(__name__)

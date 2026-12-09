@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.extractor import Extractor
-from app.services.settings_service import SettingsService
 
 pytestmark = [pytest.mark.unit, pytest.mark.integration]
 

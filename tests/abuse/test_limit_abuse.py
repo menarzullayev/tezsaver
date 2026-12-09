@@ -12,8 +12,8 @@ import asyncio
 import pytest
 
 from app.core.errors import ConcurrencyLimitError, DailyLimitReachedError, RateLimitedError
+from app.modules.settings.infrastructure.service import SettingsService
 from app.services.limit_service import LimitService
-from app.services.settings_service import SettingsService
 
 pytestmark = [pytest.mark.abuse, pytest.mark.requires_redis]
 
