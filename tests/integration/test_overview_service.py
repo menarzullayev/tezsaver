@@ -12,8 +12,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models.media import Download, DownloadStatus
 from app.models.stats import StatsSnapshot
+from app.modules.download.infrastructure.model import Download, DownloadStatus
 from app.modules.payments.infrastructure.model import (
     Payment,
     PaymentProvider,

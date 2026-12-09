@@ -23,8 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app import maintenance
 from app.config.settings import BootstrapSettings, ConfigurationError
 from app.core.db import create_all, make_engine, make_session_factory
-from app.models.media import MediaCache
 from app.models.stats import StatsSnapshot
+from app.modules.download.infrastructure.model import MediaCache
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.service import UserService
 from app.services.cache_service import CacheService

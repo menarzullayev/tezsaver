@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.time_range import extract
+from app.modules.download.infrastructure.time_range import extract
 
 pytestmark = pytest.mark.unit
 

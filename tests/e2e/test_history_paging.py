@@ -12,7 +12,7 @@ import pytest
 from aiogram import Bot, Dispatcher
 
 from app.core.container import Container
-from app.models.media import Download, DownloadStatus
+from app.modules.download.infrastructure.model import Download, DownloadStatus
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_callback, make_message
 

@@ -10,7 +10,7 @@ from typing import Any, TypeVar
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.media import Download, DownloadStatus
+from app.modules.download.infrastructure.model import Download, DownloadStatus
 from app.modules.users.infrastructure.model import Subscription, SubscriptionStatus, User
 
 #: `apply` kiruvchi tanlov turini o'zgartirmasdan qaytaradi.

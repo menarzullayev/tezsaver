@@ -35,7 +35,9 @@ from app.core.errors import (
     UnsupportedUrlError,
 )
 from app.models import Base
-from app.models.media import Download
+from app.modules.download.infrastructure.download_service import DownloadService
+from app.modules.download.infrastructure.model import Download
+from app.modules.download.infrastructure.url_parser import parse
 from app.modules.limits.infrastructure.service import _CONCURRENT_KEY as USER_CONCURRENT_KEY
 from app.modules.limits.infrastructure.service import (
     _GLOBAL_CONCURRENT_KEY as GLOBAL_CONCURRENT_KEY,
@@ -45,8 +47,6 @@ from app.modules.settings.domain.registry import get_spec
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.model import User
 from app.modules.users.infrastructure.service import UserService
-from app.services.download_service import DownloadService
-from app.services.url_parser import parse
 from tests.conftest import BOOTSTRAP_ADMIN_ID, subprocess_env
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_callback, make_message
@@ -148,7 +148,7 @@ class TestYtdlpOutputTemplate:
     async def test_template_contains_no_field_info(
         self, settings_service: SettingsService, tmp_path: Path
     ) -> None:
-        from app.services.extractor import Extractor
+        from app.modules.download.infrastructure.extractor import Extractor
 
         extractor = Extractor(settings_service, tmp_path)
         options = await extractor.build_options(platform="youtube", quality="720p")
@@ -164,7 +164,7 @@ class TestAudioPostprocessor:
     async def test_video_download_keeps_video(
         self, settings_service: SettingsService, tmp_path: Path
     ) -> None:
-        from app.services.extractor import Extractor
+        from app.modules.download.infrastructure.extractor import Extractor
 
         options = await Extractor(settings_service, tmp_path).build_options(
             platform="youtube", quality="720p"
@@ -295,7 +295,8 @@ class TestRouterReuse:
     """Modul darajasidagi `Router` ikkinchi `Dispatcher` ga ulanmas edi."""
 
     def test_each_call_returns_a_fresh_router(self) -> None:
-        from app.handlers import admin, common, download, user_settings
+        from app.handlers import admin, common, user_settings
+        from app.modules.download.presentation import handlers as download
 
         for module in (admin, common, download, user_settings):
             first = module.build_router()
@@ -334,7 +335,11 @@ class TestTrimAccuracy:
         assert get_spec("downloader.trim_accurate").default is True
 
     async def test_accurate_trim_matches_request(self, sample_video: Path, tmp_path: Path) -> None:
-        from app.services.media_tools import TrimRequest, probe_duration, trim
+        from app.modules.download.infrastructure.media_tools import (
+            TrimRequest,
+            probe_duration,
+            trim,
+        )
 
         result = await trim(
             TrimRequest(sample_video, tmp_path / "out.mp4", 2.0, 6.0), accurate=True

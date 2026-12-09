@@ -25,8 +25,7 @@ from app.core.errors import (
     MediaNotFoundError,
     PlatformRateLimitError,
 )
-from app.modules.settings.infrastructure.service import SettingsService
-from app.services.extractor import (
+from app.modules.download.infrastructure.extractor import (
     Extractor,
     _avatar_url,
     _avatar_width,
@@ -34,6 +33,7 @@ from app.services.extractor import (
     _instagram_search_id,
     _instagram_user_id,
 )
+from app.modules.settings.infrastructure.service import SettingsService
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 
@@ -307,7 +307,7 @@ class TestHdAvatarUser:
     async def test_narrow_picture_is_upgraded_from_user_info(
         self, extractor: Extractor, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        import app.services.extractor as extmod
+        import app.modules.download.infrastructure.extractor as extmod
 
         async def info(request: web.Request) -> web.Response:
             return web.json_response(
@@ -344,7 +344,7 @@ class TestHdAvatarUser:
     async def test_failed_upgrade_keeps_the_small_picture(
         self, extractor: Extractor, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        import app.services.extractor as extmod
+        import app.modules.download.infrastructure.extractor as extmod
 
         async def missing(_: web.Request) -> web.Response:
             return web.json_response({"status": "fail"}, status=404)
@@ -379,7 +379,7 @@ class TestIgAvatarUser:
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        import app.services.extractor as extmod
+        import app.modules.download.infrastructure.extractor as extmod
 
         await _burner(settings_service, tmp_path, "BURNER")
         seen: list[str] = []
@@ -445,7 +445,7 @@ class TestIgAvatarUser:
     async def test_without_cookies_the_rate_limit_stands(
         self, extractor: Extractor, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        import app.services.extractor as extmod
+        import app.modules.download.infrastructure.extractor as extmod
 
         seen: list[str] = []
 
@@ -486,7 +486,7 @@ class TestIgAvatarUser:
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        import app.services.extractor as extmod
+        import app.modules.download.infrastructure.extractor as extmod
 
         await _burner(settings_service, tmp_path, "BURNER")
 

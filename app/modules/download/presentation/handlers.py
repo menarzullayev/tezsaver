@@ -54,15 +54,22 @@ from app.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
 from app.i18n.custom_emoji import decorate
 from app.i18n.translator import BoundTranslator
 from app.keyboards.common import gate_keyboard, quality_keyboard
+from app.modules.download.infrastructure import time_range, url_parser
+from app.modules.download.infrastructure.download_service import (
+    DownloadBatch,
+    DownloadResult,
+    Outcome,
+)
+from app.modules.download.infrastructure.extractor import (
+    available_qualities,
+    estimate_quality_sizes,
+)
+from app.modules.download.infrastructure.time_range import TimeRange
+from app.modules.download.infrastructure.url_parser import ParsedUrl
 from app.modules.settings.domain.registry import PLATFORM_LABELS
 from app.modules.users.infrastructure.model import User
-from app.services import time_range, url_parser
-from app.services.download_service import DownloadBatch, DownloadResult, Outcome
-from app.services.extractor import available_qualities, estimate_quality_sizes
 from app.services.pending_store import PendingRequest, PendingStore
 from app.services.start_screen import platform_labels
-from app.services.time_range import TimeRange
-from app.services.url_parser import ParsedUrl
 from app.utils.media_metadata import format_caption_meta, quote_text, truncate_description
 
 logger = structlog.get_logger(__name__)

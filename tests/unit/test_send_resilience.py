@@ -14,7 +14,7 @@ import pytest
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import SendVideo
 
-from app.handlers.download import _send_with_effect
+from app.modules.download.presentation.handlers import _send_with_effect
 
 pytestmark = pytest.mark.unit
 

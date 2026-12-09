@@ -41,9 +41,14 @@ from app.core.errors import (
     NoDiskSpaceError,
     PlatformRateLimitError,
 )
+from app.modules.download.infrastructure.media_tools import (
+    MediaToolError,
+    make_compatible,
+    probe_dimensions,
+    to_jpeg,
+)
+from app.modules.download.infrastructure.url_parser import instagram_profile
 from app.modules.settings.infrastructure.service import SettingsService
-from app.services.media_tools import MediaToolError, make_compatible, probe_dimensions, to_jpeg
-from app.services.url_parser import instagram_profile
 
 logger = structlog.get_logger(__name__)
 

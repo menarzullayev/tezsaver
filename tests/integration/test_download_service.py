@@ -19,14 +19,18 @@ from app.core.errors import (
     RateLimitedError,
     UnsupportedUrlError,
 )
-from app.models.media import Download, DownloadStatus
+from app.modules.download.infrastructure.download_service import (
+    DownloadService,
+    Outcome,
+    _error_detail,
+)
+from app.modules.download.infrastructure.extractor import Extractor
+from app.modules.download.infrastructure.model import Download, DownloadStatus
+from app.modules.download.infrastructure.url_parser import parse
 from app.modules.limits.infrastructure.service import LimitService
 from app.modules.settings.domain.registry import REGISTRY
 from app.modules.settings.infrastructure.service import SettingsService
 from app.services.cache_service import CacheService
-from app.services.download_service import DownloadService, Outcome, _error_detail
-from app.services.extractor import Extractor
-from app.services.url_parser import parse
 from tests.support.factories import create_placement, create_user
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
@@ -302,8 +306,8 @@ class TestHistory:
         Takrorlar yig'ilib ketgani uchun sahifa hech qachon to'lmaydi;
         chegarasiz ikkilantirish butun tarixni xotiraga tortardi.
         """
-        from app.models.media import Download, DownloadStatus
-        from app.services.download_service import _HISTORY_MAX_FETCH
+        from app.modules.download.infrastructure.download_service import _HISTORY_MAX_FETCH
+        from app.modules.download.infrastructure.model import Download, DownloadStatus
 
         user = await create_user(session_factory, tg_id=TG_ID + 700)
         async with session_factory() as session:

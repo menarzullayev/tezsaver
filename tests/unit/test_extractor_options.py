@@ -14,14 +14,14 @@ import pytest
 
 from app.core.container import Container
 from app.core.errors import NoDiskSpaceError
-from app.modules.settings.infrastructure.service import SettingsService
-from app.services.extractor import (
+from app.modules.download.infrastructure.extractor import (
     QUALITY_FORMATS,
     QUALITY_SORT,
     DownloadedFile,
     Extractor,
     MediaInfo,
 )
+from app.modules.settings.infrastructure.service import SettingsService
 
 pytestmark = [pytest.mark.unit, pytest.mark.integration]
 
@@ -172,7 +172,7 @@ class TestQualitySizeEstimation:
 
     @staticmethod
     def _info() -> MediaInfo:
-        from app.services.extractor import MediaFormat, MediaInfo
+        from app.modules.download.infrastructure.extractor import MediaFormat, MediaInfo
 
         return MediaInfo(
             media_id="x",
@@ -191,7 +191,7 @@ class TestQualitySizeEstimation:
         )
 
     def test_video_size_includes_audio(self) -> None:
-        from app.services.extractor import estimate_quality_sizes
+        from app.modules.download.infrastructure.extractor import estimate_quality_sizes
 
         sizes = estimate_quality_sizes(self._info(), ["720p"])
         # 19.8 MB video + 3.4 MB audio ≈ 22.1 MB
@@ -199,14 +199,18 @@ class TestQualitySizeEstimation:
         assert "MB" in sizes["720p"]
 
     def test_audio_size_is_reported(self) -> None:
-        from app.services.extractor import estimate_quality_sizes
+        from app.modules.download.infrastructure.extractor import estimate_quality_sizes
 
         sizes = estimate_quality_sizes(self._info(), ["audio"])
         assert sizes["audio"] == "3.2 MB"
 
     def test_missing_size_is_omitted(self) -> None:
         """Hajmi noma'lum format tugmada hajmsiz qolishi kerak."""
-        from app.services.extractor import MediaFormat, MediaInfo, estimate_quality_sizes
+        from app.modules.download.infrastructure.extractor import (
+            MediaFormat,
+            MediaInfo,
+            estimate_quality_sizes,
+        )
 
         info = MediaInfo(
             media_id="x",
@@ -221,7 +225,11 @@ class TestQualitySizeEstimation:
         assert estimate_quality_sizes(info, ["720p", "1080p"]) == {}
 
     def test_large_size_uses_gigabytes(self) -> None:
-        from app.services.extractor import MediaFormat, MediaInfo, estimate_quality_sizes
+        from app.modules.download.infrastructure.extractor import (
+            MediaFormat,
+            MediaInfo,
+            estimate_quality_sizes,
+        )
 
         info = MediaInfo(
             media_id="x",
@@ -237,7 +245,7 @@ class TestQualitySizeEstimation:
         assert "GB" in result["2160p"]
 
     def test_empty_formats_yield_empty(self) -> None:
-        from app.services.extractor import MediaInfo, estimate_quality_sizes
+        from app.modules.download.infrastructure.extractor import MediaInfo, estimate_quality_sizes
 
         info = MediaInfo(
             media_id="x",
@@ -309,7 +317,7 @@ class TestSizeMatchesWhatYtDlpPicks:
     @staticmethod
     def _info() -> MediaInfo:
         """Bir balandlikda ikki kodek: katta H.264, keyin kichik VP9."""
-        from app.services.extractor import MediaFormat, MediaInfo
+        from app.modules.download.infrastructure.extractor import MediaFormat, MediaInfo
 
         return MediaInfo(
             media_id="x",
@@ -328,21 +336,25 @@ class TestSizeMatchesWhatYtDlpPicks:
         )
 
     def test_picks_last_format_not_largest(self) -> None:
-        from app.services.extractor import estimate_quality_sizes
+        from app.modules.download.infrastructure.extractor import estimate_quality_sizes
 
         sizes = estimate_quality_sizes(self._info(), ["1080p"])
         # 30 MB video + 3 MB audio = 33 MB; "max" mantiqi 95 MB berardi.
         assert sizes["1080p"] == "31.5 MB"
 
     def test_audio_also_uses_last_not_largest(self) -> None:
-        from app.services.extractor import estimate_quality_sizes
+        from app.modules.download.infrastructure.extractor import estimate_quality_sizes
 
         sizes = estimate_quality_sizes(self._info(), ["audio"])
         assert sizes["audio"] == "2.9 MB"
 
     def test_single_format_per_height_is_unchanged(self) -> None:
         """Bitta format bo'lsa eski va yangi mantiq bir xil natija beradi."""
-        from app.services.extractor import MediaFormat, MediaInfo, estimate_quality_sizes
+        from app.modules.download.infrastructure.extractor import (
+            MediaFormat,
+            MediaInfo,
+            estimate_quality_sizes,
+        )
 
         info = MediaInfo(
             media_id="x",
@@ -571,7 +583,7 @@ class TestAvailableQualities:
 
     @staticmethod
     def _info(heights: list[int], *, with_audio: bool = True) -> MediaInfo:
-        from app.services.extractor import MediaFormat, MediaInfo
+        from app.modules.download.infrastructure.extractor import MediaFormat, MediaInfo
 
         formats = [MediaFormat(f"v{h}", f"{h}p", "mp4", 1_000_000, h, False) for h in heights]
         if with_audio:
@@ -588,20 +600,20 @@ class TestAvailableQualities:
         )
 
     def test_taller_qualities_are_dropped(self) -> None:
-        from app.services.extractor import available_qualities
+        from app.modules.download.infrastructure.extractor import available_qualities
 
         got = available_qualities(self._info([360, 480]), self.OFFERED)
         assert got == ["360p", "480p", "audio"]
 
     def test_all_kept_when_source_is_tall(self) -> None:
-        from app.services.extractor import available_qualities
+        from app.modules.download.infrastructure.extractor import available_qualities
 
         got = available_qualities(self._info([360, 720, 1080]), self.OFFERED)
         assert got == self.OFFERED
 
     def test_source_below_every_offer_keeps_the_smallest(self) -> None:
         """240p manba: 360p ham baland, lekin bitta video varianti qolishi kerak."""
-        from app.services.extractor import available_qualities
+        from app.modules.download.infrastructure.extractor import available_qualities
 
         got = available_qualities(self._info([240]), self.OFFERED)
         assert got[0] == "360p"
@@ -609,12 +621,12 @@ class TestAvailableQualities:
 
     def test_no_format_metadata_means_no_choice(self) -> None:
         """Facebook/karusel naqshi: balandlik yo'q → tanlov ham yo'q."""
-        from app.services.extractor import available_qualities
+        from app.modules.download.infrastructure.extractor import available_qualities
 
         assert available_qualities(self._info([]), self.OFFERED) == []
 
     def test_audio_survives_when_video_exists(self) -> None:
-        from app.services.extractor import available_qualities
+        from app.modules.download.infrastructure.extractor import available_qualities
 
         assert "audio" in available_qualities(self._info([720]), self.OFFERED)
 

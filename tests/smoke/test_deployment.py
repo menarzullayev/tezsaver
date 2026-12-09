@@ -15,13 +15,13 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.redis import ping
-from app.modules.settings.domain.registry import PLATFORM_CHOICES, REGISTRY
-from app.modules.settings.infrastructure.service import SettingsService
-from app.services.extractor import (
+from app.modules.download.infrastructure.extractor import (
     IMPERSONATE_PLATFORMS,
     QUALITY_FORMATS,
     available_impersonate_targets,
 )
+from app.modules.settings.domain.registry import PLATFORM_CHOICES, REGISTRY
+from app.modules.settings.infrastructure.service import SettingsService
 from tests.support.telegram_server import TelegramState
 
 pytestmark = pytest.mark.smoke
@@ -41,7 +41,7 @@ class TestImports:
             "app.core.redis",
             "app.handlers.admin",
             "app.handlers.common",
-            "app.handlers.download",
+            "app.modules.download.presentation.handlers",
             "app.handlers.user_settings",
             "app.i18n.catalog",
             "app.i18n.translator",
@@ -50,17 +50,17 @@ class TestImports:
             "app.middlewares.context",
             "app.models",
             "app.services.cache_service",
-            "app.services.download_service",
-            "app.services.extractor",
+            "app.modules.download.infrastructure.download_service",
+            "app.modules.download.infrastructure.extractor",
             "app.modules.sponsors.infrastructure.gate_service",
             "app.modules.limits.infrastructure.service",
-            "app.services.media_tools",
+            "app.modules.download.infrastructure.media_tools",
             "app.services.pending_store",
             "app.modules.settings.infrastructure.service",
             "app.modules.sponsors.infrastructure.telegram_membership",
-            "app.services.url_parser",
+            "app.modules.download.infrastructure.url_parser",
             "app.modules.payments.infrastructure.payment_service",
-            "app.services.queue_service",
+            "app.modules.download.infrastructure.queue_service",
             "app.modules.users.infrastructure.service",
             "app.worker",
         ],
@@ -97,7 +97,7 @@ class TestExtractorReadiness:
 
     def test_every_promised_platform_has_a_rule(self) -> None:
         """ADR-020: yettita platforma va'da qilingan, hammasi tanilishi kerak."""
-        from app.services.url_parser import _RULES
+        from app.modules.download.infrastructure.url_parser import _RULES
 
         covered = {platform for platform, _, _ in _RULES}
         assert set(PLATFORM_CHOICES) <= covered

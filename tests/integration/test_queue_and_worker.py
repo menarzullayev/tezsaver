@@ -16,9 +16,9 @@ from redis.asyncio import Redis
 
 from app.config.settings import BootstrapSettings
 from app.core.container import QUEUE_NAME, Container
+from app.modules.download.infrastructure.queue_service import QueueService
+from app.modules.download.infrastructure.url_parser import parse
 from app.modules.settings.infrastructure.service import SettingsService
-from app.services.queue_service import QueueService
-from app.services.url_parser import parse
 from app.worker import download_task
 from tests.conftest import TEST_REDIS_URL
 from tests.support.factories import create_user

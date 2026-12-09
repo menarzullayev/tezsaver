@@ -27,7 +27,7 @@ from app.core.errors import (
     UnsupportedUrlError,
 )
 from app.i18n.catalog import CATALOG
-from app.services.extractor import _classify
+from app.modules.download.infrastructure.extractor import _classify
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message
 

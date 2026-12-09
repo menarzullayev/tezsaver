@@ -15,7 +15,7 @@ Ishga tushirish:
 from __future__ import annotations
 
 from app.core.errors import UnsupportedUrlError
-from app.services.url_parser import parse
+from app.modules.download.infrastructure.url_parser import parse
 
 # Har toifa: (nom, [payloadlar]).
 SAMPLES: dict[str, list[str]] = {
