@@ -11,9 +11,9 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models.sponsor import PlacementStatus, SubEvent
 from app.modules.settings.infrastructure.service import SettingsService
-from app.services.gate_service import GateService
+from app.modules.sponsors.infrastructure.gate_service import GateService
+from app.modules.sponsors.infrastructure.model import PlacementStatus, SubEvent
 from tests.support.factories import create_placement, create_user
 from tests.support.telegram_server import TelegramState
 

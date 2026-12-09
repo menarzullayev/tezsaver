@@ -37,7 +37,7 @@ def _handler_source() -> str:
 
 
 def _class_methods(class_name: str) -> set[str]:
-    for path in (APP / "services").glob("*.py"):
+    for path in [*(APP / "services").glob("*.py"), *(APP / "modules").rglob("*.py")]:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.ClassDef) and node.name == class_name:

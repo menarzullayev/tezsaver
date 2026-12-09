@@ -11,7 +11,7 @@ import pytest
 from aiogram import Bot, Dispatcher
 
 from app.core.container import Container
-from app.models.sponsor import Placement
+from app.modules.sponsors.infrastructure.model import Placement
 from tests.conftest import BOOTSTRAP_ADMIN_ID
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import (

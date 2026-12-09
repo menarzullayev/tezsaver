@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.modules.limits.infrastructure.service import LimitService
 from app.modules.settings.infrastructure.service import SettingsService
-from app.services.gate_service import GateService
+from app.modules.sponsors.infrastructure.gate_service import GateService
 from tests.support.factories import create_placement
 from tests.support.telegram_server import TelegramState
 

@@ -7,10 +7,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.core.errors import TezSaverError
-from app.models.sponsor import PlacementStatus
 from app.modules.settings.infrastructure.service import SettingsService
-from app.services.gate_service import GateService
-from app.services.sponsor_service import (
+from app.modules.sponsors.infrastructure.gate_service import GateService
+from app.modules.sponsors.infrastructure.model import PlacementStatus
+from app.modules.sponsors.infrastructure.sponsor_service import (
     SlotOutOfRangeError,
     SlotTakenError,
     SponsorService,

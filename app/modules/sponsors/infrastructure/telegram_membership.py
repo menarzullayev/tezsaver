@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from aiogram import Bot
 
-from app.services.gate_service import SUBSCRIBED_STATUSES, MembershipChecker
+from app.modules.sponsors.infrastructure.gate_service import SUBSCRIBED_STATUSES, MembershipChecker
 
 
 class BotMembershipChecker(MembershipChecker):

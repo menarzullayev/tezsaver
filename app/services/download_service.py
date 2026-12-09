@@ -32,11 +32,11 @@ from app.core.errors import DailyLimitReachedError, JobTimeoutError, Unsupported
 from app.models.media import Download, DownloadStatus, MediaCache
 from app.modules.limits.infrastructure.service import LimitService
 from app.modules.settings.infrastructure.service import SettingsService
+from app.modules.sponsors.infrastructure.gate_service import GateChannel, GateService
 from app.modules.users.infrastructure.model import User
 from app.services import url_parser
 from app.services.cache_service import CacheService
 from app.services.extractor import DownloadedFile, Extractor
-from app.services.gate_service import GateChannel, GateService
 from app.services.media_tools import MediaToolError, TrimRequest
 from app.services.media_tools import trim as trim_media
 from app.services.time_range import TimeRange

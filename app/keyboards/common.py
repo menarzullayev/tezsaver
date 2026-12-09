@@ -13,7 +13,7 @@ from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMa
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from app.i18n.translator import BoundTranslator
-from app.services.gate_service import GateChannel
+from app.modules.sponsors.infrastructure.gate_service import GateChannel
 
 
 def start_keyboard(
