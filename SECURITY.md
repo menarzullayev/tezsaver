@@ -2,8 +2,12 @@
 
 ## Xabar berish
 
-Zaifliklarni ochiq issue orqali yubormang. Egasiga shaxsan xabar bering (repo egasi
-bilan bog'lanish ma'lumotlari GitHub profilida). Xabar: muammo, qadamlar, ta'sir.
+Zaifliklarni ochiq issue orqali yubormang.
+
+1. **Tavsiya etiladi:** GitHub'da repo'ning **Security** tabi → **Report a vulnerability** (private vulnerability reporting, 2026-12-10 dan yoqilgan).
+2. Muqobil: repo egasiga shaxsan xabar (bog'lanish ma'lumotlari GitHub profilida).
+
+Xabar: muammo, qadamlar, ta'sir.
 
 ## Sirlar
 

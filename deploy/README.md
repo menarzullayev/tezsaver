@@ -9,7 +9,8 @@ zarur qadamlar.
 * Redis — `tezsaver-redis` konteyneri, port 6399 (bot db 0, testlar db 15).
   Yaratish: `deploy/redis.sh` (restart siyosati, nomlangan volume, AOF —
   uchalasi ham shart; skript ichida sabab yozilgan)
-* `.venv` — `uv sync --frozen --no-dev`
+* Servis muhiti: `/home/nsn/.local/share/tezsaver/venv` (`deploy/tezsaver.service` shu python'dan ishlaydi).
+  Sinxronlash: `UV_PROJECT_ENVIRONMENT=/home/nsn/.local/share/tezsaver/venv uv sync --frozen --no-dev`
 
 ## Qadamlar
 
@@ -18,8 +19,8 @@ zarur qadamlar.
 #    Fayl 600 huquqda va .gitignore da.
 nano /home/nsn/Telegram/tezsaver/.env      # BOT_TOKEN=... ni to'ldiring
 
-# 2. Sxema
-.venv/bin/alembic upgrade head
+# 2. Sxema (servis muhiti alembic'i)
+/home/nsn/.local/share/tezsaver/venv/bin/alembic upgrade head
 
 # 3. Servis
 sudo cp deploy/tezsaver.service /etc/systemd/system/
@@ -202,16 +203,34 @@ kampaniya `RUNNING` holatida qoladi va hech qachon davom ettirilmaydi (hozirgi x
 o'zgartirilmagan). Yarim yuborilgan kampaniya uchun admin qo'lda qayta boshlashi yoki bekor qilishi
 kerak; avtomatik davom ettirish keyingi PR da, egasi qarori bilan.
 
-**Orqaga qaytarish (rollback):** oldingi ishlaydigan commit'ni (`git log` da) tekshirib, deploy qiling:
+**Yangilash tartibi (har doim shu tartibda; buyruqlar serverda HALI ISHLATILMAGAN):**
 
-```bash
-cd /media/nsn/Shared/Linux/Telegram/tezsaver
-git checkout <oldingi-commit-sha>          # yoki: git revert <merge-sha> (tarix saqlanadi)
-systemctl restart tezsaver tezsaver-sweep tezsaver-maintenance 2>/dev/null || systemctl restart tezsaver
-```
+1. Zaxira: `deploy/backup.sh` (yoki `tezsaver-backup.service`) ishga tushiriladi va natija tekshiriladi.
+2. Kod: `git fetch && git checkout <yangi-sha>` (ishchi nusxa `/media/nsn/Shared/Linux/Telegram/tezsaver`).
+3. Bog'liqliklar servis muhitiga: `UV_PROJECT_ENVIRONMENT=/home/nsn/.local/share/tezsaver/venv uv sync --frozen --no-dev`.
+4. Sxema: `/home/nsn/.local/share/tezsaver/venv/bin/alembic upgrade head`. Yangi migratsiya bo'lmasa bu no-op.
+5. Unit fayllar o'zgargan bo'lsa: `sudo cp deploy/tezsaver*.service deploy/tezsaver*.timer /etc/systemd/system/` (faqat o'zgarganlari), keyin `sudo systemctl daemon-reload`.
+6. Qayta ishga tushirish: `sudo systemctl restart tezsaver`. `tezsaver-sweep` va `tezsaver-maintenance` oneshot servislar, taymer ularni har safar yangi kod bilan ishga tushiradi; ularni qo'lda restart qilish shart emas.
+7. Tekshiruv: pastdagi buyruqlar.
 
-Rollback'dan keyin `LOG_FILE_PATH` va eski log fayllari o'zgarmaydi; `journalctl` dagi loglar saqlanadi.
-Rollback'ni bajarishdan oldin `.env` ni o'zgartirmang (yangi kalitlar eski kodga zarar qilmaydi).
+**Ma'lumotlar bazasi:** shu PR da yangi migratsiya fayli yo'q (`migrations/versions` ga oxirgi
+qo'shilish pre-L3 bazaga nisbatan; faqat `migrations/env.py` import yo'li o'zgargan). Ishlayotgan
+versiya qaysi migratsiyada ekanini serverda `alembic current` bilan tekshiring. Migratsiya qo'shilgan
+bo'lsa, `upgrade head` dan oldin zaxira shart.
+
+**Orqaga qaytarish (rollback):**
+
+1. Zaxira (yangi sxema o'zgarish bo'lgan bo'lsa majburiy).
+2. Eski commit'ga qaytish: `git checkout <oldingi-sha>` (yoki `git revert` — tarix saqlanadi).
+3. Eski kodning bog'liqliklarini servis muhitiga qayta sinxronlash (3-qadam), chunki eski `pyproject.toml` boshqacha bo'lishi mumkin.
+4. Sxema: agar yangi versiya migratsiya qo'shgan bo'lsa, `alembic downgrade <eski-revision>` ni avtomatik bajarmang. Avval `alembic current` va `alembic history` ni ko'ring, egasidan tasdiq oling.
+5. Unit fayllar eskisiga qaytgan bo'lsa, `daemon-reload` qiling.
+6. `sudo systemctl restart tezsaver` va tekshiruv. Restart xatosini yashirmang: buyruq muvaffaqiyatsiz bo'lsa, `systemctl status tezsaver` va `journalctl -u tezsaver -n 100` ni ko'ring.
+
+Rollback'dan keyin `journalctl` dagi loglar saqlanadi. Rollback'dan oldin `.env` ni o'zgartirmang
+(yangi kalitlar eski kodga zarar qilmaydi).
+
+**Serverda bajarilmagan:** yuqoridagi barcha buyruqlar bu PR da NOT RUN. Serverda hech narsa ishga tushirilmagan.
 
 _Eslatma: bu buyruqlarning bir qismi ushbu PR da lokal ishga tushirilmagan (serverda emas). Ishga tushirilgani
 va ishlamagani PR body'da belgilangan._
