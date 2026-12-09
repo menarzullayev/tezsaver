@@ -109,6 +109,19 @@ class BootstrapSettings(BaseSettings):
     # traceback ichiga o'zgaruvchi qiymatlarini yozadi, ya'ni bot tokeni va
     # baza paroli log fayliga tushadi. Faqat sinov tokeni bilan ishlayotgan
     # dasturchi ataylab yoqishi uchun.
+    HC_PING_KEY: str = Field(
+        "",
+        description="Healthchecks.io ping kaliti. Bo'sh bo'lsa ping yuborilmaydi (tsikl ishlaydi).",
+    )
+    PROBE_PORT: int = Field(
+        9110, description="Bot probe porti (127.0.0.1). Band bo'lsa bot baribir ishlaydi."
+    )
+    WORKER_PROBE_PORT: int = Field(
+        9111, description="Worker probe porti (127.0.0.1). Band bo'lsa worker baribir ishlaydi."
+    )
+    SENTRY_DSN: str | None = Field(
+        None, description="Sentry DSN. Bo'sh bo'lsa xato hisoboti o'chiq."
+    )
     LOG_DIAGNOSE: bool = Field(
         False, description="Traceback ichida o'zgaruvchi qiymatlarini ko'rsatish (maxfiy!)."
     )

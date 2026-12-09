@@ -20,6 +20,8 @@ from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
 
 from app.infrastructure.container import Container, build_container
+from app.infrastructure.observability.errors import init_error_reporting
+from app.infrastructure.observability.monitoring import Monitoring
 from app.modules.admin.infrastructure.bot_profile_service import BotProfileService
 from app.modules.admin.presentation import handlers as admin
 from app.modules.broadcast.presentation import handlers as broadcast
@@ -130,6 +132,7 @@ async def startup(bootstrap: BootstrapSettings, bot: Bot, container: Container) 
 async def run() -> None:
     """Botni ishga tushiradi."""
     bootstrap = get_settings()
+    init_error_reporting(bootstrap.SENTRY_DSN, bootstrap.APP_ENV)
     bot = make_bot(bootstrap)
     container = build_container(bootstrap, bot)
 
@@ -137,11 +140,20 @@ async def run() -> None:
 
     dispatcher = build_dispatcher(container)
     logger.info("app_starting", app_env=bootstrap.APP_ENV)
-
+    monitoring = Monitoring(
+        bot=bot,
+        engine=container.engine,
+        redis=container.redis,
+        ping_key=bootstrap.HC_PING_KEY,
+        slug="tezsaver-bot",
+        port=bootstrap.PROBE_PORT,
+    )
     try:
+        await monitoring.start()
         await bot.delete_webhook(drop_pending_updates=False)
         await dispatcher.start_polling(bot, allowed_updates=dispatcher.resolve_used_update_types())
     finally:
+        await monitoring.stop()
         await container.aclose()
         await bot.session.close()
         logger.info("app_stopped")
