@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.stats import StatsSnapshot
+from app.modules.admin.infrastructure.overview_service import OverviewService
 from app.modules.download.infrastructure.model import Download, DownloadStatus
 from app.modules.payments.infrastructure.model import (
     Payment,
@@ -28,7 +29,6 @@ from app.modules.sponsors.infrastructure.model import (
     SponsorChannel,
 )
 from app.modules.users.infrastructure.model import User
-from app.services.overview_service import OverviewService
 
 pytestmark = pytest.mark.integration
 

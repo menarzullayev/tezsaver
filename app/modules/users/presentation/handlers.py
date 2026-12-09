@@ -6,7 +6,11 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
 
-from app.keyboards.common import (
+from app.modules.users.infrastructure.model import User
+from app.shared.core.container import Container
+from app.shared.i18n.catalog import CATALOG
+from app.shared.i18n.translator import BoundTranslator
+from app.shared.presentation.keyboards import (
     back_to_settings_keyboard,
     history_keyboard,
     language_keyboard,
@@ -14,10 +18,6 @@ from app.keyboards.common import (
     quality_choice_keyboard,
     settings_keyboard,
 )
-from app.modules.users.infrastructure.model import User
-from app.shared.core.container import Container
-from app.shared.i18n.catalog import CATALOG
-from app.shared.i18n.translator import BoundTranslator
 
 
 async def open_settings(

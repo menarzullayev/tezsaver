@@ -29,17 +29,16 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 sys.path.insert(0, "/home/nsn/Telegram/tezsaver")
 
-from app.services.settings_service import SettingsService
-
+from app.modules.admin.infrastructure.overview_service import OverviewService
 from app.modules.broadcast.infrastructure.pipeline.segment import (
     Segment,
     audience_count,
     audience_page,
 )
 from app.modules.download.infrastructure.download_service import DownloadService
+from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.service import UserService
-from app.services.cache_service import CacheService
-from app.services.overview_service import OverviewService
+from app.shared.core.cache_service import CacheService
 
 env = pathlib.Path("/home/nsn/Telegram/tezsaver/.env").read_text()
 URL = re.sub(

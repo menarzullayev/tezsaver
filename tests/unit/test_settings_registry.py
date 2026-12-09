@@ -259,9 +259,10 @@ class TestRegistryUsage:
 
         # L3 modullari ham servis kodi: ko'chirilgan fayllar tekshiruvdan tushib qolmasin.
         service_paths = [
-            *(BASE_DIR / "app" / "services").rglob("*.py"),
+            *(BASE_DIR / "app" / "shared").rglob("*.py"),
             *(BASE_DIR / "app" / "modules").rglob("infrastructure/*.py"),
         ]
+        assert service_paths, "servis manbalari topilmadi"
         for path in service_paths:
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):

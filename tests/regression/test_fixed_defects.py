@@ -296,8 +296,9 @@ class TestRouterReuse:
     """Modul darajasidagi `Router` ikkinchi `Dispatcher` ga ulanmas edi."""
 
     def test_each_call_returns_a_fresh_router(self) -> None:
-        from app.handlers import admin, common
+        from app.modules.admin.presentation import handlers as admin
         from app.modules.download.presentation import handlers as download
+        from app.modules.users.presentation import common
         from app.modules.users.presentation import handlers as user_settings
 
         for module in (admin, common, download, user_settings):
