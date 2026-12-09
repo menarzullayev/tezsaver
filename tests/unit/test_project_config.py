@@ -38,9 +38,9 @@ class TestContinuousIntegration:
         assert _ci()["jobs"]
 
     def test_quality_gates_come_from_the_reusable_workflow(self) -> None:
-        """Lint, mypy va testlar markaziy workflow'da (v1.6); caller uni chaqiradi."""
+        """Lint, mypy va testlar markaziy workflow'da (v1.11.1); caller uni chaqiradi."""
         job = _ci()["jobs"]["ci"]
-        assert job["uses"] == "menarzullayev/.github/.github/workflows/ci-python.yml@v1.6"
+        assert job["uses"] == "menarzullayev/.github/.github/workflows/ci-python.yml@v1.11.1"
         assert job["with"]["test-command"].startswith("pytest")
 
     def test_ci_runs_on_sqlite_until_the_final_database_phase(self) -> None:

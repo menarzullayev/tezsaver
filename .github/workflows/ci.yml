@@ -28,7 +28,7 @@ concurrency:
 jobs:
   ci:
     # Lint, types, tests and the rest of the standard gates live in the reusable workflow (v1.6).
-    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.6
+    uses: menarzullayev/.github/.github/workflows/ci-python.yml@v1.11.1
     with:
       # Redis on port 6399: TEST_REDIS_URL below uses the same port.
       redis: true
