@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.core.errors import UnsupportedUrlError
-from app.services.url_parser import (
+from app.modules.download.infrastructure.url_parser import (
     encode_instagram_deeplink,
     find_urls,
     instagram_deeplink,

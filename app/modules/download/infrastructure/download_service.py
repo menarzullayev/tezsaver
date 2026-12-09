@@ -29,18 +29,18 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import session_scope
 from app.core.errors import DailyLimitReachedError, JobTimeoutError, UnsupportedUrlError
-from app.models.media import Download, DownloadStatus, MediaCache
+from app.modules.download.infrastructure import url_parser
+from app.modules.download.infrastructure.extractor import DownloadedFile, Extractor
+from app.modules.download.infrastructure.media_tools import MediaToolError, TrimRequest
+from app.modules.download.infrastructure.media_tools import trim as trim_media
+from app.modules.download.infrastructure.model import Download, DownloadStatus, MediaCache
+from app.modules.download.infrastructure.time_range import TimeRange
+from app.modules.download.infrastructure.url_parser import ParsedUrl
 from app.modules.limits.infrastructure.service import LimitService
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.sponsors.infrastructure.gate_service import GateChannel, GateService
 from app.modules.users.infrastructure.model import User
-from app.services import url_parser
 from app.services.cache_service import CacheService
-from app.services.extractor import DownloadedFile, Extractor
-from app.services.media_tools import MediaToolError, TrimRequest
-from app.services.media_tools import trim as trim_media
-from app.services.time_range import TimeRange
-from app.services.url_parser import ParsedUrl
 
 logger = structlog.get_logger(__name__)
 

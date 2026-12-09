@@ -262,7 +262,7 @@ class TestNetworkFailureOnSend:
         from aiogram.exceptions import TelegramNetworkError
         from aiogram.methods import SendVideo
 
-        from app.handlers.download import _send_with_retry
+        from app.modules.download.presentation.handlers import _send_with_retry
 
         dropped = TelegramNetworkError(
             method=SendVideo(chat_id=1, video="x"), message="Server disconnected"
@@ -284,7 +284,7 @@ class TestNetworkFailureOnSend:
         from aiogram.exceptions import TelegramNetworkError
         from aiogram.methods import SendVideo
 
-        from app.handlers.download import _send_with_retry
+        from app.modules.download.presentation.handlers import _send_with_retry
 
         async def always_down() -> str:
             raise TelegramNetworkError(

@@ -334,12 +334,12 @@ from aiogram import Bot  # noqa: E402
 from aiogram.client.telegram import TelegramAPIServer  # noqa: E402
 from aiohttp.test_utils import TestServer  # noqa: E402
 
+from app.modules.download.infrastructure.download_service import DownloadService  # noqa: E402
 from app.modules.payments.infrastructure.payment_service import PaymentService  # noqa: E402
 from app.modules.sponsors.infrastructure.gate_service import GateService  # noqa: E402
 from app.modules.sponsors.infrastructure.sponsor_service import SponsorService  # noqa: E402
 from app.modules.sponsors.infrastructure.telegram_membership import BotMembershipChecker  # noqa: E402
 from app.modules.users.infrastructure.service import UserService  # noqa: E402
-from app.services.download_service import DownloadService  # noqa: E402
 from tests.support.telegram_server import FastClosingSession, TelegramState, build_app  # noqa: E402
 
 TEST_BOT_TOKEN = "424242:TEST-BOT-TOKEN"
@@ -398,7 +398,7 @@ async def sample_video(tmp_path: Path) -> Path:
 
     Soxta fayl emas: h264 bilan kodlangan, ffprobe o'qiy oladigan to'liq mp4.
     """
-    from app.services.media_tools import ffmpeg_path
+    from app.modules.download.infrastructure.media_tools import ffmpeg_path
 
     binary = ffmpeg_path()
     if binary is None:
@@ -456,7 +456,7 @@ async def download_service(
     tmp_path: Path,
 ) -> DownloadService:
     """To'liq bog'langan yuklash orkestratori."""
-    from app.services.extractor import Extractor
+    from app.modules.download.infrastructure.extractor import Extractor
 
     return DownloadService(
         session_factory=session_factory,

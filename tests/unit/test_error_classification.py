@@ -15,7 +15,7 @@ from app.core.errors import (
     MediaNotFoundError,
     PlatformRateLimitError,
 )
-from app.services.extractor import _classify, _YtdlpLog
+from app.modules.download.infrastructure.extractor import _classify, _YtdlpLog
 
 pytestmark = pytest.mark.unit
 

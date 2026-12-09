@@ -257,7 +257,12 @@ class TestRegistryUsage:
         allowed = {0, 1, 2, 1024, 1_048_576, 1000, 60, 3600, 24}
         offenders: list[str] = []
 
-        for path in (BASE_DIR / "app" / "services").rglob("*.py"):
+        # L3 modullari ham servis kodi: ko'chirilgan fayllar tekshiruvdan tushib qolmasin.
+        service_paths = [
+            *(BASE_DIR / "app" / "services").rglob("*.py"),
+            *(BASE_DIR / "app" / "modules").rglob("infrastructure/*.py"),
+        ]
+        for path in service_paths:
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if not isinstance(node, ast.AsyncFunctionDef | ast.FunctionDef):

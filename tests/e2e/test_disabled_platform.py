@@ -158,7 +158,7 @@ class TestNoteReachesAFailedDownload:
     """
 
     def test_the_note_is_appended_to_an_error(self) -> None:
-        from app.handlers.download import _with_platform_note
+        from app.modules.download.presentation.handlers import _with_platform_note
 
         def t(key: str, **kw: object) -> str:
             return CATALOG["uz"].get(key, key)
@@ -171,7 +171,7 @@ class TestNoteReachesAFailedDownload:
         assert CATALOG["uz"]["platform_note.tiktok"] in out
 
     def test_a_platform_without_a_note_is_untouched(self) -> None:
-        from app.handlers.download import _with_platform_note
+        from app.modules.download.presentation.handlers import _with_platform_note
 
         def t(key: str, **kw: object) -> str:
             return CATALOG["uz"].get(key, key)

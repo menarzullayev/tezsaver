@@ -15,8 +15,8 @@ from aiogram import Bot
 
 from app.core.container import Container
 from app.core.errors import MediaTooLargeError
-from app.handlers.download import _fail, _lower_quality
 from app.i18n.translator import BoundTranslator, Translator
+from app.modules.download.presentation.handlers import _fail, _lower_quality
 from app.services.pending_store import PendingStore
 from tests.support.telegram_server import TelegramState
 from tests.support.updates import make_message

@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from app.core.errors import UnsupportedUrlError
-from app.services.url_parser import find_urls, parse
+from app.modules.download.infrastructure.url_parser import find_urls, parse
 
 pytestmark = [pytest.mark.security, pytest.mark.unit]
 

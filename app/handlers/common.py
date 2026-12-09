@@ -19,8 +19,8 @@ from app.keyboards.common import (
     language_keyboard,
     start_keyboard,
 )
+from app.modules.download.infrastructure import url_parser
 from app.modules.users.infrastructure.model import User
-from app.services import url_parser
 from app.services.start_screen import platform_labels, start_greeting_kwargs
 
 logger = structlog.get_logger(__name__)
@@ -106,7 +106,7 @@ async def handle_start(
     handle = url_parser.instagram_deeplink(command.args)
     if handle is not None:
         # Til so'rovi va salomni yutib yubormaslik: odam avatar uchun kelgan.
-        from app.handlers.download import _process_link
+        from app.modules.download.presentation.handlers import _process_link
 
         await _process_link(
             message,

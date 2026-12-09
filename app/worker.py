@@ -26,7 +26,7 @@ from app.config.settings import BootstrapSettings, get_settings
 from app.core.container import QUEUE_NAME, Container, build_container
 from app.core.errors import TezSaverError
 from app.main import make_bot
-from app.services.url_parser import ParsedUrl
+from app.modules.download.infrastructure.url_parser import ParsedUrl
 
 logger = structlog.get_logger(__name__)
 
@@ -111,7 +111,7 @@ async def download_task(
         await _edit(bot, chat_id, notice_message_id, t("error.unknown"))
         return "failed:unknown"
 
-    from app.handlers.download import send_batch
+    from app.modules.download.presentation.handlers import send_batch
 
     await send_batch(
         bot=bot,

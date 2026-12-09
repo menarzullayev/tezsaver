@@ -33,7 +33,28 @@ USER_FACING = {
 
 
 def _handler_source() -> str:
-    return "\n".join(path.read_text(encoding="utf-8") for path in (APP / "handlers").glob("*.py"))
+    # keyboards.py kiritilmaydi: tugma yaratuvchi fayl handler sifatida sanalmasin.
+    paths = [
+        *(APP / "handlers").glob("*.py"),
+        *(p for p in (APP / "modules").rglob("presentation/*.py") if p.name != "keyboards.py"),
+    ]
+    return "\n".join(path.read_text(encoding="utf-8") for path in paths)
+
+
+def _keyboard_source() -> str:
+    paths = [
+        *(APP / "keyboards").glob("*.py"),
+        *(APP / "modules").rglob("presentation/keyboards.py"),
+    ]
+    return "\n".join(path.read_text(encoding="utf-8") for path in paths)
+
+
+def _missing_prefixes(keyboards: str, handlers: str) -> list[str]:
+    import re
+
+    # `callback_data=f"xyz:..."` ko'rinishidagi prefikslar.
+    prefixes = set(re.findall(r'callback_data=f?"([a-z_]+):', keyboards))
+    return [p for p in sorted(prefixes) if f'"{p}:' not in handlers]
 
 
 def _class_methods(class_name: str) -> set[str]:
@@ -71,16 +92,17 @@ class TestEveryCallbackPrefixHasAHandler:
     """
 
     def test_keyboard_prefixes_are_registered(self) -> None:
-        import re as _re
-
-        keyboards = "\n".join(
-            path.read_text(encoding="utf-8") for path in (APP / "keyboards").glob("*.py")
-        )
-        handlers = _handler_source()
-
-        # `callback_data=f"xyz:..."` ko'rinishidagi prefikslar.
-        prefixes = set(_re.findall(r'callback_data=f?"([a-z_]+):', keyboards))
-        assert prefixes, "klaviaturalarda callback topilmadi"
-
-        missing = [p for p in sorted(prefixes) if f'"{p}:' not in handlers]
+        keyboards = _keyboard_source()
+        assert "callback_data=" in keyboards, "klaviaturalarda callback topilmadi"
+        missing = _missing_prefixes(keyboards, _handler_source())
         assert not missing, f"handler'siz callback prefikslari: {missing}"
+
+    def test_detects_button_without_handler(self) -> None:
+        keyboard = 'InlineKeyboardButton(callback_data=f"nohandler:{x}")'
+        handler = 'router.callback_query.register(h, F.data.startswith("other:"))'
+        assert _missing_prefixes(keyboard, handler) == ["nohandler"]
+
+    def test_registered_prefix_is_not_reported(self) -> None:
+        keyboard = 'InlineKeyboardButton(callback_data=f"dl:{x}")'
+        handler = 'router.callback_query.register(h, F.data.startswith("dl:"))'
+        assert _missing_prefixes(keyboard, handler) == []

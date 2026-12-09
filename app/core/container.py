@@ -20,6 +20,9 @@ from app.core.db import make_engine, make_session_factory
 from app.core.redis import make_redis
 from app.i18n.translator import Translator
 from app.modules.broadcast.infrastructure.broadcast_service import BroadcastService
+from app.modules.download.infrastructure.download_service import DownloadService
+from app.modules.download.infrastructure.extractor import Extractor
+from app.modules.download.infrastructure.queue_service import QueueService
 from app.modules.limits.infrastructure.service import LimitService
 from app.modules.payments.infrastructure.paid_media_service import PaidMediaService
 from app.modules.payments.infrastructure.payment_service import PaymentService
@@ -29,10 +32,7 @@ from app.modules.sponsors.infrastructure.sponsor_service import SponsorService
 from app.modules.sponsors.infrastructure.telegram_membership import BotMembershipChecker
 from app.modules.users.infrastructure.service import UserService
 from app.services.cache_service import CacheService
-from app.services.download_service import DownloadService
-from app.services.extractor import Extractor
 from app.services.overview_service import OverviewService
-from app.services.queue_service import QueueService
 
 #: Navbat nomi. Bot va worker bir xil qiymatni ishlatishi shart.
 QUEUE_NAME = "tezsaver:downloads"

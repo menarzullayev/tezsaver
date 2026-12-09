@@ -18,8 +18,8 @@ from pathlib import Path
 import pytest
 
 from app.core.errors import ExtractorError, MediaNotFoundError
+from app.modules.download.infrastructure.extractor import Extractor, MediaInfo
 from app.modules.settings.infrastructure.service import SettingsService
-from app.services.extractor import Extractor, MediaInfo
 
 # Haqiqiy yuklash 120 soniyalik umumiy chegaraga sig'maydi: sekin kanalda
 # bitta video bir necha daqiqa ketishi mumkin. Chegara olib tashlanmaydi,
@@ -51,7 +51,7 @@ async def _probe_or_skip(extractor: Extractor, url: str, *, platform: str) -> Me
 class TestImpersonationReadiness:
     async def test_impersonate_targets_available(self) -> None:
         """ADR-006: nol bo'lsa Instagram/TikTok ishlamaydi."""
-        from app.services.extractor import available_impersonate_targets
+        from app.modules.download.infrastructure.extractor import available_impersonate_targets
 
         assert await available_impersonate_targets() > 0
 
@@ -106,7 +106,7 @@ class TestYouTube:
         self, extractor: Extractor, settings_service: SettingsService
     ) -> None:
         """bestvideo+bestaudio ffmpeg bilan birlashtiriladi — natijada ovoz bo'lishi kerak."""
-        from app.services.media_tools import ffprobe_path
+        from app.modules.download.infrastructure.media_tools import ffprobe_path
 
         if ffprobe_path() is None:
             pytest.skip("ffprobe yo'q")
@@ -191,7 +191,7 @@ class TestSizeEstimation:
         self, extractor: Extractor, settings_service: SettingsService
     ) -> None:
         """Sifat picker uchun hajmlar haqiqiy probe'dan chiqishi kerak."""
-        from app.services.extractor import estimate_quality_sizes
+        from app.modules.download.infrastructure.extractor import estimate_quality_sizes
 
         info = await _probe_or_skip(extractor, YOUTUBE, platform="youtube")
         sizes = estimate_quality_sizes(

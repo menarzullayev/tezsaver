@@ -24,7 +24,7 @@ from aiogram.types import (
 from app.core.container import Container
 from app.core.errors import TezSaverError
 from app.i18n.translator import BoundTranslator
-from app.services import url_parser
+from app.modules.download.infrastructure import url_parser
 
 logger = structlog.get_logger(__name__)
 

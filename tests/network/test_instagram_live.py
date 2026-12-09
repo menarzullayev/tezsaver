@@ -21,10 +21,10 @@ from pathlib import Path
 import pytest
 
 from app.core.errors import AuthRequiredError, MediaNotFoundError, PlatformRateLimitError
+from app.modules.download.infrastructure.extractor import DownloadedFile, Extractor
+from app.modules.download.infrastructure.media_tools import probe_codecs
+from app.modules.download.infrastructure.url_parser import parse
 from app.modules.settings.infrastructure.service import SettingsService
-from app.services.extractor import DownloadedFile, Extractor
-from app.services.media_tools import probe_codecs
-from app.services.url_parser import parse
 
 # 20 elementli karusel H.264 ga o'girilishi bilan standart 120 s dan uzoq.
 pytestmark = [pytest.mark.instagram, pytest.mark.requires_redis, pytest.mark.timeout(600)]

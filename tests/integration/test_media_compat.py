@@ -13,9 +13,13 @@ from pathlib import Path
 
 import pytest
 
+from app.modules.download.infrastructure.extractor import DownloadedFile, Extractor
+from app.modules.download.infrastructure.media_tools import (
+    ffmpeg_path,
+    make_compatible,
+    probe_codecs,
+)
 from app.modules.settings.infrastructure.service import SettingsService
-from app.services.extractor import DownloadedFile, Extractor
-from app.services.media_tools import ffmpeg_path, make_compatible, probe_codecs
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_redis]
 

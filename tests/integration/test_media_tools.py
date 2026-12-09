@@ -11,8 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.settings.infrastructure.service import SettingsService
-from app.services.media_tools import (
+from app.modules.download.infrastructure.media_tools import (
     MediaToolError,
     TrimRequest,
     ffmpeg_path,
@@ -20,6 +19,7 @@ from app.services.media_tools import (
     probe_duration,
     trim,
 )
+from app.modules.settings.infrastructure.service import SettingsService
 
 pytestmark = pytest.mark.integration
 
