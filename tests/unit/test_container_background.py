@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import types
+from typing import Any
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -20,7 +21,7 @@ from app.core.container import Container
 pytestmark = pytest.mark.unit
 
 
-def _fake_container(background: set[asyncio.Task[None]]) -> SimpleNamespace:
+def _fake_container(background: set[asyncio.Task[None]]) -> Any:
     fake = SimpleNamespace(
         background=background,
         settings=SimpleNamespace(stop_listener=AsyncMock()),
