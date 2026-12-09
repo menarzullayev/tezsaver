@@ -8,6 +8,7 @@ tushunarli bo'ladi.
 from __future__ import annotations
 
 import inspect
+import io
 import json
 import logging
 import subprocess
@@ -40,7 +41,8 @@ from app.modules.settings.domain.registry import get_spec
 from app.modules.settings.infrastructure.service import SettingsService
 from app.modules.users.infrastructure.model import User
 from app.modules.users.infrastructure.service import UserService
-from app.shared.config.settings import BASE_DIR, BootstrapSettings, setup_logging
+from app.shared.config.logging_setup import configure_logging
+from app.shared.config.settings import BASE_DIR, BootstrapSettings
 from app.shared.core.errors import (
     BotBusyError,
     ConcurrencyLimitError,
@@ -57,15 +59,6 @@ pytestmark = pytest.mark.regression
 def _flush_logs() -> None:
     for handler in logging.getLogger().handlers:
         handler.flush()
-
-
-def _close_logs() -> None:
-    """`setup_logging` qo'shgan fayl handlerlarini yopib, olib tashlaydi."""
-    root = logging.getLogger()
-    for handler in list(root.handlers):
-        if isinstance(handler, logging.FileHandler):
-            root.removeHandler(handler)
-            handler.close()
 
 
 def _requirement_lines(group: str = "prod") -> list[str]:
@@ -178,23 +171,23 @@ class TestLoggingSetup:
     """Ikkita konsol handler qo'shilgani uchun har xabar ikki marta chiqardi."""
 
     def test_setup_is_idempotent(self, tmp_path: Path) -> None:
-        from app.shared.config.settings import setup_logging
+        from app.shared.config.logging_setup import configure_logging
 
-        log_file = tmp_path / "bot.log"
-        setup_logging("INFO", log_file)
-        setup_logging("INFO", log_file)
+        log_file = io.StringIO()
+        configure_logging("INFO", stream=log_file)
+        configure_logging("INFO", stream=log_file)
         structlog.get_logger("test").info("takrorlanmasligi kerak")
         _flush_logs()
 
-        content = log_file.read_text(encoding="utf-8")
+        content = log_file.getvalue()
         assert content.count("takrorlanmasligi kerak") == 1
 
     def test_diagnose_off_keeps_secrets_out_of_logs(self, tmp_path: Path) -> None:
         """`diagnose=True` traceback ichidagi tokenlarni log fayliga yozardi."""
-        from app.shared.config.settings import setup_logging
+        from app.shared.config.logging_setup import configure_logging
 
-        log_file = tmp_path / "bot.log"
-        setup_logging("DEBUG", log_file, diagnose=False)
+        log_file = io.StringIO()
+        configure_logging("DEBUG", stream=log_file, diagnose=False)
 
         def leak() -> None:
             maxfiy_token = "SUPER-MAXFIY-TOKEN"  # noqa: F841
@@ -206,7 +199,7 @@ class TestLoggingSetup:
             structlog.get_logger("test").exception("xatolik")
         _flush_logs()
 
-        assert "SUPER-MAXFIY-TOKEN" not in log_file.read_text(encoding="utf-8")
+        assert "SUPER-MAXFIY-TOKEN" not in log_file.getvalue()
 
 
 class TestMutableDefaults:
@@ -485,17 +478,14 @@ class TestLibraryLogsReachTheFile:
     """
 
     def test_stdlib_logger_output_is_written(self, tmp_path: Path) -> None:
-        log_file = tmp_path / "intercept.log"
-        setup_logging("INFO", log_file)
+        log_file = io.StringIO()
+        configure_logging("INFO", stream=log_file)
         try:
-            try:
-                raise ValueError("kutilmagan")
-            except ValueError:
-                logging.getLogger("aiogram.event").exception("Cause exception while process update")
-        finally:
-            _close_logs()
+            raise ValueError("kutilmagan")
+        except ValueError:
+            logging.getLogger("aiogram.event").exception("Cause exception while process update")
 
-        text = log_file.read_text(encoding="utf-8")
+        text = log_file.getvalue()
         assert "Cause exception while process update" in text
         assert "ValueError: kutilmagan" in text
 

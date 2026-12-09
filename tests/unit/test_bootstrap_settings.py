@@ -6,7 +6,7 @@ qiymatlar qoladi — qolganlari `app.modules.settings.domain.registry` da (dinam
 
 from __future__ import annotations
 
-import logging
+import io
 import os
 import subprocess
 import sys
@@ -23,15 +23,6 @@ from app.shared.core.errors import ConfigurationError
 from tests.conftest import SettingsFactory, subprocess_env
 
 pytestmark = pytest.mark.unit
-
-
-def _close_logs() -> None:
-    """`setup_logging` qo'shgan fayl handlerlarini yopib, olib tashlaydi."""
-    root = logging.getLogger()
-    for handler in list(root.handlers):
-        if isinstance(handler, logging.FileHandler):
-            root.removeHandler(handler)
-            handler.close()
 
 
 class TestImportSafety:
@@ -84,7 +75,6 @@ class TestImportSafety:
                 HOME=str(tmp_path),
                 BOT_TOKEN="ikki-nuqtasiz-yaroqsiz-token",
                 DATA_DIR=str(tmp_path / "data"),
-                LOG_FILE_PATH=str(tmp_path / "logs" / "bot.log"),
             ),
             capture_output=True,
             text=True,
@@ -183,7 +173,6 @@ class TestDirectories:
         settings = make_settings()
         assert settings.download_dir.is_dir()
         assert settings.cache_dir.is_dir()
-        assert settings.LOG_FILE_PATH.parent.is_dir()
 
     def test_directories_derive_from_data_dir(
         self, make_settings: SettingsFactory, tmp_path: Path
@@ -243,11 +232,11 @@ class TestScope:
             "DB_ECHO",
             "REDIS_URL",
             "DATA_DIR",
-            "LOG_FILE_PATH",
             # LOG_LEVEL va LOG_DIAGNOSE reyestrda bo'la olmaydi: loglash
             # `get_settings()` ichida, bazaga ulanishdan oldin sozlanadi.
             "LOG_LEVEL",
             "LOG_DIAGNOSE",
+            "LOG_FORMAT",
         }
         assert set(BootstrapSettings.model_fields) == allowed
 
@@ -327,7 +316,6 @@ class TestTokenValidation:
         secret = "MAXFIY-QIYMAT-KORINMASIN"
         monkeypatch.setenv("BOT_TOKEN", secret)
         monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
-        monkeypatch.setenv("LOG_FILE_PATH", str(tmp_path / "logs" / "bot.log"))
         get_settings.cache_clear()
 
         with pytest.raises(ConfigurationError) as caught:
@@ -360,10 +348,10 @@ class TestDiagnoseIsOffByDefault:
 
     def test_secrets_stay_out_of_the_log_file(self, tmp_path: Path) -> None:
         """Sukut sozlamada istisno yozilganda parol log faylida bo'lmasligi kerak."""
-        from app.shared.config.settings import setup_logging
+        from app.shared.config.logging_setup import configure_logging
 
-        log_file = tmp_path / "bot.log"
-        setup_logging("DEBUG", log_file, diagnose=False)
+        log_file = io.StringIO()
+        configure_logging("DEBUG", stream=log_file, diagnose=False)
 
         secret = "PAROL-KORINMASIN-42"
 
@@ -374,19 +362,17 @@ class TestDiagnoseIsOffByDefault:
             _boom(secret)
         except RuntimeError:
             structlog.get_logger("test").exception("istisno")
-
-        _close_logs()
-        contents = log_file.read_text(encoding="utf-8")
+        contents = log_file.getvalue()
         assert "sinov xatosi" in contents, "istisno umuman yozilmadi"
         assert secret not in contents
 
     def test_enabling_diagnose_does_expose_values(self, tmp_path: Path) -> None:
         """Kalit yoqilganda qiymatlar ko'rinadi — ya'ni xavf haqiqiy, shuning
         uchun sukut o'chiq."""
-        from app.shared.config.settings import setup_logging
+        from app.shared.config.logging_setup import configure_logging
 
-        log_file = tmp_path / "bot.log"
-        setup_logging("DEBUG", log_file, diagnose=True)
+        log_file = io.StringIO()
+        configure_logging("DEBUG", stream=log_file, diagnose=True)
 
         secret = "PAROL-KORINADI-42"
 
@@ -397,9 +383,7 @@ class TestDiagnoseIsOffByDefault:
             _boom(secret)
         except RuntimeError:
             structlog.get_logger("test").exception("istisno")
-
-        _close_logs()
-        assert secret in log_file.read_text(encoding="utf-8")
+        assert secret in log_file.getvalue()
 
 
 class TestFixtureIsolation:
@@ -428,7 +412,6 @@ class TestFixtureIsolation:
     def test_paths_are_temporary(self, bootstrap_settings: BootstrapSettings) -> None:
         """Log va ma'lumot fayllari repo ichiga yozilmasin."""
         assert str(BASE_DIR) not in str(bootstrap_settings.DATA_DIR)
-        assert str(BASE_DIR) not in str(bootstrap_settings.LOG_FILE_PATH)
 
 
 class TestBotConstruction:

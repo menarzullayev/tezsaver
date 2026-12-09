@@ -31,14 +31,14 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-from app.shared.config.logging_setup import setup_logging
+from app.shared.config.logging_setup import configure_logging
 from app.shared.core.errors import ConfigurationError
 
 logger = structlog.get_logger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
 
-__all__ = ["BASE_DIR", "BootstrapSettings", "ConfigurationError", "get_settings", "setup_logging"]
+__all__ = ["BASE_DIR", "BootstrapSettings", "ConfigurationError", "get_settings"]
 
 
 class BootstrapSettings(BaseSettings):
@@ -102,7 +102,6 @@ class BootstrapSettings(BaseSettings):
 
     # --- Fayl tizimi ---
     DATA_DIR: Path = Field(BASE_DIR / "data", description="Ish fayllari uchun asosiy papka.")
-    LOG_FILE_PATH: Path = Field(BASE_DIR / "logs" / "bot.log", description="Log fayli.")
     LOG_LEVEL: Literal["TRACE", "DEBUG", "INFO", "SUCCESS", "WARNING", "ERROR", "CRITICAL"] = Field(
         "INFO", description="Boshlang'ich log darajasi (keyin bazadan boshqariladi)."
     )
@@ -112,6 +111,10 @@ class BootstrapSettings(BaseSettings):
     # dasturchi ataylab yoqishi uchun.
     LOG_DIAGNOSE: bool = Field(
         False, description="Traceback ichida o'zgaruvchi qiymatlarini ko'rsatish (maxfiy!)."
+    )
+    # json: production (journald o'qiydi). console: faqat mahalliy ishlab chiqish.
+    LOG_FORMAT: Literal["json", "console"] = Field(
+        "json", description="Log formati: json (standart) yoki console (mahalliy)."
     )
 
     # --- Yordamchi xossalar ---
@@ -187,7 +190,7 @@ class BootstrapSettings(BaseSettings):
     @model_validator(mode="after")
     def _prepare_directories(self) -> BootstrapSettings:
         """Kerakli papkalarni yaratadi."""
-        for directory in (self.download_dir, self.cache_dir, self.LOG_FILE_PATH.parent):
+        for directory in (self.download_dir, self.cache_dir):
             directory.mkdir(parents=True, exist_ok=True)
         return self
 
@@ -248,9 +251,9 @@ def get_settings() -> BootstrapSettings:
             "Iltimos, `.env` faylini `.env.example` asosida to'ldiring."
         ) from exc
 
-    setup_logging(
+    configure_logging(
         settings.LOG_LEVEL,
-        settings.LOG_FILE_PATH,
+        log_format=settings.LOG_FORMAT,
         diagnose=settings.LOG_DIAGNOSE,
     )
     if settings.unsafe_flags_disabled:

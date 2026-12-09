@@ -95,7 +95,6 @@ def make_settings(tmp_path: Path) -> SettingsFactory:
         defaults: dict[str, Any] = {
             "BOT_TOKEN": "123456:TEST-TOKEN",
             "DATA_DIR": tmp_path / "data",
-            "LOG_FILE_PATH": tmp_path / "logs" / "bot.log",
         }
         defaults.update(overrides)
         return BootstrapSettings(_env_file=None, **defaults)
@@ -499,7 +498,6 @@ def bootstrap_settings(tmp_path: Path) -> BootstrapSettings:
         DB_SYNC_URL=f"sqlite:///{tmp_path / 'bootstrap.db'}",
         REDIS_URL=TEST_REDIS_URL,
         DATA_DIR=tmp_path / "data",
-        LOG_FILE_PATH=tmp_path / "logs" / "bot.log",
     )
 
 

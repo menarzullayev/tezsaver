@@ -30,7 +30,6 @@ def _alembic(*args: str, db_path: Path) -> subprocess.CompletedProcess[str]:
         DB_SYNC_URL=f"sqlite:///{db_path}",
         BOT_TOKEN="1:test",
         DATA_DIR=str(db_path.parent / "data"),
-        LOG_FILE_PATH=str(db_path.parent / "logs" / "bot.log"),
     )
     return subprocess.run(  # noqa: S603 — sobit argumentlar
         [sys.executable, "-m", "alembic", *args],
