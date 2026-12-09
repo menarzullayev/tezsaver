@@ -23,6 +23,7 @@ from arq import cron
 from arq.connections import RedisSettings
 
 from app.infrastructure.container import QUEUE_NAME, Container, build_container
+from app.infrastructure.observability.errors import init_error_reporting
 from app.main import make_bot
 from app.modules.download.infrastructure.url_parser import ParsedUrl
 from app.shared.config.settings import BootstrapSettings, get_settings
@@ -149,6 +150,7 @@ async def _edit(bot: Bot, chat_id: int, message_id: int, text: str) -> None:
 async def startup(ctx: dict[str, Any]) -> None:
     """Worker ishga tushganda xizmatlarni quradi."""
     bootstrap: BootstrapSettings = get_settings()
+    init_error_reporting(bootstrap.SENTRY_DSN, bootstrap.APP_ENV)
     bot = make_bot(bootstrap)
     container = build_container(bootstrap, bot)
     await container.settings.start_listener()

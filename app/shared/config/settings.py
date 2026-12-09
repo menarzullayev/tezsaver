@@ -109,6 +109,9 @@ class BootstrapSettings(BaseSettings):
     # traceback ichiga o'zgaruvchi qiymatlarini yozadi, ya'ni bot tokeni va
     # baza paroli log fayliga tushadi. Faqat sinov tokeni bilan ishlayotgan
     # dasturchi ataylab yoqishi uchun.
+    SENTRY_DSN: str | None = Field(
+        None, description="Sentry DSN. Bo'sh bo'lsa xato hisoboti o'chiq."
+    )
     LOG_DIAGNOSE: bool = Field(
         False, description="Traceback ichida o'zgaruvchi qiymatlarini ko'rsatish (maxfiy!)."
     )

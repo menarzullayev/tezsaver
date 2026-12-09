@@ -20,6 +20,7 @@ from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
 
 from app.infrastructure.container import Container, build_container
+from app.infrastructure.observability.errors import init_error_reporting
 from app.modules.admin.infrastructure.bot_profile_service import BotProfileService
 from app.modules.admin.presentation import handlers as admin
 from app.modules.broadcast.presentation import handlers as broadcast
@@ -130,6 +131,7 @@ async def startup(bootstrap: BootstrapSettings, bot: Bot, container: Container) 
 async def run() -> None:
     """Botni ishga tushiradi."""
     bootstrap = get_settings()
+    init_error_reporting(bootstrap.SENTRY_DSN, bootstrap.APP_ENV)
     bot = make_bot(bootstrap)
     container = build_container(bootstrap, bot)
 

@@ -237,6 +237,7 @@ class TestScope:
             "LOG_LEVEL",
             "LOG_DIAGNOSE",
             "LOG_FORMAT",
+            "SENTRY_DSN",
         }
         assert set(BootstrapSettings.model_fields) == allowed
 

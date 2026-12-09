@@ -46,6 +46,7 @@ dependencies = [
     # Asynchronous HTTP Requests
     # magic-filter: aiogram filtrlari; handler'da to'g'ridan-to'g'ri import qilinadi (DEP003).
     "magic-filter==1.0.12",
+    "sentry-sdk==3.0.2",
 ]
 
 [dependency-groups]
