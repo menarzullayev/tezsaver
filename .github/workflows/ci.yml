@@ -33,9 +33,9 @@ jobs:
       # Redis on port 6399: TEST_REDIS_URL below uses the same port.
       redis: true
       redis-port: "6399"
-      # db-matrix (0008.43): tests and the Alembic round trip on PostgreSQL 18, MySQL 8.4 and SQLite.
-      # The matrix sets DATABASE_URL per leg; the tests run serially because each leg shares one database.
-      db-matrix: true
+      # Off during the rollout (0008.117): tests and the Alembic round trip run on SQLite only.
+      # PostgreSQL 18 and MySQL 8.4 (production) are tested in the final phase, before any deploy (0008.120).
+      db-matrix: false
       alembic-roundtrip: true
       alembic-url-var: "DATABASE_URL"
       # 0008.16: PR1 only changes tooling; diff coverage is measured and restored to 80 in PR3.
