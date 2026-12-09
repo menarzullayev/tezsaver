@@ -47,7 +47,7 @@ jobs:
       # Logging smoke (0008.79): configure_logging() stdout'ga JSON chiqarishini tekshiradi.
       logging-smoke-required: true
       required-files: false
-      fluent-check: false
+      fluent-check: true
 
   slow-tests:
     name: Yuklama va chidamlilik testlari

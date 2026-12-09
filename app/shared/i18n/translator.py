@@ -18,7 +18,8 @@ from typing import Any
 import structlog
 
 from app.shared.core.ports import SettingsReader
-from app.shared.i18n.catalog import CATALOG, FALLBACK_LANGUAGE
+from app.shared.i18n.catalog import CATALOG, FALLBACK_LANGUAGE, LANGUAGES
+from app.shared.i18n.fluent_bundles import bundle, find_message, raw_text
 
 logger = structlog.get_logger(__name__)
 
@@ -66,29 +67,30 @@ class Translator:
         return allowed[0]
 
     def get(self, key: str, language: str, /, **params: Any) -> str:
-        """Matnni qaytaradi va parametrlarni o'rniga qo'yadi.
+        """Matnni Fluent'dan oladi va argumentlarni qo'yadi.
 
-        Kalit topilmasa zaxira tilga, u ham bo'lmasa kalitning o'ziga
-        qaytiladi — foydalanuvchi hech qachon bo'sh xabar ko'rmasligi kerak.
+        Kalit topilmasa zaxira tilga, u ham bo'lmasa kalitning o'ziga qaytiladi — foydalanuvchi
+        hech qachon bo'sh xabar ko'rmasligi kerak. Argumentlar `str()` qilinadi (eski `str.format`
+        bilan bir xil chiqish).
         """
-        entries = CATALOG.get(language) or CATALOG[FALLBACK_LANGUAGE]
-        template = entries.get(key)
-
-        if template is None:
-            template = CATALOG[FALLBACK_LANGUAGE].get(key)
-            if template is None:
+        lang = language if language in LANGUAGES else FALLBACK_LANGUAGE
+        message = find_message(lang, key)
+        if message is None or message.value is None:
+            message = find_message(FALLBACK_LANGUAGE, key)
+            if message is None or message.value is None:
                 logger.warning("translation_key_missing", key=key)
                 return key
-
+            lang = FALLBACK_LANGUAGE
         if not params:
-            return _warn_if_templated(key, template)
-
-        try:
-            return _warn_if_templated(key, template.format(**params))
-        except (KeyError, IndexError) as exc:
-            # Shablon parametri yetishmasa xabar umuman ketmay qolmasin.
-            logger.warning("translation_template_unfilled", key=key, error=str(exc))
-            return template
+            # Argumentsiz chaqiruv: shablon o'zi qaytadi (eski xatti-harakat), ogohlantirish bilan.
+            return _warn_if_templated(key, raw_text(lang, key) or key)
+        args = {name: str(value) for name, value in params.items()}
+        text, errors = bundle(lang).format_pattern(message.value, args)
+        if errors:
+            # Parametr yetishmasa shablon o'zi qaytadi, eski `str.format` xatti-harakati kabi.
+            logger.warning("translation_template_unfilled", key=key, error=str(errors[0]))
+            return _warn_if_templated(key, raw_text(lang, key) or key)
+        return _warn_if_templated(key, str(text))
 
     async def for_user(
         self, *, user_language: str | None = None, client_language: str | None = None

@@ -49,6 +49,7 @@ dependencies = [
     "sentry-sdk==3.0.2",
     "aiohttp==3.14.5",
     "prometheus-client==0.26.0",
+    "fluent-runtime==0.4.0",
 ]
 
 [dependency-groups]
