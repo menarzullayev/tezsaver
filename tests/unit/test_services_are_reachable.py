@@ -33,7 +33,8 @@ USER_FACING = {
 
 
 def _handler_source() -> str:
-    return "\n".join(path.read_text(encoding="utf-8") for path in (APP / "handlers").glob("*.py"))
+    paths = [*(APP / "handlers").glob("*.py"), *(APP / "modules").rglob("presentation/*.py")]
+    return "\n".join(path.read_text(encoding="utf-8") for path in paths)
 
 
 def _class_methods(class_name: str) -> set[str]:
@@ -73,9 +74,11 @@ class TestEveryCallbackPrefixHasAHandler:
     def test_keyboard_prefixes_are_registered(self) -> None:
         import re as _re
 
-        keyboards = "\n".join(
-            path.read_text(encoding="utf-8") for path in (APP / "keyboards").glob("*.py")
-        )
+        keyboard_paths = [
+            *(APP / "keyboards").glob("*.py"),
+            *(APP / "modules").rglob("presentation/*.py"),
+        ]
+        keyboards = "\n".join(path.read_text(encoding="utf-8") for path in keyboard_paths)
         handlers = _handler_source()
 
         # `callback_data=f"xyz:..."` ko'rinishidagi prefikslar.
