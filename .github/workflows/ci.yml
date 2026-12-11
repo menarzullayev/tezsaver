@@ -33,10 +33,9 @@ jobs:
       # Redis on port 6399: TEST_REDIS_URL below uses the same port.
       redis: true
       redis-port: "6399"
-      # Off during the rollout (0008.117): tests and the Alembic round trip run on SQLite only.
-      # PostgreSQL 18 and MySQL 8.4 (production) are tested in the final phase, before any deploy (0008.120).
-      # db-matrix o'chiq: rollout qarori 0008.117 (egasi, chat); PR lar faqat SQLite da tekshiriladi.
-      db-matrix: false
+      # Final phase (0008.120): tests and the Alembic round trip on PostgreSQL 18, MySQL 8.4 (production) and SQLite.
+      # db-matrix yoqiq: deploy'dan oldin uchala bazada tekshiriladi (0008.120, egasi, 2026-12-11).
+      db-matrix: true
       alembic-roundtrip: true
       alembic-url-var: "DATABASE_URL"
       # 0008.16: PR1 only changes tooling; diff coverage is measured and restored to 80 in PR3.
