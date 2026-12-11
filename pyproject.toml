@@ -27,7 +27,7 @@ dependencies = [
     #   `[curl-cffi]` extra'si brauzer TLS imzosini taqlid qilish (impersonation)
     #   imkonini beradi. Usiz Instagram va TikTok ekstraktorlari ishlamaydi —
     #   mavjud impersonate target'lar soni nolga teng bo'lib qoladi.
-    "yt-dlp[curl-cffi]==2026.11.23",
+    "yt-dlp[curl-cffi]==2026.12.6",
     # Configuration and Environment Variables
     # pydantic: Ma'lumotlarni tekshirish va sozlamalarni boshqarish.
     # pydantic-settings: .env fayllarini o'qish (python-dotenv uning ichki bog'liqligi;
