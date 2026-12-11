@@ -43,10 +43,10 @@ class TestContinuousIntegration:
         assert job["uses"] == "menarzullayev/.github/.github/workflows/ci-python.yml@v1.11.1"
         assert job["with"]["test-command"].startswith("pytest")
 
-    def test_ci_runs_on_sqlite_until_the_final_database_phase(self) -> None:
-        """0008.117: rollout davomida CI faqat SQLite'da; 0008.120: deploy oldidan qaytariladi."""
+    def test_ci_runs_on_all_three_databases(self) -> None:
+        """0008.120: deploy oldidan CI uchala bazada (PostgreSQL, MySQL — ishlab chiqarish, SQLite) ishlaydi."""
         with_ = _ci()["jobs"]["ci"]["with"]
-        assert with_["db-matrix"] is False
+        assert with_["db-matrix"] is True
         assert with_["alembic-roundtrip"] is True
         assert with_["alembic-url-var"] == "DATABASE_URL"
 
